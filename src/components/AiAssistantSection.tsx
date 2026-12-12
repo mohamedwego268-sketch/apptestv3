@@ -6,8 +6,8 @@ import {
   locText,
   sanitizeUserText,
 } from '../domain/familySpaceCore';
-import { AiRobotHeadIcon } from './ThreeDVisuals';
 import { PrimaryCtaButton } from './DesignSystem';
+import { NEKBAAR_AGENT_IMAGE } from '../assets/nekbaarAgentImage';
 import {
   NekbaarAgentReply,
   NekbaarAgentRole,
@@ -110,10 +110,10 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     });
     const hello =
       forRole === 'child'
-        ? isEn ? `Hi ${displayKidName}! 🎈 I'm Nekbaar's helper, not a real person. Keep Mum or Dad beside you and choose together. ` : `أهلًا ${displayKidName}! 🎈 أنا مساعد نكبر، مش شخص حقيقي. خلّي ماما أو بابا جنبك ونختار مع بعض. `
+        ? isEn ? `Hi ${displayKidName}! 🎈 I'm Nekbaar's helper — not a real person, so keep Mum or Dad beside you. ` : `أهلًا ${displayKidName}! 🎈 أنا مساعد نكبر، مش شخص حقيقي — خلّي ماما أو بابا جنبك. `
         : isEn
-          ? `Hello ${displayParentName} 👋 I'm Nekbaar's gentle helper for ${displayKidName}. `
-          : `أهلًا ${displayParentName} 👋 أنا مساعد نكبر اللطيف لـ${displayKidName}. `;
+          ? `Hello ${displayParentName} 💛 I'm here for you and ${displayKidName}, one gentle step at a time. `
+          : `أهلًا ${displayParentName} 💛 أنا هنا ليك ولـ${displayKidName}، خطوة لطيفة واحدة في كل مرة. `;
     return { id: Date.now(), sender: 'agent', text: hello + reply.text, reply };
   };
 
@@ -156,6 +156,40 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
   return (
     <section className="min-h-[calc(100vh-145px)] flex flex-col" aria-label={isEn ? 'Nekbaar family helper' : 'مساعد نكبر للأسرة'}>
       <div className="flex-1 min-h-[calc(100vh-155px)] rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-6 flex flex-col gap-4 shadow-sm soft-card-surface relative overflow-hidden">
+        {/* شخصية مساعد نكبر */}
+        <div className="flex items-center gap-4 rounded-3xl border border-teal-500/20 bg-gradient-to-l from-teal-500/10 via-[var(--color-control-muted)] to-orange-400/10 dark:from-teal-400/10 dark:via-[#142430] dark:to-orange-400/10 p-3 sm:p-4 overflow-hidden">
+          <div className="relative shrink-0">
+            <span
+              aria-hidden="true"
+              className="absolute -inset-1.5 rounded-[2rem] bg-[#0d9488]/25 motion-safe:animate-pulse motion-reduce:animate-none"
+            />
+            <img
+              src={NEKBAAR_AGENT_IMAGE}
+              alt={isEn ? 'Nekbaar family helper' : 'مساعد نكبر للأسرة'}
+              className="relative h-28 w-28 sm:h-36 sm:w-36 rounded-3xl object-cover object-top shadow-sm ring-2 ring-white/70 dark:ring-white/10"
+              loading="eager"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-1 -end-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#e86a3d] text-sm shadow-sm ring-2 ring-white dark:ring-[#142430] motion-safe:animate-pulse motion-reduce:animate-none"
+            >
+              💛
+            </span>
+          </div>
+          <div className="min-w-0">
+            <p className="text-base sm:text-xl font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+              {role === 'child'
+                ? isEn ? `Hi ${displayKidName}! Let's pick something fun 🎈` : `أهلًا ${displayKidName}! يلا نختار حاجة ممتعة 🎈`
+                : isEn ? 'Hi, I am here with your family 💛' : 'أهلًا، أنا هنا مع أسرتك 💛'}
+            </p>
+            <p className="mt-1 text-xs sm:text-sm font-bold leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">
+              {role === 'child'
+                ? isEn ? 'Choose a story, a game, or one tiny mission — together with Mum or Dad.' : 'اختار قصة أو لعبة أو مهمة صغيرة، وخلّي ماما أو بابا جنبك.'
+                : isEn ? 'One gentle step at a time for today, routine, wellbeing, and home needs.' : 'خطوة لطيفة واحدة في كل مرة لليوم والروتين والصحة واحتياجات البيت.'}
+            </p>
+          </div>
+        </div>
+
         {/* اختيار الدور بضغطة واحدة */}
         <div>
           <h2 className="text-sm sm:text-base font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
@@ -210,8 +244,8 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
           )}
           <p role="note" className="flex-1 min-w-[220px] rounded-xl border border-teal-500/30 bg-teal-500/10 px-3 py-2 text-[11px] font-bold leading-relaxed text-[#0d9488] dark:text-[#2DD4BF]">
             {isEn
-              ? 'Honest note: replies are local & experimental (smart rules on this device). Live AI and voice come in a later phase — nothing you type leaves the app now.'
-              : 'بصراحة: الردود الحالية محلية وتجريبية (قواعد ذكية على الجهاز). الربط الذكي الحي والصوت مرحلة لاحقة — ومفيش حاجة بتكتبها بتخرج بره التطبيق دلوقتي.'}
+              ? 'Honest note: my replies are local & experimental on this device — not live AI yet, and nothing you type leaves the app.'
+              : 'بصراحة لطيفة: ردودي الحالية محلية وتجريبية على الجهاز، مش ذكاء حي لسه — وكلامك ما بيخرجش بره التطبيق.'}
           </p>
         </div>
 
@@ -230,7 +264,17 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-2 text-[11px] font-extrabold opacity-90">
-                      {!isUser && <AiRobotHeadIcon size={20} />}
+                      {!isUser && (
+                        <span className="relative shrink-0" aria-hidden="true">
+                          <img
+                            src={NEKBAAR_AGENT_IMAGE}
+                            alt=""
+                            className="h-9 w-9 rounded-full object-cover object-top border border-teal-500/30"
+                            loading="lazy"
+                          />
+                          <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full bg-[#0d9488] ring-2 ring-white dark:ring-[#142430] motion-safe:animate-pulse motion-reduce:animate-none" />
+                        </span>
+                      )}
                       <span>
                         {isUser
                           ? isEn ? 'You' : 'إنت'

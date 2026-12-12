@@ -14,6 +14,16 @@ interface HomeDynamicContentSectionProps {
   recentRecords?: RecommendationProfile['recentRecords'];
 }
 
+/** روابط المحتوى القادمة من القاعدة تُعرض فقط لو HTTPS سليمة. */
+const safeHttpsUrl = (url?: string | null): string | undefined => {
+  if (!url) return undefined;
+  try {
+    return new URL(url).protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const contentTypeLabel = (type: string, isEn: boolean): string => {
   const labels: Record<string, [string, string]> = {
     tip: ['نصيحة', 'Tip'],
@@ -194,21 +204,24 @@ export const HomeDynamicContentSection: React.FC<HomeDynamicContentSectionProps>
           const title = isEn ? item.title_en || item.title_ar : item.title_ar || item.title_en;
           const summary = isEn ? item.summary_en || item.body_en : item.summary_ar || item.body_ar;
           const tags = [...item.interest_tags, ...item.hobby_tags, ...item.sport_tags].slice(0, 3);
+          const safeMediaUrl = safeHttpsUrl(item.media_url);
+          const safePosterUrl = safeHttpsUrl(item.media_poster_url);
+          const safeSourceUrl = safeHttpsUrl(item.source_url);
           return (
             <article
               key={item.id}
               data-testid={"dynamic-content-" + item.content_key}
               className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/90 shadow-sm dark:border-[#29404D] dark:bg-[#142430]"
             >
-              {item.media_type === 'video' && item.media_url ? (
-                <video src={item.media_url} poster={item.media_poster_url || undefined} controls playsInline preload="none" className="max-h-56 w-full bg-black object-contain" aria-label={title} />
-              ) : item.media_type === 'audio' && item.media_url ? (
+              {item.media_type === 'video' && safeMediaUrl ? (
+                <video src={safeMediaUrl} poster={safePosterUrl} controls playsInline preload="none" className="max-h-56 w-full bg-black object-contain" aria-label={title} />
+              ) : item.media_type === 'audio' && safeMediaUrl ? (
                 <div className="bg-teal-500/5 p-4 dark:bg-[#0B131A]">
                   <div className="mb-2 text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Listen' : 'استمع للمحتوى'}</div>
-                  <audio src={item.media_url} controls preload="none" className="w-full" aria-label={title} />
+                  <audio src={safeMediaUrl} controls preload="none" className="w-full" aria-label={title} />
                 </div>
-              ) : item.media_url ? (
-                <img src={item.media_url} alt={title} loading="lazy" className="h-36 w-full object-cover" />
+              ) : safeMediaUrl ? (
+                <img src={safeMediaUrl} alt={title} loading="lazy" className="h-36 w-full object-cover" />
               ) : null}
               <div className="space-y-2.5 p-3.5">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -241,8 +254,8 @@ export const HomeDynamicContentSection: React.FC<HomeDynamicContentSectionProps>
                 {item.source_name && (
                   <p className="border-t border-slate-100 pt-2 text-[10px] font-semibold text-[var(--color-muted)] dark:border-[#29404D]">
                     {isEn ? 'Source: ' : 'المصدر: '}{item.source_name}
-                    {item.source_url && (
-                      <a href={item.source_url} target="_blank" rel="noreferrer" className="ms-1 font-black text-teal-700 underline dark:text-teal-300">
+                    {safeSourceUrl && (
+                      <a href={safeSourceUrl} target="_blank" rel="noreferrer" className="ms-1 font-black text-teal-700 underline dark:text-teal-300">
                         {isEn ? 'Reference' : 'المرجع'}
                       </a>
                     )}

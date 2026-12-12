@@ -6,7 +6,6 @@ import {
   RoutineTask,
   TaskCadence,
   TaskReminderInfo,
-  getEmptyStateCopy,
   getRoutineTaskReminder,
   locText,
 } from '../domain/familySpaceCore';
@@ -75,7 +74,6 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
   onDeleteTask,
 }) => {
   const isEn = lang === 'en';
-  const emptyRoutineCopy = getEmptyStateCopy('routine', lang);
 
   return (
     <section className="space-y-4" aria-label={isEn ? 'Daily Routine' : 'الروتين اليومي'}>
@@ -90,22 +88,22 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
         <div className="image-card-glass-panel rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5 text-start">
             <span className="image-card-badge px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums">
-              {isEn ? 'Done:' : 'اتعمل:'} {completedTasksCount}/{state.tasks.length}
+              {isEn ? 'Done:' : 'خلصتوا:'} {completedTasksCount}/{state.tasks.length}
             </span>
             <h2 className="image-card-title text-sm sm:text-base font-extrabold">
-              {isEn ? 'Family tasks and reminders' : 'حاجات الأسرة ومواعيدها'}
+              {isEn ? 'Your family routine' : 'روتين الأسرة'}
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={onResetTasks}
-              className="min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-extrabold border border-white/80 dark:border-[#1E3646] bg-white/90 dark:bg-[#142430] text-slate-900 dark:text-[#F8FAFC] whitespace-nowrap transition-all active:scale-95 cursor-pointer"
+              className="min-h-[44px] px-3 py-1 rounded-xl text-[11px] font-extrabold border border-white/80 dark:border-[#1E3646] bg-white/90 dark:bg-[#142430] text-slate-900 dark:text-[#F8FAFC] whitespace-nowrap transition-all active:scale-95 cursor-pointer"
             >
-              {isEn ? 'Show everything' : 'إظهار الكل'}
+              {isEn ? 'See everything' : 'شوفوا الكل'}
             </button>
             <PrimaryCtaButton variant="orange" size="sm" onClick={onOpenAddTask}>
-              {isEn ? '+ Add Task' : '+ إضافة مهمة'}
+              {isEn ? '+ Add a task' : '+ إضافة مهمة'}
             </PrimaryCtaButton>
           </div>
         </div>
@@ -114,8 +112,8 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
       <SectionToolsDrawer
         language={lang}
         sectionId="routine"
-        titleAr="أدوات الروتين"
-        titleEn="Routine tools"
+        titleAr="اختيارات العرض"
+        titleEn="View options"
         badgeCount={
           (routineReminderFilter !== 'all' ? 1 : 0) +
           (routineCadenceFilter !== 'all' ? 1 : 0) +
@@ -134,7 +132,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setRoutineReminderFilter('all')}
-                className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out cursor-pointer ${
                   routineReminderFilter === 'all'
                     ? 'bg-[var(--color-accent)] text-[var(--color-accent-contrast)] border-transparent'
                     : 'border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)]'
@@ -145,7 +143,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setRoutineReminderFilter('overdue')}
-                className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
                   routineReminderFilter === 'overdue'
                     ? 'bg-red-700 text-white border-red-700'
                     : 'bg-red-50 dark:bg-[#142430] text-red-800 dark:text-rose-300 border-red-200 dark:border-[#1E3646] hover:bg-red-100'
@@ -158,7 +156,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setRoutineReminderFilter('approaching')}
-                className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
                   routineReminderFilter === 'approaching'
                     ? 'bg-amber-600 text-white border-amber-600'
                     : 'bg-amber-50 dark:bg-[#142430] text-amber-900 dark:text-amber-300 border-amber-300 dark:border-[#1E3646] hover:bg-amber-100'
@@ -177,7 +175,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 aria-label={isEn ? 'Reminder lead time' : 'التنبيه قبل الموعد بقد إيه'}
                 value={routineApproachingWindow}
                 onChange={(e) => setRoutineApproachingWindow(Number(e.target.value))}
-                className="rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)]"
               >
                 <option value={30}>{isEn ? 'Alert 30m before' : 'تنبيه قبل 30 دقيقة'}</option>
                 <option value={60}>{isEn ? 'Alert 60m before' : 'تنبيه قبل 60 دقيقة'}</option>
@@ -189,7 +187,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 aria-label={isEn ? 'Reference time' : 'احسبوا المواعيد على أساس أنهي وقت'}
                 value={routineRefTimePreset}
                 onChange={(e) => setRoutineRefTimePreset(e.target.value)}
-                className="rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)]"
               >
                 <option value="live">{isEn ? 'Current time' : 'الوقت الحالي'}</option>
                 <option value="07:15">{isEn ? 'Morning (07:15 AM)' : 'صباحًا (07:15 ص)'}</option>
@@ -217,7 +215,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setRoutineCadenceFilter(tab.id as 'all' | TaskCadence)}
-                  className={`px-3 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out cursor-pointer ${
+                  className={`min-h-[44px] px-3 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out cursor-pointer ${
                     routineCadenceFilter === tab.id
                       ? 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] shadow-xs'
                       : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -234,7 +232,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 aria-label={isEn ? 'Filter by child' : 'اختاروا طفل أو كل الأسرة'}
                 value={routineKidFilter}
                 onChange={(e) => setRoutineKidFilter(e.target.value)}
-                className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
               >
                 <option value="all">{isEn ? 'Everyone in the family' : 'كل الأسرة'}</option>
                 {state.kids.map((k) => (
@@ -248,11 +246,11 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 aria-label={isEn ? 'Task status' : 'حالة المهمة'}
                 value={routineStatusFilter}
                 onChange={(e) => setRoutineStatusFilter(e.target.value as 'all' | 'open' | 'done')}
-                className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
               >
-                <option value="all">{isEn ? 'All Statuses' : 'الكل'}</option>
-                <option value="open">{isEn ? 'Open' : 'غير مكتملة'}</option>
-                <option value="done">{isEn ? 'Completed' : 'مكتملة'}</option>
+                <option value="all">{isEn ? 'All' : 'الكل'}</option>
+                <option value="open">{isEn ? 'Not done yet' : 'لسه ما خلصتش'}</option>
+                <option value="done">{isEn ? 'Done' : 'خلصت'}</option>
               </select>
             </div>
           </div>
@@ -267,11 +265,15 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
             id="empty-routine-state"
             iconId="routine"
             tone="teal"
-            title={emptyRoutineCopy.title}
-            subtitle={emptyRoutineCopy.subtitle}
-            actionLabel={emptyRoutineCopy.actionLabel}
+            title={isEn ? 'No tasks here yet' : 'لسه مفيش مهام هنا'}
+            subtitle={
+              isEn
+                ? 'Start with one small task. If you changed the view options, seeing everything may help.'
+                : 'ابدأوا بمهمة واحدة صغيرة. ولو غيّرتوا اختيارات العرض، جرّبوا تشوفوا الكل.'
+            }
+            actionLabel={isEn ? '+ Add a task' : '+ إضافة مهمة'}
             onAction={onOpenAddTask}
-            secondaryCtaLabel={isEn ? 'Show All Tasks' : 'عرض كل المهام'}
+            secondaryCtaLabel={isEn ? 'See all tasks' : 'شوفوا كل المهام'}
             onSecondaryCtaClick={() => {
               setRoutineReminderFilter('all');
               setRoutineCadenceFilter('all');
@@ -353,11 +355,11 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                     <UnifiedBadge tone="teal" iconId={task.done ? 'star' : 'routine'}>
                       {task.done
                         ? isEn
-                          ? 'Completed ✓'
-                          : 'مكتملة ✓'
+                          ? 'Done ✓'
+                          : 'خلصت ✓'
                         : isEn
-                        ? 'Pending Task'
-                        : 'لسه متعملتش'}
+                        ? 'Not done yet'
+                        : 'لسه ما خلصتش'}
                     </UnifiedBadge>
                   }
                   footerRight={

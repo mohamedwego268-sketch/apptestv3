@@ -2286,8 +2286,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   </div>
                   {commercialPhotos.length > 1 && (
                     <>
-                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index - 1 + commercialPhotos.length) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Previous photo' : 'الصورة السابقة'} className="absolute start-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md">‹</button>
-                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index + 1) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Next photo' : 'الصورة التالية'} className="absolute end-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md">›</button>
+                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index - 1 + commercialPhotos.length) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Previous photo' : 'الصورة السابقة'} className="absolute start-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md">‹</button>
+                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index + 1) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Next photo' : 'الصورة التالية'} className="absolute end-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md">›</button>
                       <span className="absolute bottom-3 end-3 rounded-full bg-slate-950/80 px-2.5 py-1 text-[10px] font-bold text-white">{activeCommercialPhotoIndex + 1} / {commercialPhotos.length}</span>
                     </>
                   )}
@@ -2303,11 +2303,11 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 )}
                 {activeCommercialModal.isDemoData ? (
                   <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-[10px] font-semibold leading-5 text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/20 dark:text-sky-200">
-                    {isEn ? 'Preview gallery: illustrative category photos, not actual seller product photos.' : 'معرض معاينة: الصور توضيحية للقسم وليست صور المنتج الفعلية من البائع.'}
+                    {isEn ? 'These photos illustrate the category; they are not the seller\'s actual product photos.' : 'الصور دي توضيحية للقسم، مش صور المنتج الفعلية من البائع.'}
                   </div>
                 ) : !hasExactCommercialPhotos ? (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[10px] font-semibold leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
-                    {isEn ? 'The seller has not uploaded exact product photos yet.' : 'البائع لم يرفع صور المنتج الفعلية بعد.'}
+                    {isEn ? 'The seller has not uploaded actual product photos yet.' : 'البائع لسه مرفعش صور المنتج الفعلية.'}
                   </div>
                 ) : null}
               </div>
@@ -2319,9 +2319,9 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     <h2 id="commercialModalTitle" className="mt-2 text-xl font-black leading-snug text-[var(--color-text)] sm:text-2xl">{lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name}</h2>
                     {activeCommercialModal.isDemoData && <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[9px] font-extrabold text-amber-900 dark:bg-[#3A2A17] dark:text-amber-200">{lang === 'en' ? 'Illustrative demo listing' : 'عرض تجريبي توضيحي'}</span>}
                     {activeCommercialModal.isSponsored && <span className="ms-2 mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{lang === 'en' ? 'Paid promotion' : 'إعلان ممول'}</span>}
-                    <p className="mt-2 text-[10px] leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'Seller/provider information is shown as provided; check age, safety warnings and returns before ordering.' : 'معلومات البائع أو مقدم الخدمة معروضة كما قدمها؛ راجعوا العمر وتحذيرات السلامة والاسترجاع قبل الطلب.'}</p>
+                    <p className="mt-2 text-[10px] leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'This information comes from the seller/provider as provided; check age, safety and returns before ordering.' : 'المعلومات دي من البائع أو مقدم الخدمة زي ما قدمها؛ راجع العمر والسلامة والاسترجاع قبل ما تطلب.'}</p>
                   </div>
-                  <button type="button" onClick={onCloseCommercialModal} aria-label={lang === 'en' ? 'Close' : 'إغلاق'} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-control-muted)] text-xl font-bold text-[var(--color-text)] transition hover:bg-slate-200 dark:hover:bg-slate-700">×</button>
+                  <button type="button" onClick={onCloseCommercialModal} aria-label={lang === 'en' ? 'Close' : 'إغلاق'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-control-muted)] text-xl font-bold text-[var(--color-text)] transition hover:bg-slate-200 dark:hover:bg-slate-700">×</button>
                 </div>
 
                 <p className="mt-4 text-[13px] leading-7 text-[var(--color-muted)]">{lang === 'en' && activeCommercialModal.descriptionEn ? activeCommercialModal.descriptionEn : activeCommercialModal.description}</p>
@@ -2331,7 +2331,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     <div className="mb-2 text-xs font-black text-teal-900 dark:text-[#A5F3FC]">{lang === 'en' ? 'Service details' : 'تفاصيل الخدمة'}</div>
                     <div className="flex flex-wrap gap-2 text-[10px] font-bold text-[var(--color-muted)]">
                       <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">⏱ {activeCommercialModal.serviceDurationMinutes ? `${activeCommercialModal.serviceDurationMinutes} ${lang === 'en' ? 'minutes' : 'دقيقة'}` : (lang === 'en' ? 'Duration by agreement' : 'المدة حسب الاتفاق')}</span>
-                      {activeCommercialModal.bookingRequired && <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">📅 {lang === 'en' ? 'Appointment required' : 'يتطلب تحديد موعد'}</span>}
+                      {activeCommercialModal.bookingRequired && <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">📅 {lang === 'en' ? 'Appointment needed' : 'محتاج تحديد موعد'}</span>}
                       {activeCommercialModal.fulfillmentMode && <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">{activeCommercialModal.fulfillmentMode === 'online' ? (lang === 'en' ? 'Online' : 'عن بُعد') : activeCommercialModal.fulfillmentMode === 'at_home' ? (lang === 'en' ? 'At home' : 'في المنزل') : activeCommercialModal.fulfillmentMode === 'onsite' ? (lang === 'en' ? 'At provider location' : 'في مقر مقدم الخدمة') : activeCommercialModal.fulfillmentMode === 'digital' ? (lang === 'en' ? 'Digital service' : 'خدمة رقمية') : activeCommercialModal.fulfillmentMode === 'pickup' ? (lang === 'en' ? 'Pickup' : 'استلام') : (lang === 'en' ? 'Delivery' : 'توصيل')}</span>}
                     </div>
                     {(activeCommercialModal.providerName || activeCommercialModal.sellerName) && <p className="mt-2 text-[11px] text-[var(--color-muted)]"><strong>{lang === 'en' ? 'Provider: ' : 'مقدم الخدمة: '}</strong>{locText(activeCommercialModal.providerName || activeCommercialModal.sellerName || '', lang)}</p>}
@@ -2349,10 +2349,10 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
 
                 {activeCommercialModal.variants && activeCommercialModal.variants.length > 0 && (
                   <div className="mt-4 space-y-2">
-                    <label className="block text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? 'Choose size or option' : 'اختر المقاس أو الباقة'}</label>
+                    <label className="block text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? 'Choose a size or option' : 'اختار المقاس أو الاختيار'}</label>
                     <div className="flex flex-wrap gap-2">
                       {activeCommercialModal.variants.map((variant) => (
-                        <button key={variant} type="button" onClick={() => onSelectModalVariant(variant)} aria-pressed={selectedModalVariant === variant} className={'min-h-10 rounded-xl border px-3.5 py-2 text-[11px] font-bold transition ' + (selectedModalVariant === variant ? 'border-teal-600 bg-teal-50 text-teal-800 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-200' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-500')}>{locText(variant, lang)}</button>
+                        <button key={variant} type="button" onClick={() => onSelectModalVariant(variant)} aria-pressed={selectedModalVariant === variant} className={'min-h-11 rounded-xl border px-3.5 py-2 text-[11px] font-bold transition ' + (selectedModalVariant === variant ? 'border-teal-600 bg-teal-50 text-teal-800 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-200' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-500')}>{locText(variant, lang)}</button>
                       ))}
                     </div>
                   </div>
@@ -2374,13 +2374,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   </div>
                   <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
                     {activeCommercialModal.kind === 'service' ? (
-                      <button type="button" onClick={() => { onBookService(activeCommercialModal); onCloseCommercialModal(); }} className="min-h-12 rounded-xl bg-teal-700 px-5 py-3 text-xs font-extrabold text-white transition hover:bg-teal-800">{lang === 'en' ? 'Book this service' : 'احجز الخدمة'}</button>
+                      <button type="button" onClick={() => { onBookService(activeCommercialModal); onCloseCommercialModal(); }} className="min-h-12 rounded-xl bg-teal-700 px-5 py-3 text-xs font-extrabold text-white transition hover:bg-teal-800">{lang === 'en' ? 'Try booking' : 'جرّب الحجز'}</button>
                     ) : (
-                      <button type="button" onClick={() => { onAddToCart(activeCommercialModal, selectedModalVariant); onCloseCommercialModal(); }} className="min-h-12 rounded-xl bg-teal-700 px-5 py-3 text-xs font-extrabold text-white transition hover:bg-teal-800">{lang === 'en' ? 'Add to cart' : 'أضف إلى السلة'}</button>
+                      <button type="button" onClick={() => { onAddToCart(activeCommercialModal, selectedModalVariant); onCloseCommercialModal(); }} className="min-h-12 rounded-xl bg-teal-700 px-5 py-3 text-xs font-extrabold text-white transition hover:bg-teal-800">{lang === 'en' ? 'Add to cart' : 'أضف للسلة'}</button>
                     )}
                     <button type="button" onClick={() => { onQuickAddWish(activeCommercialModal.name, activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, activeCommercialModal.emoji); onCloseCommercialModal(); }} className="min-h-12 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-4 py-3 text-xs font-bold text-[var(--color-text)] transition hover:border-teal-500">{lang === 'en' ? '♡ Save' : '♡ أضف للأمنيات'}</button>
                   </div>
-                  <p className="mt-2 text-center text-[9px] leading-4 text-[var(--color-muted)]">{activeCommercialModal.isDemoData ? (lang === 'en' ? 'Demo listing · no real payment or booking is processed' : 'عرض تجريبي · لا يتم تحصيل أموال أو إرسال حجز فعلي') : (lang === 'en' ? 'Product information supplied by the seller' : 'بيانات المنتج مقدمة من البائع')}</p>
+                  <p className="mt-2 text-center text-[9px] leading-4 text-[var(--color-muted)]">{activeCommercialModal.isDemoData ? (lang === 'en' ? 'Demo listing · no real payment, and no booking is sent' : 'عرض تجريبي · مفيش دفع حقيقي، ولا حجز هيتبعت') : (lang === 'en' ? 'Product details come from the seller' : 'بيانات المنتج من البائع')}</p>
                 </div>
               </div>
             </div>

@@ -436,7 +436,7 @@ export class OnboardingFlowController {
             : getDefaultCityForCountry(resolveCountryCode(parsed.selectedCountry, 'EG')),
         verificationChannel:
           parsed.verificationChannel === 'email' ? 'email' : 'sms',
-        otpCode: typeof parsed.otpCode === 'string' ? parsed.otpCode : '1234',
+        otpCode: typeof parsed.otpCode === 'string' ? parsed.otpCode : '',
         isOtpVerified: Boolean(parsed.isOtpVerified),
         childrenList: this.sanitizeChildrenList(parsed.childrenList, true),
         coParentName:
@@ -493,7 +493,7 @@ export class OnboardingFlowController {
           getDefaultCityForCountry(resolvedCountry),
         verificationChannel:
           data.verificationChannel ?? existingDraft?.verificationChannel ?? 'sms',
-        otpCode: data.otpCode ?? existingDraft?.otpCode ?? '1234',
+        otpCode: data.otpCode ?? existingDraft?.otpCode ?? '',
         isOtpVerified: data.isOtpVerified ?? existingDraft?.isOtpVerified ?? false,
         childrenList:
           data.childrenList ??

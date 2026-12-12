@@ -242,8 +242,8 @@ function childReply(topic: NekbaarAgentTopic, ctx: NekbaarAgentContext): Nekbaar
     case 'routine':
       return { ...base,
         text: isEn
-          ? `Hi ${name}! 🌟 Tonight: pyjamas, brush teeth, one story, then sleep. Same steps every night make your body feel safe and strong.`
-          : `أهلًا ${name}! 🌟 النهاردة بالليل: بيجامة، غسيل سنان، قصة واحدة، وبعدين نوم. نفس الخطوات كل ليلة بتخلي جسمك يحس بالأمان والقوة.`,
+          ? `Hi ${name}! 🌟 Tonight: pyjamas, brush teeth, one story, then sleep. Same steps every night make your body feel safe and strong — do them with Mum or Dad beside you.`
+          : `أهلًا ${name}! 🌟 النهاردة بالليل: بيجامة، غسيل سنان، قصة واحدة، وبعدين نوم. نفس الخطوات كل ليلة بتخلي جسمك يحس بالأمان والقوة — واعملها وماما أو بابا جنبك.`,
         oneStep: isEn ? 'Pick your pyjamas like a hero getting ready.' : 'اختار بيجامتك زي بطل بيستعد.' };
     case 'feelings':
       return { ...base,
@@ -257,8 +257,8 @@ function childReply(topic: NekbaarAgentTopic, ctx: NekbaarAgentContext): Nekbaar
     default:
       return { ...base,
         text: isEn
-          ? `Hi ${name}! 🎈 You love ${interests}. Here is a fun mission: build the tallest tower you can, count the pieces out loud, then knock it down gently and cheer!`
-          : `أهلًا ${name}! 🎈 إنت بتحب ${interests}. عندك مهمة ممتعة: ابني أطول برج تقدر عليه، عدّ القطع بصوت عالي، وبعدين وقّعه بهدوء واحتفل!`,
+          ? `Hi ${name}! 🎈 You love ${interests}. Here is a fun mission: build the tallest tower you can, count the pieces out loud, then knock it down gently and cheer! Keep Mum or Dad close while you play.`
+          : `أهلًا ${name}! 🎈 إنت بتحب ${interests}. عندك مهمة ممتعة: ابني أطول برج تقدر عليه، عدّ القطع بصوت عالي، وبعدين وقّعه بهدوء واحتفل! وخلّي ماما أو بابا قريبين منك وإنت بتلعب.`,
         oneStep: isEn ? 'Build your tower and count to 10.' : 'ابني البرج وعدّ لحد ١٠.' };
   }
 }
@@ -275,10 +275,18 @@ export function generateLocalReply(request: NekbaarAgentRequest): NekbaarAgentRe
       safety: 'normal',
       source: 'local-rules',
       canAddToRoutine: false,
-      text: isEn
-        ? 'I do not have a reliable ready answer for that yet, and I will not guess 💛 Pick a topic below, and for anything medical or worrying, please check with a specialist.'
-        : 'معنديش إجابة جاهزة وموثوقة للسؤال ده لسه، ومش هخمّن 💛 اختار موضوع من اللي تحت، ولو الموضوع صحي أو مقلق راجع مختص.',
-      oneStep: isEn ? 'Pick one topic below to continue.' : 'اختار موضوع واحد من اللي تحت ونكمل.',
+      text:
+        request.context.role === 'child'
+          ? isEn
+            ? 'Hmm, I do not know that one yet, and I will not guess 💛 Ask Mum or Dad, or pick a story or a game below.'
+            : 'همم، دي لسه معرفهاش ومش هخمّن 💛 اسأل ماما أو بابا، أو اختار قصة أو لعبة من اللي تحت.'
+          : isEn
+            ? 'I do not have a reliable ready answer for that yet, and I will not guess 💛 Pick a topic below, and for anything medical or worrying, please check with a specialist.'
+            : 'معنديش إجابة جاهزة وموثوقة للسؤال ده لسه، ومش هخمّن 💛 اختار موضوع من اللي تحت، ولو الموضوع صحي أو مقلق راجع مختص.',
+      oneStep:
+        request.context.role === 'child'
+          ? isEn ? 'Pick a story or a game below, with Mum or Dad beside you.' : 'اختار قصة أو لعبة من اللي تحت، وماما أو بابا جنبك.'
+          : isEn ? 'Pick one topic below to continue.' : 'اختار موضوع واحد من اللي تحت ونكمل.',
     };
   }
   return request.context.role === 'child'

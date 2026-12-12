@@ -46,7 +46,7 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
   const isEn = lang === 'en';
 
   return (
-    <section className="space-y-4" aria-label={isEn ? 'Your Children & Their Growth' : 'ملفات أطفالك ومراحل نموهم'}>
+    <section className="space-y-4" aria-label={isEn ? 'Your children and their growth' : 'أطفالك ونموهم'}>
       <div
         style={{ backgroundImage: getCardBackgroundSpec('children', state.darkMode).backgroundImageCss }}
         className="image-bg-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
@@ -54,17 +54,15 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="image-card-badge px-2.5 py-0.5 rounded-full text-xs font-extrabold">
-              {isEn ? 'Your children’s profiles and growth' : 'كل معلومات طفلك وتفاصيل نموه في مكان واحد'}
+              {isEn ? 'All in one place' : 'كل حاجة في مكان واحد'}
             </span>
           </div>
           <h2 className="image-card-title text-base sm:text-lg font-extrabold leading-snug">
-            {isEn
-              ? 'Child Profiles & Growth'
-              : 'ملف طفلك ومتابعة نموه'}
+            {isEn ? 'Your children & their growth' : 'أطفالك ونموهم'}
           </h2>
         </div>
         <PrimaryCtaButton variant="teal" size="sm" onClick={onOpenAddChild}>
-          {isEn ? '+ Add Child Profile' : '+ إضافة طفل جديد'}
+          {isEn ? '+ Add a child' : '+ إضافة طفل'}
         </PrimaryCtaButton>
       </div>
 
@@ -103,10 +101,18 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
       )}
 
       {state.kids.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646] p-6 text-center text-xs sm:text-sm font-bold text-[var(--color-muted)]">
-          {isEn
-            ? 'No children added yet. Tap "+ Add Child Profile" to add your first child.'
-            : 'لسه مفيش أطفال مضافين. اضغط على «إضافة طفل جديد» عشان تضيف أول طفل.'}
+        <div className="rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646] p-6 text-center space-y-3">
+          <p className="text-sm sm:text-base font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
+            {isEn ? 'No children here yet' : 'لسه مفيش أطفال هنا'}
+          </p>
+          <p className="text-xs sm:text-sm font-semibold text-[var(--color-muted)]">
+            {isEn
+              ? 'Start with one step: add your first child, and their day will come together here.'
+              : 'ابدأوا بخطوة واحدة: أضيفوا أول طفل، ويومه هيتجمع هنا.'}
+          </p>
+          <PrimaryCtaButton variant="teal" size="sm" onClick={onOpenAddChild}>
+            {isEn ? '+ Add a child' : '+ إضافة طفل'}
+          </PrimaryCtaButton>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -170,15 +176,6 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                     </span>
                   </span>
                 }
-                metaRightAction={
-                  <button
-                    type="button"
-                    onClick={() => onOpenEditChild(kid)}
-                    className="min-h-[44px] px-2.5 text-xs font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline cursor-pointer"
-                  >
-                    {isEn ? 'Edit Child Info' : 'تعديل بيانات الطفل'}
-                  </button>
-                }
                 bodyContent={
                   <div className="space-y-3">
                     {/* Compact Visual Tags for Growth & Linked Counts */}
@@ -212,7 +209,7 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                     {/* Dedicated Color Identity Selector */}
                     <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                        {isEn ? 'Command Center Color:' : 'لون مركز قيادة الطفل:'}{' '}
+                        {isEn ? 'Child color:' : 'لون الطفل:'}{' '}
                         <span className="text-[var(--color-muted)] dark:text-[#94A3B8]">
                           {isEn ? visualSpec.labelEn : visualSpec.labelAr}
                         </span>
@@ -233,13 +230,18 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                               }
                               aria-pressed={isSelectedColor}
                               onClick={() => onChangeChildColorTheme?.(kid.id, colorId)}
-                              style={{ backgroundColor: cSpec.swatchHex }}
-                              className={`h-6 w-6 rounded-full border-2 transition-transform cursor-pointer ${
-                                isSelectedColor
-                                  ? 'border-slate-900 dark:border-white scale-110 ring-2 ring-offset-1 ring-slate-400'
-                                  : 'border-white/80 opacity-80 hover:opacity-100'
-                              }`}
-                            />
+                              className="grid h-11 w-11 shrink-0 place-items-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                            >
+                              <span
+                                aria-hidden="true"
+                                style={{ backgroundColor: cSpec.swatchHex }}
+                                className={`h-6 w-6 rounded-full border-2 transition-transform ${
+                                  isSelectedColor
+                                    ? 'border-slate-900 dark:border-white scale-110 ring-2 ring-offset-1 ring-slate-400'
+                                    : 'border-white/80 opacity-80'
+                                }`}
+                              />
+                            </button>
                           );
                         })}
                       </div>
@@ -250,9 +252,17 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                       <div className="font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] mb-1">
                         {isEn ? 'Interests:' : 'الحاجات اللي بيحبها:'}
                       </div>
-                      {locText(kid.interests || 'لم تحدد الاهتمامات بعد', lang)} ·{' '}
-                      {isEn ? 'Vaccinations:' : 'التطعيمات:'}{' '}
-                      {(kid.vaccinationsNote ? locText(kid.vaccinationsNote, lang) : (isEn ? 'Not recorded' : 'غير مسجل'))}
+                      {kid.interests
+                        ? locText(kid.interests, lang)
+                        : isEn
+                        ? 'Nothing added yet'
+                        : 'لسه ما اتضافتش'}{' '}
+                      · {isEn ? 'Vaccinations:' : 'التطعيمات:'}{' '}
+                      {kid.vaccinationsNote
+                        ? locText(kid.vaccinationsNote, lang)
+                        : isEn
+                        ? 'Not recorded yet'
+                        : 'لسه ما اتسجلتش'}
                     </div>
                   </div>
                 }
@@ -270,14 +280,14 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                       onClick={() => onOpenEditChild(kid)}
                       className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] shadow-2xs cursor-pointer"
                     >
-                      {isEn ? 'Edit Child Profile' : 'تعديل ملف الطفل'}
+                      {isEn ? 'Edit' : 'تعديل'}
                     </button>
                     <button
                       type="button"
                       onClick={() => onConfirmDeleteChild(kid.id)}
                       className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border border-red-200 dark:border-red-900/60 bg-white dark:bg-[#142430] text-red-700 dark:text-red-300 cursor-pointer"
                     >
-                      {isEn ? 'Delete' : 'حذف الملف'}
+                      {isEn ? 'Delete' : 'حذف'}
                     </button>
                   </div>
                 }

@@ -6,7 +6,6 @@ import {
   FamilySpaceState,
   LanguageCode,
   formatGregorianAndHijri,
-  getEmptyStateCopy,
   locText,
 } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
@@ -55,10 +54,9 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
   onDeleteEvent,
 }) => {
   const isEn = lang === 'en';
-  const emptyCalendarCopy = getEmptyStateCopy('calendar', lang);
 
   return (
-    <section className="space-y-4" aria-label={isEn ? 'Family Calendar' : 'التقويم الأسري'}>
+    <section className="space-y-4" aria-label={isEn ? 'Family appointments' : 'مواعيد الأسرة'}>
       <div
         style={{ backgroundImage: getCardBackgroundSpec('calendar', state.darkMode).backgroundImageCss }}
         className="image-bg-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-sm"
@@ -69,31 +67,31 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
               {todayFormattedCombined}
             </span>
             <h2 className="image-card-title text-sm sm:text-base font-extrabold leading-snug">
-              {isEn ? 'Family Calendar' : 'تقويم الأسرة · ميلادي وهجري'}
+              {isEn ? 'Family appointments' : 'مواعيد الأسرة'}
             </h2>
           </div>
           <PrimaryCtaButton variant="teal" size="sm" onClick={onOpenAddEvent}>
-            {isEn ? '+ Add Event' : '+ إضافة موعد'}
+            {isEn ? '+ Add an appointment' : '+ إضافة موعد'}
           </PrimaryCtaButton>
         </div>
       </div>
 
-      <SectionToolsDrawer language={lang} sectionId="calendar" titleAr="أدوات التقويم" titleEn="Calendar tools">
+      <SectionToolsDrawer language={lang} sectionId="calendar" titleAr="اختيارات العرض" titleEn="View options">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--color-border)] dark:border-[#1E3646]">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => onSetEventRange(0)}
-              className="min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
+              className="min-h-[44px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
             >
               {isEn ? 'Today' : 'اليوم'}
             </button>
             <button
               type="button"
               onClick={() => onSetEventRange(7)}
-              className="min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
+              className="min-h-[44px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
             >
-              {isEn ? 'Next 7 Days' : 'الأيام السبعة القادمة'}
+              {isEn ? 'Next 7 days' : 'الـ7 أيام الجايين'}
             </button>
             <button
               type="button"
@@ -101,7 +99,7 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
                 setEventFrom('');
                 setEventTo('');
               }}
-              className="min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
+              className="min-h-[44px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
             >
               {isEn ? `All Events (${state.events.length})` : `كل المواعيد (${state.events.length})`}
             </button>
@@ -121,7 +119,7 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
                 key={mode.id}
                 type="button"
                 onClick={() => onChangeCalendarMode(mode.id as CalendarDisplayMode)}
-                className={`px-2.5 py-1 text-[11px] font-extrabold rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[44px] px-2.5 py-1 text-[11px] font-extrabold rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   state.calendarMode === mode.id
                     ? 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] shadow-2xs'
                     : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -144,7 +142,7 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
               type="date"
               value={eventFrom}
               onChange={(e) => setEventFrom(e.target.value)}
-              className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)]"
             />
           </div>
           <div>
@@ -156,7 +154,7 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
               type="date"
               value={eventTo}
               onChange={(e) => setEventTo(e.target.value)}
-              className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)]"
             />
           </div>
         </div>
@@ -171,19 +169,23 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
             role="status"
           >
             {isEn
-              ? 'Start date is after end date. Adjust the range to view events.'
-              : 'تاريخ البداية بعد تاريخ النهاية. عدّل نطاق التاريخ لعرض الأحداث.'}
+              ? 'The first date is after the second. Swap them to see your appointments.'
+              : 'التاريخ الأول بعد التاني. بدّلوهم عشان تشوفوا المواعيد.'}
           </div>
         ) : filteredEvents.length === 0 ? (
           <FriendlyEmptyState
             id="empty-calendar-state"
             iconId="calendar"
             tone="sky"
-            title={emptyCalendarCopy.title}
-            subtitle={emptyCalendarCopy.subtitle}
-            actionLabel={emptyCalendarCopy.actionLabel}
+            title={isEn ? 'No appointments here yet' : 'لسه مفيش مواعيد هنا'}
+            subtitle={
+              isEn
+                ? 'Start with one appointment, and it will show up here for the whole family.'
+                : 'ابدأوا بموعد واحد، وهيظهر هنا للأسرة كلها.'
+            }
+            actionLabel={isEn ? '+ Add an appointment' : '+ إضافة موعد'}
             onAction={onOpenAddEvent}
-            secondaryCtaLabel={isEn ? 'View All Events' : 'عرض كل المواعيد'}
+            secondaryCtaLabel={isEn ? 'See all appointments' : 'شوفوا كل المواعيد'}
             onSecondaryCtaClick={() => {
               setEventFrom('');
               setEventTo('');
@@ -229,25 +231,20 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
                       {assignedKid ? locText(assignedKid.name, lang) : locText('الأسرة', lang)}
                     </UnifiedBadge>
                   }
-                  footerLeft={
-                    <UnifiedBadge tone={isMedical ? 'emerald' : 'sky'} iconId={iconId}>
-                      {locText(ev.type, lang)}
-                    </UnifiedBadge>
-                  }
                   footerRight={
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => onOpenEditEvent(ev)}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+                        className="min-h-[44px] px-2.5 py-1 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
                       >
                         {isEn ? 'Edit' : 'تعديل'}
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeleteEvent(ev.id)}
-                        aria-label={`${isEn ? 'Delete event' : 'حذف الحدث'} ${locText(ev.title, lang)}`}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+                        aria-label={`${isEn ? 'Delete appointment' : 'حذف الموعد'} ${locText(ev.title, lang)}`}
+                        className="min-h-[44px] px-2.5 py-1 rounded-xl text-xs font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
                       >
                         {isEn ? 'Delete' : 'حذف'}
                       </button>

@@ -2116,7 +2116,7 @@ export default function App() {
     iconId: ThreeDIconId;
   }[] = [
     { id: 'home', label: lang === 'en' ? '1. Home' : '١. الرئيسية', shortLabel: lang === 'en' ? 'Home' : 'الرئيسية', iconId: 'home' },
-    { id: 'assistant', label: lang === 'en' ? '2. AI Assistant' : '٢. مساعد نكبر الذكي', shortLabel: lang === 'en' ? 'AI Agent' : 'مساعد نكبر الذكي', iconId: 'assistant' },
+    { id: 'assistant', label: lang === 'en' ? '2. Nekbaar Helper' : '٢. مساعد نكبر', shortLabel: lang === 'en' ? 'Nekbaar Helper' : 'مساعد نكبر', iconId: 'assistant' },
     { id: 'children', label: lang === 'en' ? '3. Our Kids 3D' : '٣. ملفات الأطفال والنمو', shortLabel: lang === 'en' ? 'Kids 3D' : 'أولادنا 3D', iconId: 'children' },
     { id: 'routine', label: lang === 'en' ? '4. Daily Routine' : '٤. الروتين والمهام', shortLabel: lang === 'en' ? 'Routine' : 'الروتين اليومي', iconId: 'routine' },
     { id: 'services', label: lang === 'en' ? '5. Quick Store' : '٥. المتجر والاحتياجات', shortLabel: lang === 'en' ? 'Store' : 'المتجر السريع', iconId: 'services' },
@@ -3463,7 +3463,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('home')}
                     aria-current={activePage === 'home' ? 'page' : undefined}
-                    className={`relative min-h-[40px] py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
                       isHomeBranch
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3484,7 +3484,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('services')}
                     aria-current={activePage === 'services' ? 'page' : undefined}
-                    className={`relative min-h-[40px] py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
                       activePage === 'services'
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3515,7 +3515,7 @@ export default function App() {
                       onClick={() => navigateTo('assistant')}
                       aria-current={activePage === 'assistant' ? 'page' : undefined}
                       aria-label={lang === 'en' ? 'AI Agent' : 'مساعد الذكاء الاصطناعي'}
-                      className="-mt-4 min-h-[42px] flex flex-col items-center justify-center group focus:outline-none active:scale-95 transition-all duration-200 max-w-full"
+                      className="-mt-4 min-h-12 flex flex-col items-center justify-center group focus:outline-none active:scale-95 transition-all duration-200 max-w-full"
                     >
                       <span
                         className={`ai-robot-fab-pulse w-10 h-10 rounded-full flex items-center justify-center border-2 border-[var(--color-surface)] transition-all duration-200 active:scale-95 ${
@@ -3533,7 +3533,7 @@ export default function App() {
                             : 'text-[var(--color-text)]'
                         }`}
                       >
-                        {lang === 'en' ? 'AI Agent' : 'المساعد الذكي'}
+                        {lang === 'en' ? 'Nekbaar Helper' : 'مساعد نكبر'}
                       </span>
                     </button>
                   </div>
@@ -3543,7 +3543,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('community')}
                     aria-current={activePage === 'community' ? 'page' : undefined}
-                    className={`relative min-h-[40px] py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
                       activePage === 'community'
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3566,7 +3566,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('settings')}
                     aria-current={activePage === 'settings' ? 'page' : undefined}
-                    className={`relative min-h-[40px] py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
                       isProfileBranch
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3994,7 +3994,7 @@ export default function App() {
               : navLoader.targetPage === 'community'
               ? 'جاري فتح مجتمع الآباء والأمهات...'
               : navLoader.targetPage === 'assistant'
-              ? 'جاري تجهيز المساعد الذكي...'
+              ? 'بنجهّز مساعد نكبر...'
               : navLoader.targetPage === 'calendar' || navLoader.targetPage === 'routine'
               ? 'جاري فتح التقويم والروتين اليومي...'
               : 'جاري الانتقال...'

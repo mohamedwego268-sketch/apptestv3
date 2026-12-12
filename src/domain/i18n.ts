@@ -19,7 +19,7 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
     navGames: 'الألعاب التفاعلية 3D',
     navServices: 'المتجر والخدمات',
     navNotifications: 'إشعارات الوالدين',
-    navAssistant: 'المساعد الذكي AI',
+    navAssistant: 'مساعد نكبر',
     navFamily: 'العائلة والحسابات',
     navSettings: 'الإعدادات',
     roleMom: 'ملف الأم — مرجاني دافئ',

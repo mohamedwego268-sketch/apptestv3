@@ -748,7 +748,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <button
                 type="button"
                 onClick={() => inspectStoreItem(item)}
-                className="text-[9.5px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline shrink-0 ms-auto cursor-pointer"
+                className="min-h-11 inline-flex items-center px-1 text-[10px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline shrink-0 ms-auto cursor-pointer"
               >
                 {isEn ? 'Details' : 'تفاصيل'}
               </button>
@@ -759,7 +759,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         {/* Layer 2 (Action Footer): Fixed, non-overlapping horizontal action row for primary buttons */}
         <div
           data-card-layer="2-action-footer"
-          className="pt-2 border-t border-[var(--color-border)]/70 dark:border-[#1E3646] flex items-center justify-between gap-1.5 min-w-0"
+          className="pt-2 border-t border-[var(--color-border)]/70 dark:border-[#1E3646] flex flex-wrap items-center justify-between gap-1.5 min-w-0"
         >
           <div
             onClick={() => inspectStoreItem(item)}
@@ -791,7 +791,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               aria-expanded={expandedProductMetaIds.includes(item.id)}
               title={isEn ? 'Toggle location, age & delivery info' : 'عرض الموقع والسن والتوصيل'}
               aria-label={isEn ? 'Toggle product metadata' : 'عرض تفاصيل التوصيل والسن'}
-              className={`min-w-10 min-h-10 rounded-xl border text-[10px] font-extrabold flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer ${
+              className={`min-w-11 min-h-11 rounded-xl border text-[10px] font-extrabold flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer ${
                 expandedProductMetaIds.includes(item.id)
                   ? 'border-[#0d9488] bg-[#0d9488]/15 text-[#0d9488] dark:text-[#2DD4BF]'
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-muted)] hover:border-[#0d9488]'
@@ -815,7 +815,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   : 'قارن مواصفات وسعر المنتج'
               }
               aria-label={isEn ? 'Compare Product' : 'مقارنة المنتج'}
-              className={`h-7 px-2 rounded-lg border text-[9.5px] font-extrabold flex items-center justify-center gap-1 shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer ${
+              className={`min-h-11 min-w-11 px-2.5 rounded-xl border text-[9.5px] font-extrabold flex items-center justify-center gap-1 shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer ${
                 compareIds.includes(item.id)
                   ? 'border-[#0d9488] bg-[#0d9488] text-white'
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#A5F3FC] hover:border-[#0d9488]'
@@ -839,7 +839,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               onClick={() => onAddProductToWishes(item)}
               title={isEn ? 'Save to Wishlist' : 'احفظ في الأمنيات'}
               aria-label={isEn ? 'Save to Wishlist' : 'احفظ في الأمنيات'}
-              className="min-w-10 min-h-10 rounded-xl border border-orange-200/80 dark:border-[#1E3646] bg-orange-50/80 dark:bg-[#142430] text-[#FF8C61] hover:bg-[#FF8C61] hover:text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer"
+              className="min-w-11 min-h-11 rounded-xl border border-orange-200/80 dark:border-[#1E3646] bg-orange-50/80 dark:bg-[#142430] text-[#FF8C61] hover:bg-[#FF8C61] hover:text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
                 <path
@@ -858,9 +858,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
             <button
               type="button"
               onClick={() => item.kind === 'service' ? beginServiceBooking(item) : onAddToCart(item, item.variants?.[0])}
-              title={item.kind === 'service' ? (isEn ? 'Book this service' : 'احجز الخدمة') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
-              aria-label={item.kind === 'service' ? (isEn ? 'Book this service' : 'احجز الخدمة') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
-              className="min-w-10 min-h-10 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer"
+              title={item.kind === 'service' ? (isEn ? 'Try booking' : 'جرّب الحجز') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
+              aria-label={item.kind === 'service' ? (isEn ? 'Try booking' : 'جرّب الحجز') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
+              className="min-w-11 min-h-11 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer"
             >
               {item.kind === 'service' ? <span className="text-base" aria-hidden="true">📅</span> : (
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
@@ -878,7 +878,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   const startGuidedPurchase = () => {
     const demoProduct = activeCatalogSource.find((item) => item.kind === 'product');
     if (!demoProduct) {
-      onShowToast(isEn ? 'No sample products are available right now.' : 'لا توجد منتجات تجريبية متاحة حالياً.');
+      onShowToast(isEn ? 'No demo products are available right now.' : 'مفيش منتجات تجريبية متاحة دلوقتي.');
       return;
     }
     setSelectedServiceForBooking(null);
@@ -891,7 +891,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   const startGuidedBooking = () => {
     const demoService = activeCatalogSource.find((item) => item.kind === 'service');
     if (!demoService) {
-      onShowToast(isEn ? 'No sample services are available right now.' : 'لا توجد خدمات تجريبية متاحة حالياً.');
+      onShowToast(isEn ? 'No demo services are available right now.' : 'مفيش خدمات تجريبية متاحة دلوقتي.');
       return;
     }
     beginServiceBooking(demoService);
@@ -947,8 +947,6 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
     return (featuredRank[a.collectionTag || ''] ?? 4) - (featuredRank[b.collectionTag || ''] ?? 4);
   });
 
-  const emptyCartCopy = getEmptyStateCopy('cart', language);
-
   const effectiveCheckoutCart: CartItem[] = cart;
 
   const cartEnriched = effectiveCheckoutCart
@@ -977,8 +975,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
     cart.forEach((ci) => onRemoveFromCart(ci.productId, ci.selectedVariant));
     onShowToast(
       isEn
-        ? 'Shopping cart cleared — Empty state active'
-        : 'تم تفريغ سلة التسوق بنجاح'
+        ? 'Cart cleared — ready when you are'
+        : 'فضّينا السلة، جاهزة تبدأ من جديد'
     );
   };
 
@@ -988,11 +986,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   const handleCompleteDemoOrder = () => {
     if (demoCheckoutProcessing) return;
     if (!allowDemoData) {
-      onShowToast(isEn ? 'Checkout is not available yet. No payment has been taken.' : 'إتمام الطلب غير متاح حالياً، ولم يتم تحصيل أي مبلغ.');
+      onShowToast(isEn ? 'The demo checkout is not available right now. No payment was taken.' : 'إتمام التجربة مش متاح دلوقتي، ومفيش مبلغ اتخصم.');
       return;
     }
     if (unavailableCartItems.length > 0 || cartEnriched.length === 0) {
-      onShowToast(isEn ? 'Some cart items are no longer in the current catalog. Remove them before continuing.' : 'بعض عناصر السلة لم تعد موجودة في الكتالوج الحالي. احذفها قبل المتابعة.');
+      onShowToast(isEn ? 'Something in your cart is no longer available. Remove it to continue.' : 'في حاجة في سلتك مبقتش متاحة. احذفها عشان تكمل.');
       return;
     }
 
@@ -1026,8 +1024,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
       setTrackingStageIdx(0);
       onShowToast(
         isEn
-          ? 'Demo done — no payment was taken and no delivery was booked.'
-          : 'خلصت التجربة — مفيش دفع اتخصم ولا توصيل اتحجز.'
+          ? 'Nice, demo done! No payment was taken and no delivery was booked.'
+          : 'برافو، خلصت التجربة! مفيش مبلغ اتخصم ولا توصيل اتحجز.'
       );
     }, 300);
   };
@@ -1956,7 +1954,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-black text-[var(--color-text)]">{isEn ? 'Your recent orders' : 'طلباتك الأخيرة'}</h3>
-              <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'Demo orders saved in this family preview workspace' : 'طلبات تجريبية محفوظة في مساحة الأسرة للمعاينة'}</p>
+              <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'These are demo checkouts, not real orders' : 'دي تجارب إتمام طلب، مش طلبات حقيقية'}</p>
             </div>
             <span className="rounded-full bg-orange-50 dark:bg-orange-400/10 px-2.5 py-1 text-[10px] font-black text-orange-800 dark:text-orange-200">{orders.length}</span>
           </div>
@@ -1969,11 +1967,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     <span className="rounded-full bg-amber-100 dark:bg-amber-400/10 px-2 py-0.5 text-[9px] font-black text-amber-900 dark:text-amber-200">{isEn ? 'Demo order' : 'طلب تجريبي'}</span>
                   </div>
                   <p className="mt-1 text-[10px] text-[var(--color-muted)]">{order.items.map((item) => `${item.name} × ${item.quantity}`).join(' · ')}</p>
-                  <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'Placed:' : 'تاريخ الطلب:'} {Number.isNaN(new Date(order.createdAt).getTime()) ? order.createdAt : new Date(order.createdAt).toLocaleDateString(isEn ? 'en-US' : 'ar-SA')}</p>
+                  <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'Demo date:' : 'تاريخ التجربة:'} {Number.isNaN(new Date(order.createdAt).getTime()) ? order.createdAt : new Date(order.createdAt).toLocaleDateString(isEn ? 'en-US' : 'ar-SA')}</p>
                 </div>
                 <div className="text-end shrink-0">
                   <p className="text-xs font-black text-[var(--color-text)]">{formatCurrency(order.totalAmount, order.currency)}</p>
-                  <button type="button" onClick={() => { setShowLiveTracking(true); setStoreFlowStep('catalog'); window.setTimeout(() => document.getElementById('talabat-live-order-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} className="mt-1 min-h-8 rounded-lg border border-teal-300 dark:border-teal-700 px-2.5 text-[10px] font-extrabold text-teal-800 dark:text-teal-200">{isEn ? 'View demo tracking' : 'عرض التتبع التجريبي'}</button>
+                  <button type="button" onClick={() => { setShowLiveTracking(true); setStoreFlowStep('catalog'); window.setTimeout(() => document.getElementById('talabat-live-order-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} className="mt-1 min-h-11 rounded-xl border border-teal-300 dark:border-teal-700 px-3 text-[11px] font-extrabold text-teal-800 dark:text-teal-200">{isEn ? 'See demo tracking' : 'شوف التتبع التجريبي'}</button>
                 </div>
               </div>
             ))}
@@ -2009,8 +2007,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 <span className="inline-block px-2 py-0.5 rounded-md bg-orange-100 dark:bg-[#142430] text-orange-900 dark:text-[#FDBA74] text-[10px] font-extrabold">
                   {storeFlowStep === 'confirmed'
                     ? isEn
-                      ? 'ORDER CONFIRMED'
-                      : 'تم تأكيد الطلب التجريبي'
+                      ? 'DEMO DONE'
+                      : 'التجربة خلصت'
                     : isEn
                     ? 'DEMO CHECKOUT'
                     : 'تجربة إتمام الطلب'}
@@ -2018,8 +2016,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] mt-0.5">
                   {storeFlowStep === 'confirmed'
                     ? isEn
-                      ? 'Demo Order Confirmed — No Payment Taken'
-                      : 'تم تأكيد طلب الأسرة التجريبي — من غير تحصيل'
+                      ? 'Nice — you tried checkout'
+                      : 'برافو! جرّبت إتمام الطلب'
                     : isEn
                     ? 'Review your cart, then tap once'
                     : 'راجع السلة، وبعدين اضغط مرة واحدة'}
@@ -2035,16 +2033,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   onClick={handleClearCartForEmptyState}
                   className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-rose-200 dark:border-[#1E3646] bg-rose-50 dark:bg-[#142430] text-rose-900 dark:text-[#FDA4AF] hover:bg-rose-100 transition-colors"
                 >
-                  🗑️ {isEn ? 'Clear Cart' : 'تفريغ السلة'}
-                </button>
-              )}
-              {storeFlowStep === 'confirmed' && (
-                <button
-                  type="button"
-                  onClick={() => setStoreFlowStep('checkout')}
-                  className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-orange-300 dark:border-[#1E3646] bg-orange-50 dark:bg-[#142430] text-orange-950 dark:text-[#FDBA74]"
-                >
-                  {isEn ? '← Back to Checkout' : '← الرجوع لإتمام الطلب'}
+                  🗑️ {isEn ? 'Clear cart' : 'فضّي السلة'}
                 </button>
               )}
               <button
@@ -2075,7 +2064,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 dark:bg-[#142430] text-emerald-950 dark:text-[#A5F3FC] text-[10px] font-extrabold">
-                        {isEn ? 'DEMO ORDER CONFIRMED' : 'تم تأكيد الطلب التجريبي'}
+                        {isEn ? 'Demo order' : 'طلب تجريبي'}
                       </span>
                       <span className="text-xs font-extrabold text-emerald-900 dark:text-[#2DD4BF] tabular-nums">
                         #{latestOrder ? latestOrder.id : 'FS-9042'}
@@ -2083,13 +2072,13 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     </div>
                     <h4 className="text-base sm:text-lg font-extrabold text-[var(--color-text)] mt-0.5">
                       {isEn
-                        ? 'Your demo order is confirmed'
-                        : 'تم تسجيل طلبك التجريبي بنجاح'}
+                        ? 'Your demo order is saved'
+                        : 'طلبك التجريبي اتسجل'}
                     </h4>
                     <p className="text-xs font-semibold text-[var(--color-muted)]">
                       {isEn
-                        ? 'No courier is assigned in this demo. The map below simulates delivery progress.'
-                        : 'هذا نموذج تجريبي فقط؛ لم يتم تحصيل أموال أو تعيين مندوب فعلي. يمكنك استعراض مراحل التوصيل المحاكية أدناه.'}
+                        ? 'This was just a demo: no money was charged and no courier is coming. Peek at the demo tracking if you like.'
+                        : 'دي كانت تجربة بس: مفيش مبلغ اتخصم، ولا مندوب هيتحرك. بص على التتبع التجريبي لو حابب.'}
                     </p>
                   </div>
                 </div>
@@ -2112,8 +2101,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   <span>🛵</span>
                   <span>
                     {isEn
-                      ? 'View Demo Tracking'
-                      : 'عرض نموذج تتبع الطلب'}
+                      ? 'See demo tracking'
+                      : 'شوف التتبع التجريبي'}
                   </span>
                 </PrimaryCtaButton>
               </div>
@@ -2130,21 +2119,12 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   </div>
 
                   <div className="space-y-2 text-xs">
-                    <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-[#1E3646]">
-                      <span className="font-bold text-[var(--color-muted)]">
-                        {isEn ? 'Order Number:' : 'رقم الطلب:'}
-                      </span>
-                      <span className="font-extrabold text-[var(--color-text)] tabular-nums">
-                        #{latestOrder ? latestOrder.id : 'FS-9042'}
-                      </span>
-                    </div>
-
                     <div className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-[#1E3646]">
                       <span className="font-bold text-[var(--color-muted)]">
-                        {isEn ? 'How it was completed:' : 'اتعملت إزاي؟'}
+                        {isEn ? 'Payment and delivery:' : 'الدفع والتوصيل:'}
                       </span>
-                      <span className="font-extrabold text-emerald-900 dark:text-[#A5F3FC] bg-emerald-50 dark:bg-[#101D26] px-2.5 py-1 rounded-lg text-end">
-                        {isEn ? 'Safe one-tap simulation — no real payment or delivery' : 'محاكاة آمنة بضغطة واحدة — من غير دفع أو توصيل حقيقي'}
+                      <span className="font-extrabold text-emerald-900 dark:text-[#A5F3FC]">
+                        {isEn ? 'Not included in this demo' : 'مش محسوبين في التجربة'}
                       </span>
                     </div>
 
@@ -2164,7 +2144,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 <div className="rounded-2xl border border-emerald-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] p-4 flex flex-col justify-between gap-3 shadow-2xs">
                   <div className="space-y-2.5">
                     <h5 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                      🛍️ {isEn ? 'Ordered Family Items' : 'المنتجات والخدمات المشمولة في الطلب'}
+                      🛍️ {isEn ? 'What you picked' : 'اللي اخترته'}
                     </h5>
                     <div className="space-y-2 max-h-44 overflow-y-auto pe-1">
                       {(latestOrder?.items && latestOrder.items.length > 0
@@ -2199,30 +2179,17 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-[#1E3646]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowLiveTracking(true);
-                        setShowCartPanel(false);
-                        setStoreFlowStep('catalog');
-                        setTrackingStageIdx(0);
-                      }}
-                      className="min-h-11 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs"
-                    >
-                      <span>🛵</span>
-                      <span>{isEn ? 'Demo Delivery Map' : 'نموذج تتبع التوصيل'}</span>
-                    </button>
+                  <div className="pt-2 border-t border-slate-100 dark:border-[#1E3646]">
                     <button
                       type="button"
                       onClick={() => {
                         setShowCartPanel(false);
                         setStoreFlowStep('catalog');
                       }}
-                      className="min-h-11 px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#101D26] text-[var(--color-text)] text-xs font-extrabold flex items-center justify-center gap-1.5"
+                      className="w-full min-h-11 px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#101D26] text-[var(--color-text)] text-xs font-extrabold flex items-center justify-center gap-1.5"
                     >
                       <span>🛍️</span>
-                      <span>{isEn ? 'Continue Shopping' : 'متابعة التسوق'}</span>
+                      <span>{isEn ? 'Keep shopping' : 'كمّل تسوق'}</span>
                     </button>
                   </div>
                 </div>
@@ -2234,9 +2201,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 id="empty-cart-state"
                 iconId="cart"
                 tone="amber"
-                title={emptyCartCopy.title}
-                subtitle={emptyCartCopy.subtitle}
-                actionLabel={isEn ? 'Continue browsing' : 'العودة لتصفح المتجر'}
+                title={isEn ? 'Your cart is empty for now' : 'سلتك فاضية لسه'}
+                subtitle={isEn ? 'Pick something nice for your family and add it here.' : 'اختار حاجة حلوة لأسرتك وضيفها هنا.'}
+                actionLabel={isEn ? 'See the store' : 'شوف المتجر'}
                 onAction={() => {
                   setShowCartPanel(false);
                   setStoreFlowStep('catalog');
@@ -2264,8 +2231,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
                   {unavailableCartItems.length > 0 && (
                     <div role="alert" className="rounded-xl border border-rose-300/80 bg-rose-50 dark:bg-[#2A1720] dark:border-rose-900/60 p-3 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] font-bold text-rose-800 dark:text-rose-200">{isEn ? `${unavailableCartItems.length} item(s) are no longer available in the current catalog.` : `${unavailableCartItems.length} عنصر لم يعد متاحًا في الكتالوج الحالي.`}</p>
-                      <button type="button" onClick={() => unavailableCartItems.forEach((item) => onRemoveFromCart(item.productId, item.selectedVariant))} className="min-h-11 px-3 rounded-lg bg-rose-700 text-white text-[10px] font-extrabold">{isEn ? 'Remove unavailable items' : 'حذف العناصر غير المتاحة'}</button>
+                      <p className="text-[11px] font-bold text-rose-800 dark:text-rose-200">{isEn ? 'Something in your cart is no longer available.' : 'في حاجة في سلتك مبقتش متاحة دلوقتي.'}</p>
+                      <button type="button" onClick={() => unavailableCartItems.forEach((item) => onRemoveFromCart(item.productId, item.selectedVariant))} className="min-h-11 px-3 rounded-lg bg-rose-700 text-white text-[10px] font-extrabold">{isEn ? 'Remove unavailable' : 'احذف غير المتاح'}</button>
                     </div>
                   )}
                   <div className="space-y-2">
@@ -2311,6 +2278,15 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                             >
                               +
                             </button>
+                            <button
+                              type="button"
+                              aria-label={isEn ? `Remove ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''} from cart` : `احذف ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''} من السلة`}
+                              title={isEn ? 'Remove from cart' : 'احذف من السلة'}
+                              onClick={() => onRemoveFromCart(ci.productId, ci.selectedVariant)}
+                              className="w-11 h-11 rounded-xl border border-rose-200 dark:border-[#1E3646] bg-rose-50 dark:bg-[#142430] text-sm text-rose-800 dark:text-[#FDA4AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+                            >
+                              🗑️
+                            </button>
                           </div>
                         )}
                       </div>
@@ -2318,11 +2294,6 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   </div>
                 </div>
 
-                <p role="note" className="rounded-2xl border border-sky-200/80 dark:border-[#1E3646] bg-sky-50/55 dark:bg-[#142430] p-3.5 text-sm font-bold leading-6 text-[var(--color-text)]">
-                  {isEn
-                    ? 'No address or phone number is needed for this demo.'
-                    : 'مش محتاجين عنوان ولا رقم موبايل في التجربة دي.'}
-                </p>
               </div>
 
               {/* Column 2: Safe one-tap demo checkout — no payment details are collected. */}
@@ -2337,15 +2308,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm font-extrabold leading-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200"
                 >
                   {isEn
-                    ? 'This is only a simulation. We will not ask for payment details, charge any money, or book a delivery.'
-                    : 'دي محاكاة بس. مش هنطلب بيانات دفع، ومفيش مبلغ هيتخصم، ولا توصيل هيتحجز.'}
+                    ? 'This is only a simulation: no address or payment details needed, no money charged, and no delivery booked.'
+                    : 'دي محاكاة بس: مش محتاجين عنوان ولا بيانات دفع، ومفيش مبلغ هيتخصم، ولا توصيل هيتحجز.'}
                 </p>
 
                 <div className="rounded-xl bg-white/90 dark:bg-[#101D26] border border-orange-200/80 dark:border-[#1E3646] p-3 space-y-1.5 text-sm">
-                  <div className="flex items-center justify-between gap-3 text-[var(--color-muted)] font-bold">
-                    <span>{isEn ? 'Products:' : 'قيمة المنتجات:'}</span>
-                    <span className="tabular-nums">{formatCurrency(cartTotalAmount, currency, language)}</span>
-                  </div>
                   <div className="flex items-center justify-between gap-3 text-[var(--color-muted)] font-bold">
                     <span>{isEn ? 'Payment and delivery:' : 'الدفع والتوصيل:'}</span>
                     <span>{isEn ? 'Not included in this demo' : 'مش محسوبين في التجربة'}</span>
@@ -2529,7 +2496,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         onClick={() => cItem.kind === 'service' ? beginServiceBooking(cItem) : onAddToCart(cItem, cItem.variants?.[0])}
                         className="flex-1 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#0d9488] hover:bg-[#0f766e] text-white transition-all cursor-pointer"
                       >
-                        {cItem.kind === 'service' ? <>📅 {isEn ? 'Book now' : 'احجز الآن'}</> : <>🛒 {isEn ? 'Add to Cart' : 'أضف للسلة'}</>}
+                        {cItem.kind === 'service' ? <>📅 {isEn ? 'Try booking' : 'جرّب الحجز'}</> : <>🛒 {isEn ? 'Add to Cart' : 'أضف للسلة'}</>}
                       </button>
                       <button
                         type="button"

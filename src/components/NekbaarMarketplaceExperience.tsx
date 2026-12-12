@@ -118,10 +118,11 @@ const MarketplaceProductCard: React.FC<{
     if (addedTimer.current) window.clearTimeout(addedTimer.current);
     addedTimer.current = window.setTimeout(() => setJustAdded(false), 1600);
   };
-  const badge = item.collectionTag === 'deal'
+  // One offer signal per card: the discount % replaces the generic offer badge.
+  const badge = item.collectionTag === 'deal' && discount === 0
     ? (isEn ? 'OFFER' : 'عرض')
     : item.collectionTag === 'bestseller'
-      ? (isEn ? 'BESTSELLER' : 'الأكثر طلباً')
+      ? (isEn ? 'PREVIEW PICK' : 'مثال للمعاينة')
       : item.collectionTag === 'new'
         ? (isEn ? 'NEW' : 'جديد')
         : '';
@@ -132,38 +133,38 @@ const MarketplaceProductCard: React.FC<{
         <div className="relative aspect-square overflow-hidden bg-slate-100 dark:bg-[#0D1D27]">
           {image ? <img src={image} alt={isEn ? item.nameEn : item.name} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.045]" /> : <div className="flex h-full items-center justify-center text-5xl">{item.emoji || '🧸'}</div>}
           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/25 to-transparent" />
-          {badge && <span className="absolute start-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-black text-slate-800 shadow-sm dark:bg-slate-900/90 dark:text-white">{badge}</span>}
-          {discount > 0 && <span className="absolute end-2.5 top-2.5 rounded-full bg-orange-700 px-2.5 py-1 text-[9px] font-black text-white shadow-sm">-{discount}%</span>}
-          {isService && <span className="absolute bottom-2.5 end-2.5 rounded-full bg-teal-700 px-2.5 py-1 text-[9px] font-extrabold text-white">{isEn ? 'SERVICE' : 'خدمة'}</span>}
-          {item.kind === 'offer' && discount === 0 && <span className="absolute bottom-2.5 end-2.5 rounded-full bg-orange-700 px-2.5 py-1 text-[9px] font-extrabold text-white">{isEn ? 'DEAL' : 'عرض خاص'}</span>}
+          {badge && <span className="absolute start-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-slate-800 shadow-sm dark:bg-slate-900/90 dark:text-white">{badge}</span>}
+          {discount > 0 && <span className="absolute end-2.5 top-2.5 rounded-full bg-orange-700 px-2.5 py-1 text-[10px] font-black text-white shadow-sm">-{discount}%</span>}
+          {isService && <span className="absolute bottom-2.5 end-2.5 rounded-full bg-teal-700 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm">{isEn ? 'SERVICE' : 'خدمة'}</span>}
+          {item.kind === 'offer' && discount === 0 && item.collectionTag !== 'deal' && <span className="absolute bottom-2.5 end-2.5 rounded-full bg-orange-700 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm">{isEn ? 'DEAL' : 'عرض خاص'}</span>}
         </div>
         <div className="space-y-2 p-3">
           <div className="flex min-h-4 items-center justify-between gap-2">
-            <span className="truncate text-[9px] font-extrabold tracking-wide text-teal-700 dark:text-teal-300">{item.partnerBrand || item.categoryLabel}</span>
-            {(item.ageRange || item.ageStage) && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{item.ageRange || (item.ageStage === '0-2' ? (isEn ? '0–2 years' : '٠–٢ سنة') : item.ageStage === '2-5' ? (isEn ? '2–5 years' : '٢–٥ سنوات') : (isEn ? '5–8 years' : '٥–٨ سنوات'))}</span>}
+            <span className="truncate text-[10px] font-extrabold tracking-wide text-teal-700 dark:text-teal-300">{item.partnerBrand || item.categoryLabel}</span>
+            {(item.ageRange || item.ageStage) && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{item.ageRange || (item.ageStage === '0-2' ? (isEn ? '0–2 years' : '٠–٢ سنة') : item.ageStage === '2-5' ? (isEn ? '2–5 years' : '٢–٥ سنوات') : (isEn ? '5–8 years' : '٥–٨ سنوات'))}</span>}
           </div>
           <h3 className="min-h-[2.5rem] line-clamp-2 text-[12px] font-extrabold leading-[1.35rem] text-slate-900 dark:text-white">{isEn ? item.nameEn : item.name}</h3>
           <div className="flex min-h-6 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="text-[14px] font-black tabular-nums text-slate-950 dark:text-white">{formatCurrency(price, currency, language)}</span>
-            {original && original > price && <span className="text-[10px] font-bold text-slate-400 line-through">{formatCurrency(original, currency, language)}</span>}
+            {original && original > price && <span className="text-[11px] font-bold text-slate-500 line-through dark:text-slate-400">{formatCurrency(original, currency, language)}</span>}
           </div>
-          <div className="flex min-h-4 flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-bold text-slate-500 dark:text-slate-400">
+          <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold text-slate-600 dark:text-slate-300">
             {isDemoCatalog ? <span className="text-amber-800 dark:text-amber-200">{isEn ? 'Illustrative rating' : 'تقييم توضيحي'}</span> : Number(item.rating) > 0 && <span className="text-amber-800 dark:text-amber-200"><span aria-hidden="true">★</span> {item.rating}{item.reviewCount ? ` (${item.reviewCount})` : ''}</span>}
             {!isService && (isEn ? item.deliveryEstimateEn : item.deliveryEstimateAr) && <span><span aria-hidden="true">🚚</span> {isDemoCatalog ? (isEn ? 'Demo delivery estimate' : 'تقدير توصيل تجريبي') : (isEn ? item.deliveryEstimateEn : item.deliveryEstimateAr)}</span>}
-            {item.isSponsored && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{isEn ? 'Paid promotion' : 'إعلان ممول'}</span>}
+            {item.isSponsored && <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">{isEn ? 'Paid promotion' : 'إعلان ممول'}</span>}
           </div>
-          {isService && item.serviceDurationMinutes ? <p className="text-[9px] font-semibold text-slate-500 dark:text-slate-400">{isEn ? `${item.serviceDurationMinutes} min` : `المدة ${item.serviceDurationMinutes} دقيقة`}</p> : null}
-          {!isDemoCatalog && item.sellerName && <p className="truncate text-[9px] text-slate-400">{isEn ? 'By' : 'بواسطة'} {item.sellerName}</p>}
+          {isService && item.serviceDurationMinutes ? <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">{isEn ? `${item.serviceDurationMinutes} min` : `المدة ${item.serviceDurationMinutes} دقيقة`}</p> : null}
+          {!isDemoCatalog && item.sellerName && <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">{isEn ? 'By' : 'بواسطة'} {item.sellerName}</p>}
         </div>
       </button>
       <div className="mt-auto border-t border-slate-100 px-3 py-2.5 dark:border-slate-700/70">
         <div className="mb-2 flex items-center gap-2">
           <button type="button" onClick={onSaveWish} aria-label={isEn ? 'Save to wishlist' : 'أضف للأمنيات'} title={isEn ? 'Save to wishlist' : 'أضف للأمنيات'} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-extrabold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300">♡ <span>{isEn ? 'Wishlist' : 'الأمنيات'}</span></button>
-          <button type="button" onClick={onToggleCompare} aria-pressed={isCompared} className={'flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-[10px] font-extrabold transition-colors ' + (isCompared ? 'border-teal-600 bg-teal-50 text-teal-800 dark:bg-teal-950/30 dark:text-teal-200' : 'border-slate-200 text-slate-600 hover:border-teal-500 dark:border-slate-600 dark:text-slate-300')}>⇄ <span>{isCompared ? (isEn ? 'Selected' : 'تمت المقارنة') : (isEn ? 'Compare' : 'قارن')}</span></button>
+          <button type="button" onClick={onToggleCompare} aria-pressed={isCompared} className={'flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-[10px] font-extrabold transition-colors ' + (isCompared ? 'border-teal-600 bg-teal-50 text-teal-800 dark:bg-teal-950/30 dark:text-teal-200' : 'border-slate-200 text-slate-600 hover:border-teal-500 dark:border-slate-600 dark:text-slate-300')}>⇄ <span>{isCompared ? (isEn ? 'In compare' : 'في المقارنة') : (isEn ? 'Compare' : 'قارن')}</span></button>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onInspect} className="min-h-11 flex-1 rounded-xl border border-slate-200 text-[11px] font-extrabold text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-700 dark:border-slate-600 dark:text-slate-200">{isEn ? 'Details' : 'التفاصيل'}</button>
-          <button type="button" onClick={handleAction} aria-live="polite" className={'min-h-11 flex-[1.2] rounded-xl px-2 text-[11px] font-extrabold text-white transition-all duration-300 active:scale-[.97] ' + (justAdded ? 'bg-emerald-700' : 'bg-[#0D9488] hover:bg-[#0F766E]')}>{isService ? (isEn ? 'Book' : 'احجز') : justAdded ? (isEn ? 'Added ✓' : 'تمت الإضافة ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
+          <button type="button" onClick={handleAction} aria-live="polite" className={'min-h-11 flex-[1.2] rounded-xl px-2 text-[11px] font-extrabold text-white transition-all duration-300 active:scale-[.97] ' + (justAdded ? 'bg-emerald-700' : 'bg-[#0D9488] hover:bg-[#0F766E]')}>{isService ? (isEn ? 'Try booking' : 'جرّب الحجز') : justAdded ? (isEn ? 'Added ✓' : 'اتضاف ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
         </div>
       </div>
     </article>
@@ -227,7 +228,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
   const handleReorderAll = (list: CommercialCatalogItem[]) => {
     list.forEach((item) => onAddToCart(item));
     rememberAddedItems(list);
-    showReorderFeedback(isEn ? 'All added to cart ✓' : 'ضفنا الكل للسلة ✓');
+    showReorderFeedback(isEn ? 'All added to cart ✓' : 'أضفنا الكل للسلة ✓');
   };
 
   const clearReorderList = () => {
@@ -292,6 +293,48 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
     />;
   };
 
+  const emptyState = searchQuery.trim()
+    ? {
+        icon: '⌕',
+        title: isEn ? 'Nothing matches that search' : 'ملقيناش حاجة بالاسم ده',
+        body: isEn ? 'Try a shorter word, or clear the search and see everything.' : 'جرّب كلمة أقصر، أو امسح البحث وشوف الكل.',
+        action: isEn ? 'Clear search' : 'امسح البحث',
+        onAction: () => onSearchChange(''),
+      }
+    : segment === 'offer'
+      ? {
+          icon: '％',
+          title: isEn ? 'No offers right now' : 'مفيش عروض دلوقتي',
+          body: isEn ? 'Offers change often — meanwhile, see all products and services.' : 'العروض بتتغير على طول، شوف كل المنتجات والخدمات على ما تيجي عروض جديدة.',
+          action: isEn ? 'Show all' : 'عرض الكل',
+          onAction: () => onSegmentChange('all'),
+        }
+      : segment === 'service' || segment === 'product'
+        ? {
+            icon: segment === 'service' ? '◷' : '▦',
+            title: segment === 'service'
+              ? (isEn ? 'No services here right now' : 'مفيش خدمات هنا دلوقتي')
+              : (isEn ? 'No products here right now' : 'مفيش منتجات هنا دلوقتي'),
+            body: isEn ? 'See everything in the store instead.' : 'شوف كل اللي في المتجر بدل كده.',
+            action: isEn ? 'Show all' : 'عرض الكل',
+            onAction: () => onSegmentChange('all'),
+          }
+        : activeCategory
+          ? {
+              icon: '✦',
+              title: isEn ? 'This department is empty for now' : 'القسم ده فاضي دلوقتي',
+              body: isEn ? 'Have a look at the other departments.' : 'بص على باقي الأقسام، هتلاقي اختيارات تانية.',
+              action: isEn ? 'All departments' : 'كل الأقسام',
+              onAction: onBackToAll,
+            }
+          : {
+              icon: '✦',
+              title: isEn ? 'Nothing here right now' : 'مفيش حاجة هنا دلوقتي',
+              body: isEn ? 'Show everything in the store.' : 'اعرض كل اللي في المتجر.',
+              action: isEn ? 'Show all' : 'عرض الكل',
+              onAction: () => { onSegmentChange('all'); onBackToAll(); },
+            };
+
   return (
     <section data-testid="nekbaar-marketplace-v2" aria-label={isEn ? 'Nekbaar family marketplace' : 'متجر نكبر للأسرة والطفل'} className="space-y-8 pb-6">
       <header className="relative isolate overflow-hidden rounded-[26px] bg-[#102A35] text-white shadow-[0_14px_38px_rgba(15,42,53,.14)]">
@@ -307,14 +350,14 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             </div>
             {activeCategory ? (
               <div className="space-y-2">
-                <button type="button" onClick={onBackToAll} className="text-[11px] font-bold text-teal-200 hover:text-white">← {isEn ? 'All departments' : 'كل أقسام المتجر'}</button>
+                <button type="button" onClick={onBackToAll} className="inline-flex min-h-11 items-center text-[11px] font-bold text-teal-200 hover:text-white">← {isEn ? 'All departments' : 'كل الأقسام'}</button>
                 <div><p className="mb-1.5 text-[10px] font-bold tracking-wide text-teal-200">{activeCategory.emoji} {isEn ? 'DEPARTMENT' : 'القسم'}</p><h1 className="max-w-2xl text-3xl font-black leading-tight sm:text-4xl">{isEn ? activeCategory.titleEn : activeCategory.titleAr}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-white/75">{isEn ? activeCategory.subtitleEn : activeCategory.subtitleAr}</p></div>
               </div>
             ) : (
               <div><p className="mb-2 text-[10px] font-bold tracking-wide text-teal-200">{isEn ? 'MADE FOR LITTLE ONES & THE PEOPLE WHO LOVE THEM' : 'كل ما يهم طفلك وأسرتك في مكان واحد'}</p><h1 className="max-w-2xl text-[2rem] font-black leading-[1.2] sm:text-[2.8rem]">{isEn ? 'A little more joy in every family day.' : 'كل يوم أحلى… باختيارات تليق بأسرتك.'}</h1><p className="mt-2 max-w-xl text-[13px] leading-6 text-white/75">{isEn ? 'Discover products, helpful services and experiences for every stage of childhood.' : 'اكتشف منتجات وخدمات وتجارب مختارة ترافق طفلك في كل مرحلة.'}</p></div>
             )}
             <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-white p-2 shadow-lg sm:flex-row">
-              <div className="flex min-w-0 flex-1 items-center gap-2 px-2"><span className="text-xl text-slate-400">⌕</span><input data-testid="storefront-search-input" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} type="search" placeholder={isEn ? 'Search products, services and more' : 'ابحث عن منتج أو خدمة أو احتياج للأسرة'} aria-label={isEn ? 'Search marketplace' : 'ابحث في المتجر'} className="h-11 min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400" /></div>
+              <div className="flex min-w-0 flex-1 items-center gap-2 px-2"><span className="text-xl text-slate-400">⌕</span><input data-testid="storefront-search-input" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} type="search" placeholder={isEn ? 'Search products, services and more' : 'ابحث عن منتج أو خدمة أو احتياج للأسرة'} aria-label={isEn ? 'Search marketplace' : 'ابحث في المتجر'} className="h-11 min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400" />{searchQuery && <button type="button" onClick={() => onSearchChange('')} aria-label={isEn ? 'Clear search' : 'امسح البحث'} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">×</button>}</div>
               <button type="button" onClick={onOpenCart} className="relative min-h-11 rounded-xl bg-[#0D9488] px-5 text-xs font-black text-white transition-colors hover:bg-[#0F766E]">{isEn ? 'Cart' : 'سلة المشتريات'} 🛒{cartCount > 0 && <span key={cartCount} className="ms-2 inline-block animate-[bounce_.45s_ease-out_1] rounded-full bg-white px-1.5 py-0.5 text-[9px] text-teal-800">{cartCount}</span>}</button>
             </div>
             {!activeCategory && (
@@ -323,7 +366,6 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
                 {(isEn ? ['Diapers', 'Cotton', 'Montessori', 'Delivery', 'Nursery'] : ['حفاضات', 'قطن', 'مونتيسوري', 'توصيل', 'حضانة']).map((term) => (
                   <button key={term} type="button" aria-pressed={searchQuery === term} onClick={() => { onSegmentChange('all'); onSearchChange(searchQuery === term ? '' : term); }} className={'min-h-11 rounded-full border px-3 text-[10px] font-extrabold backdrop-blur-sm transition active:scale-[.97] ' + (searchQuery === term ? 'border-white bg-white text-teal-800' : 'border-white/20 bg-white/10 text-white hover:bg-white/20')}>{term}</button>
                 ))}
-                {searchQuery && <button type="button" onClick={() => onSearchChange('')} className="min-h-11 rounded-full bg-white px-3 text-[10px] font-extrabold text-teal-800 transition active:scale-[.97]">{isEn ? 'Clear' : 'امسح البحث'} ×</button>}
               </div>
             )}
           </div>
@@ -341,7 +383,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[9px] font-black tracking-[.15em] text-teal-700 dark:text-teal-300">{isEn ? 'EVERY DAY' : 'احتياجات كل يوم'}</p>
-              <h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{hasReorder ? (isEn ? 'Add it again in one tap' : 'ضيفه تاني بضغطة واحدة') : (isEn ? 'Needs that come back every day' : 'حاجات بتحتاجها على طول')}</h2>
+              <h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{hasReorder ? (isEn ? 'Add it again in one tap' : 'أضفه تاني بضغطة واحدة') : (isEn ? 'Needs that come back every day' : 'حاجات بتحتاجها على طول')}</h2>
               <p className="mt-1 max-w-xl text-[11px] leading-5 text-slate-500 dark:text-slate-400">
                 {hasReorder
                   ? (isDemoCatalog
@@ -354,7 +396,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             </div>
             {hasReorder && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <button type="button" onClick={() => handleReorderAll(dailyNeedsItems.map(({ item }) => item))} className="min-h-11 rounded-xl bg-[#0D9488] px-4 text-[11px] font-extrabold text-white transition hover:bg-[#0F766E] active:scale-[.97]">{isEn ? 'Add all to cart' : 'ضيف الكل للسلة'}</button>
+                <button type="button" onClick={() => handleReorderAll(dailyNeedsItems.map(({ item }) => item))} className="min-h-11 rounded-xl bg-[#0D9488] px-4 text-[11px] font-extrabold text-white transition hover:bg-[#0F766E] active:scale-[.97]">{isEn ? 'Add all to cart' : 'أضف الكل للسلة'}</button>
                 <button type="button" onClick={clearReorderList} className="min-h-11 rounded-xl border border-slate-200 px-3 text-[11px] font-extrabold text-slate-600 transition hover:border-rose-300 hover:text-rose-700 dark:border-slate-600 dark:text-slate-300">{isEn ? 'Clear list' : 'امسح القائمة'}</button>
               </div>
             )}
@@ -380,8 +422,8 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
                       </span>
                     </span>
                   </button>
-                  <button type="button" onClick={() => { handleAddToCart(item); showReorderFeedback(isEn ? 'Added to cart ✓' : 'اتضاف للسلة ✓'); }} aria-label={hasReorder ? (isEn ? `Add ${item.nameEn} again` : `ضيف ${item.name} تاني`) : (isEn ? `Add ${item.nameEn} to cart` : `ضيف ${item.name} للسلة`)} className="min-h-11 shrink-0 rounded-xl bg-[#0D9488] px-4 text-[11px] font-extrabold text-white transition hover:bg-[#0F766E] active:scale-[.97]">
-                    {hasReorder ? (isEn ? 'Add again' : 'ضيفه تاني') : (isEn ? 'Add to cart' : 'ضيف للسلة')}
+                  <button type="button" onClick={() => { handleAddToCart(item); showReorderFeedback(isEn ? 'Added to cart ✓' : 'اتضاف للسلة ✓'); }} aria-label={hasReorder ? (isEn ? `Add ${item.nameEn} again` : `أضف ${item.name} تاني`) : (isEn ? `Add ${item.nameEn} to cart` : `أضف ${item.name} للسلة`)} className="min-h-11 shrink-0 rounded-xl bg-[#0D9488] px-4 text-[11px] font-extrabold text-white transition hover:bg-[#0F766E] active:scale-[.97]">
+                    {hasReorder ? (isEn ? 'Add again' : 'أضف تاني') : (isEn ? 'Add to cart' : 'أضف للسلة')}
                   </button>
                 </div>
               );
@@ -400,7 +442,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
               return <button key={category.id} type="button" onClick={() => onOpenCategory(category.id)} className="group relative min-h-[138px] overflow-hidden rounded-[18px] bg-slate-900 text-start shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:min-h-[158px]">
                 <img src={category.imageUrl} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-500 group-hover:scale-105" />
                 <span className="absolute inset-0 bg-gradient-to-t from-[#07131B]/95 via-[#07131B]/25 to-transparent" />
-                <span className="relative flex h-full min-h-[138px] flex-col justify-between p-3 sm:min-h-[158px]"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-lg backdrop-blur-sm">{category.emoji}</span><span><span className="block text-[11px] font-black text-white">{isEn ? category.badgeEn : category.badgeAr}</span><span className="mt-1 block text-[9px] font-medium text-white/70">{count} {isEn ? 'items' : 'اختيار'}</span></span></span>
+                <span className="relative flex h-full min-h-[138px] flex-col justify-between p-3 sm:min-h-[158px]"><span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-lg backdrop-blur-sm">{category.emoji}</span><span><span className="block text-[11px] font-black text-white">{isEn ? category.badgeEn : category.badgeAr}</span><span className="mt-1 block text-[9px] font-medium text-white/70">{count} {isEn ? 'items' : count === 1 ? 'اختيار' : 'اختيارات'}</span></span></span>
               </button>;
             })}
           </div>
@@ -410,7 +452,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
 
       {showFeatured && (
         <section className="space-y-3" aria-label={isEn ? 'Featured family picks' : 'اختيارات نكبر المميزة'}>
-          <div className="flex items-end justify-between gap-3"><div><p className="text-[9px] font-black tracking-[.15em] text-orange-600 dark:text-orange-300">{isEn ? 'CURATED FOR YOU' : 'اختيارات نكبر'}</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Family favourites' : 'اختيارات تستاهل التجربة'}</h2></div><span className="text-[10px] font-semibold text-slate-400">{isDemoCatalog ? (isEn ? 'Preview examples' : 'أمثلة للمعاينة') : (isEn ? 'Featured' : 'مميزة')}</span></div>
+          <div className="flex items-end justify-between gap-3"><div><p className="text-[9px] font-black tracking-[.15em] text-orange-600 dark:text-orange-300">{isEn ? 'CURATED FOR YOU' : 'اختيارات نكبر'}</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Family favourites' : 'اختيارات تستاهل التجربة'}</h2></div></div>
           <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">{featuredItems.map((item) => <div key={item.id} className="w-[min(76vw,250px)] shrink-0 snap-start sm:w-[250px]">{renderCard(item)}</div>)}</div>
         </section>
       )}
@@ -428,15 +470,15 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
                   </button>
                 ))}
               </div>
-              {activeSortHint && <p aria-live="polite" className="text-[10px] font-semibold text-slate-400">{isEn ? activeSortHint.hintEn : activeSortHint.hintAr}{isDemoCatalog ? (isEn ? ' · Demo catalog' : ' · كتالوج تجريبي') : ''}</p>}
+              {activeSortHint && <p aria-live="polite" className="sr-only">{isEn ? activeSortHint.hintEn : activeSortHint.hintAr}</p>}
             </div>
             <div className="flex items-center gap-1.5 rounded-full bg-slate-100 p-1 dark:bg-slate-800">
               {segments.map((tab) => <button key={tab.id} type="button" onClick={() => onSegmentChange(tab.id)} aria-pressed={segment === tab.id} className={'min-h-11 rounded-full px-3.5 text-[11px] font-extrabold transition-colors ' + (segment === tab.id ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white')}>{tab.icon} {isEn ? tab.en : tab.ar}</button>)}
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2 dark:border-slate-700"><span className="text-[10px] text-slate-500 dark:text-slate-400">{gridItems.length + featuredItems.length} {isEn ? 'results' : 'نتيجة'}</span>{activeCategory && <button type="button" onClick={onBackToAll} className="text-[10px] font-bold text-teal-700 dark:text-teal-300">← {isEn ? 'All departments' : 'كل الأقسام'}</button>}</div>
-        {gridItems.length + featuredItems.length > 0 ? (gridItems.length > 0 ? <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">{gridItems.slice(0, 32).map(renderCard)}</div> : null) : <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#142430]"><span className="text-4xl">⌕</span><h3 className="mt-3 text-sm font-black text-slate-900 dark:text-white">{isEn ? 'No matching listings yet' : 'مفيش نتائج مطابقة حالياً'}</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{isEn ? 'Try another search or department.' : 'جرّب كلمة بحث تانية أو اختار قسم مختلف.'}</p><button type="button" onClick={onBackToAll} className="mt-4 rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-extrabold text-white">{isEn ? 'Back to all departments' : 'العودة لكل الأقسام'}</button></div>}
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2 dark:border-slate-700"><span className="text-[10px] text-slate-500 dark:text-slate-400">{gridItems.length + featuredItems.length} {isEn ? 'results' : gridItems.length + featuredItems.length === 1 ? 'نتيجة' : 'نتائج'}</span>{activeCategory && <button type="button" onClick={onBackToAll} className="inline-flex min-h-11 items-center text-[11px] font-bold text-teal-700 dark:text-teal-300">← {isEn ? 'All departments' : 'كل الأقسام'}</button>}</div>
+        {gridItems.length + featuredItems.length > 0 ? (gridItems.length > 0 ? <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">{gridItems.slice(0, 32).map(renderCard)}</div> : null) : <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center dark:border-slate-700 dark:bg-[#142430]"><span aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-teal-50 text-2xl text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">{emptyState.icon}</span><h3 className="mt-3 text-sm font-black text-slate-900 dark:text-white">{emptyState.title}</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-600 dark:text-slate-300">{emptyState.body}</p><button type="button" onClick={emptyState.onAction} className="mt-4 min-h-11 rounded-xl bg-[#0D9488] px-6 text-xs font-extrabold text-white transition hover:bg-[#0F766E] active:scale-[.97]">{emptyState.action}</button></div>}
       </section>
 
 
@@ -446,7 +488,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             <div><h3 className="text-sm font-black text-slate-900 dark:text-white">{isEn ? 'Compare selected items' : 'مقارنة اختياراتك'}</h3><p className="text-[10px] text-slate-500 dark:text-slate-400">{isEn ? 'Choose up to three items' : 'اختار لحد ٣ منتجات للمقارنة'}</p></div>
             <button type="button" onClick={onToggleComparePanel} className="min-h-11 rounded-lg border border-teal-200 px-3 text-[11px] font-bold text-teal-800 dark:border-teal-800 dark:text-teal-200">{isEn ? 'Hide' : 'إخفاء'}</button>
           </div>
-          {comparedItems.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{comparedItems.map((item) => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-white p-2 dark:bg-[#142430]"><span className="min-w-0 flex-1 truncate text-[10px] font-bold text-slate-800 dark:text-slate-100">{isEn ? item.nameEn : item.name}</span><span className="shrink-0 text-[10px] font-black text-teal-700 dark:text-teal-300">{formatCurrency(convertCatalogPrice(item.priceEGP, item.priceSAR, currency), currency, language)}</span><button type="button" onClick={() => onToggleCompare(item)} aria-label={isEn ? 'Remove from comparison' : 'إزالة من المقارنة'} className="min-h-11 min-w-11 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">×</button></div>)}</div> : <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{isEn ? 'Select Compare on a product card to add it here.' : 'اضغط «قارن» على أي منتج لإضافته هنا.'}</p>}
+          {comparedItems.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{comparedItems.map((item) => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-white p-2 dark:bg-[#142430]"><span className="min-w-0 flex-1 truncate text-[10px] font-bold text-slate-800 dark:text-slate-100">{isEn ? item.nameEn : item.name}</span><span className="shrink-0 text-[10px] font-black text-teal-700 dark:text-teal-300">{formatCurrency(convertCatalogPrice(item.priceEGP, item.priceSAR, currency), currency, language)}</span><button type="button" onClick={() => onToggleCompare(item)} aria-label={isEn ? 'Remove from comparison' : 'إزالة من المقارنة'} className="min-h-11 min-w-11 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">×</button></div>)}</div> : <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{isEn ? 'Tap Compare on any product and it will show up here.' : 'دوس «قارن» على أي منتج وهيظهر هنا.'}</p>}
         </section>
       )}
 
