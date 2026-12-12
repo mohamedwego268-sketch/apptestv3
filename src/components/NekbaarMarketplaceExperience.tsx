@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CommercialCatalogItem,
   CurrencyCode,
@@ -68,6 +68,17 @@ const MarketplaceProductCard: React.FC<{
     ? convertCatalogPrice(item.originalPriceEGP, item.originalPriceSAR, currency)
     : null;
   const isService = item.kind === 'service';
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (addedTimer.current) window.clearTimeout(addedTimer.current); }, []);
+  const discount = original && original > price ? Math.round((1 - price / original) * 100) : 0;
+  const handleAction = () => {
+    onAction();
+    if (isService) return;
+    setJustAdded(true);
+    if (addedTimer.current) window.clearTimeout(addedTimer.current);
+    addedTimer.current = window.setTimeout(() => setJustAdded(false), 1600);
+  };
   const badge = item.collectionTag === 'deal'
     ? (isEn ? 'OFFER' : 'عرض')
     : item.collectionTag === 'bestseller'
@@ -83,18 +94,24 @@ const MarketplaceProductCard: React.FC<{
           {image ? <img src={image} alt={isEn ? item.nameEn : item.name} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.045]" /> : <div className="flex h-full items-center justify-center text-5xl">{item.emoji || '🧸'}</div>}
           <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/25 to-transparent" />
           {badge && <span className="absolute start-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[9px] font-black text-slate-800 shadow-sm dark:bg-slate-900/90 dark:text-white">{badge}</span>}
+          {discount > 0 && <span className="absolute end-2.5 top-2.5 rounded-full bg-orange-700 px-2.5 py-1 text-[9px] font-black text-white shadow-sm">-{discount}%</span>}
           {isService && <span className="absolute bottom-2.5 end-2.5 rounded-full bg-teal-700 px-2.5 py-1 text-[9px] font-extrabold text-white">{isEn ? 'SERVICE' : 'خدمة'}</span>}
-          {item.kind === 'offer' && <span className="absolute bottom-2.5 end-2.5 rounded-full bg-orange-500 px-2.5 py-1 text-[9px] font-extrabold text-white">{isEn ? 'DEAL' : 'عرض خاص'}</span>}
+          {item.kind === 'offer' && discount === 0 && <span className="absolute bottom-2.5 end-2.5 rounded-full bg-orange-700 px-2.5 py-1 text-[9px] font-extrabold text-white">{isEn ? 'DEAL' : 'عرض خاص'}</span>}
         </div>
         <div className="space-y-2 p-3">
           <div className="flex min-h-4 items-center justify-between gap-2">
             <span className="truncate text-[9px] font-extrabold tracking-wide text-teal-700 dark:text-teal-300">{item.partnerBrand || item.categoryLabel}</span>
-            {item.ageRange && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">{item.ageRange}</span>}
+            {(item.ageRange || item.ageStage) && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{item.ageRange || (item.ageStage === '0-2' ? (isEn ? '0–2 years' : '٠–٢ سنة') : item.ageStage === '2-5' ? (isEn ? '2–5 years' : '٢–٥ سنوات') : (isEn ? '5–8 years' : '٥–٨ سنوات'))}</span>}
           </div>
           <h3 className="min-h-[2.5rem] line-clamp-2 text-[12px] font-extrabold leading-[1.35rem] text-slate-900 dark:text-white">{isEn ? item.nameEn : item.name}</h3>
           <div className="flex min-h-6 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="text-[14px] font-black tabular-nums text-slate-950 dark:text-white">{formatCurrency(price, currency, language)}</span>
             {original && original > price && <span className="text-[10px] font-bold text-slate-400 line-through">{formatCurrency(original, currency, language)}</span>}
+          </div>
+          <div className="flex min-h-4 flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-bold text-slate-500 dark:text-slate-400">
+            {isDemoCatalog ? <span className="text-amber-800 dark:text-amber-200">{isEn ? 'Illustrative rating' : 'تقييم توضيحي'}</span> : Number(item.rating) > 0 && <span className="text-amber-800 dark:text-amber-200"><span aria-hidden="true">★</span> {item.rating}{item.reviewCount ? ` (${item.reviewCount})` : ''}</span>}
+            {!isService && (isEn ? item.deliveryEstimateEn : item.deliveryEstimateAr) && <span><span aria-hidden="true">🚚</span> {isDemoCatalog ? (isEn ? 'Demo delivery estimate' : 'تقدير توصيل تجريبي') : (isEn ? item.deliveryEstimateEn : item.deliveryEstimateAr)}</span>}
+            {item.isSponsored && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{isEn ? 'Paid promotion' : 'إعلان ممول'}</span>}
           </div>
           {isService && item.serviceDurationMinutes ? <p className="text-[9px] font-semibold text-slate-500 dark:text-slate-400">{isEn ? `${item.serviceDurationMinutes} min` : `المدة ${item.serviceDurationMinutes} دقيقة`}</p> : null}
           {!isDemoCatalog && item.sellerName && <p className="truncate text-[9px] text-slate-400">{isEn ? 'By' : 'بواسطة'} {item.sellerName}</p>}
@@ -107,7 +124,7 @@ const MarketplaceProductCard: React.FC<{
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onInspect} className="min-h-10 flex-1 rounded-xl border border-slate-200 text-[10px] font-extrabold text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-700 dark:border-slate-600 dark:text-slate-200">{isEn ? 'Details' : 'التفاصيل'}</button>
-          <button type="button" onClick={onAction} className="min-h-10 flex-[1.2] rounded-xl bg-[#0D9488] px-2 text-[10px] font-extrabold text-white transition-colors hover:bg-[#0F766E]">{isService ? (isEn ? 'Book' : 'احجز') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
+          <button type="button" onClick={handleAction} aria-live="polite" className={'min-h-10 flex-[1.2] rounded-xl px-2 text-[10px] font-extrabold text-white transition-all duration-300 active:scale-[.97] ' + (justAdded ? 'bg-emerald-700' : 'bg-[#0D9488] hover:bg-[#0F766E]')}>{isService ? (isEn ? 'Book' : 'احجز') : justAdded ? (isEn ? 'Added ✓' : 'تمت الإضافة ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
         </div>
       </div>
     </article>
@@ -181,8 +198,17 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             )}
             <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-white p-2 shadow-lg sm:flex-row">
               <div className="flex min-w-0 flex-1 items-center gap-2 px-2"><span className="text-xl text-slate-400">⌕</span><input data-testid="storefront-search-input" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} type="search" placeholder={isEn ? 'Search products, services and more' : 'ابحث عن منتج أو خدمة أو احتياج للأسرة'} aria-label={isEn ? 'Search marketplace' : 'ابحث في المتجر'} className="h-11 min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400" /></div>
-              <button type="button" onClick={onOpenCart} className="relative min-h-11 rounded-xl bg-[#0D9488] px-5 text-xs font-black text-white transition-colors hover:bg-[#0F766E]">{isEn ? 'Cart' : 'سلة المشتريات'} 🛒{cartCount > 0 && <span className="ms-2 rounded-full bg-white px-1.5 py-0.5 text-[9px] text-teal-800">{cartCount}</span>}</button>
+              <button type="button" onClick={onOpenCart} className="relative min-h-11 rounded-xl bg-[#0D9488] px-5 text-xs font-black text-white transition-colors hover:bg-[#0F766E]">{isEn ? 'Cart' : 'سلة المشتريات'} 🛒{cartCount > 0 && <span key={cartCount} className="ms-2 inline-block animate-[bounce_.45s_ease-out_1] rounded-full bg-white px-1.5 py-0.5 text-[9px] text-teal-800">{cartCount}</span>}</button>
             </div>
+            {!activeCategory && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isEn ? 'Quick needs' : 'احتياجات سريعة'}>
+                <span className="text-[10px] font-bold text-white/65">{isEn ? 'Quick needs:' : 'محتاج إيه بسرعة؟'}</span>
+                {(isEn ? ['Diapers', 'Cotton', 'Montessori', 'Delivery', 'Nursery'] : ['حفاضات', 'قطن', 'مونتيسوري', 'توصيل', 'حضانة']).map((term) => (
+                  <button key={term} type="button" aria-pressed={searchQuery === term} onClick={() => { onSegmentChange('all'); onSearchChange(searchQuery === term ? '' : term); }} className={'min-h-11 rounded-full border px-3 text-[10px] font-extrabold backdrop-blur-sm transition active:scale-[.97] ' + (searchQuery === term ? 'border-white bg-white text-teal-800' : 'border-white/20 bg-white/10 text-white hover:bg-white/20')}>{term}</button>
+                ))}
+                {searchQuery && <button type="button" onClick={() => onSearchChange('')} className="min-h-11 rounded-full bg-white px-3 text-[10px] font-extrabold text-teal-800 transition active:scale-[.97]">{isEn ? 'Clear' : 'امسح البحث'} ×</button>}
+              </div>
+            )}
           </div>
           <div className="hidden lg:block">
             <div className="relative overflow-hidden rounded-[22px] border border-white/15 bg-white/10 p-2.5 backdrop-blur-sm">
@@ -209,6 +235,14 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         </section>
       )}
 
+
+      {showFeatured && (
+        <section className="space-y-3" aria-label={isEn ? 'Featured family picks' : 'اختيارات نكبر المميزة'}>
+          <div className="flex items-end justify-between gap-3"><div><p className="text-[9px] font-black tracking-[.15em] text-orange-600 dark:text-orange-300">{isEn ? 'CURATED FOR YOU' : 'اختيارات نكبر'}</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Family favourites' : 'اختيارات تستاهل التجربة'}</h2></div><span className="text-[10px] font-semibold text-slate-400">{isDemoCatalog ? (isEn ? 'Preview examples' : 'أمثلة للمعاينة') : (isEn ? 'Featured' : 'مميزة')}</span></div>
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">{featuredItems.map((item) => <div key={item.id} className="w-[min(76vw,250px)] shrink-0 snap-start sm:w-[250px]">{renderCard(item)}</div>)}</div>
+        </section>
+      )}
+
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-[9px] font-black tracking-[.15em] text-teal-700 dark:text-teal-300">{isEn ? 'FIND YOUR MATCH' : 'اختار بسهولة'}</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Browse the marketplace' : 'كل المنتجات والخدمات'}</h2></div>
@@ -231,12 +265,6 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         {gridItems.length + featuredItems.length > 0 ? (gridItems.length > 0 ? <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">{gridItems.slice(0, 32).map(renderCard)}</div> : null) : <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#142430]"><span className="text-4xl">⌕</span><h3 className="mt-3 text-sm font-black text-slate-900 dark:text-white">{isEn ? 'No matching listings yet' : 'مفيش نتائج مطابقة حالياً'}</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{isEn ? 'Try another search or department.' : 'جرّب كلمة بحث تانية أو اختار قسم مختلف.'}</p><button type="button" onClick={onBackToAll} className="mt-4 rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-extrabold text-white">{isEn ? 'Back to all departments' : 'العودة لكل الأقسام'}</button></div>}
       </section>
 
-      {showFeatured && (
-        <section className="space-y-3" aria-label={isEn ? 'Featured family picks' : 'اختيارات نكبر المميزة'}>
-          <div className="flex items-end justify-between gap-3"><div><p className="text-[9px] font-black tracking-[.15em] text-orange-600 dark:text-orange-300">{isEn ? 'CURATED FOR YOU' : 'اختيارات نكبر'}</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Family favourites' : 'اختيارات تستاهل التجربة'}</h2></div><span className="text-[10px] font-semibold text-slate-400">{isEn ? 'Handpicked' : 'مختارة بعناية'}</span></div>
-          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">{featuredItems.map((item) => <div key={item.id} className="w-[min(76vw,250px)] shrink-0 snap-start sm:w-[250px]">{renderCard(item)}</div>)}</div>
-        </section>
-      )}
 
       {showComparePanel && (
         <section data-testid="marketplace-compare-tray" className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">

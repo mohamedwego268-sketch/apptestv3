@@ -1655,17 +1655,18 @@ export default function App() {
   // Shopping Cart & Simulated Checkout Handlers
   const handleAddToCart = (item: CommercialCatalogItem, variant?: string) => {
     setState((prev) => {
-      const existing = prev.cart.find((c) => c.productId === item.id);
+      const selectedVariant = variant || item.variants?.[0];
+      const existing = prev.cart.find((c) => c.productId === item.id && c.selectedVariant === selectedVariant);
       const nextCart = existing
         ? prev.cart.map((c) =>
-            c.productId === item.id ? { ...c, quantity: Math.min(20, c.quantity + 1) } : c
+            c.productId === item.id && c.selectedVariant === selectedVariant ? { ...c, quantity: Math.min(20, c.quantity + 1) } : c
           )
         : [
             ...prev.cart,
             {
               productId: item.id,
               quantity: 1,
-              selectedVariant: variant || item.variants?.[0],
+              selectedVariant,
             },
           ];
       return { ...prev, cart: nextCart };
@@ -1677,19 +1678,19 @@ export default function App() {
     );
   };
 
-  const handleUpdateCartQuantity = (productId: number, delta: number) => {
+  const handleUpdateCartQuantity = (productId: number, delta: number, selectedVariant?: string) => {
     setState((prev) => ({
       ...prev,
       cart: prev.cart
-        .map((c) => (c.productId === productId ? { ...c, quantity: c.quantity + delta } : c))
+        .map((c) => (c.productId === productId && c.selectedVariant === selectedVariant ? { ...c, quantity: Math.min(20, c.quantity + delta) } : c))
         .filter((c) => c.quantity > 0),
     }));
   };
 
-  const handleRemoveFromCart = (productId: number) => {
+  const handleRemoveFromCart = (productId: number, selectedVariant?: string) => {
     setState((prev) => ({
       ...prev,
-      cart: prev.cart.filter((c) => c.productId !== productId),
+      cart: prev.cart.filter((c) => !(c.productId === productId && c.selectedVariant === selectedVariant)),
     }));
   };
 

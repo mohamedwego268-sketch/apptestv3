@@ -1904,6 +1904,28 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
         onOpenPlanner={onOpenFamilyPlanner}
       />
 
+      {/* Family wishes & needs — real family state only, in the existing home identity. */}
+      <section data-testid="home-family-needs" dir={isEn ? 'ltr' : 'rtl'} className="rounded-3xl border border-teal-500/20 bg-gradient-to-br from-white via-teal-50/35 to-sky-50/50 p-4 shadow-[0_10px_28px_-22px_rgba(13,148,136,.38)] dark:from-[#101D26] dark:via-[#10252C] dark:to-[#142430] dark:border-[#24505A] sm:p-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-base font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Family wishes & needs' : 'أمنيات واحتياجات الأسرة'}</h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#A8B6C4]">{isEn ? 'Review what you chose before, or continue in the store and come back to your child’s day.' : 'راجعوا اللي اخترتوه قبل كده، أو كمّلوا من المتجر وارجعوا ليوم طفلكم.'}</p>
+          </div>
+          <span className="rounded-full border border-teal-500/20 bg-white/75 px-3 py-1 text-[10px] font-bold text-teal-800 dark:bg-white/5 dark:text-teal-200">{activeKidName}</span>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <button type="button" onClick={() => navigateTo('wishes')} className="min-h-11 rounded-xl border border-rose-200/80 bg-white/85 px-3 py-2 text-xs font-extrabold text-rose-800 transition hover:-translate-y-0.5 dark:border-rose-300/15 dark:bg-[#14232D] dark:text-rose-200">
+            🎁 {state.wishes.filter((wish) => Number(wish.kid) === activeKidId).length > 0 ? (isEn ? `${activeKidName}’s wishes • ${state.wishes.filter((wish) => Number(wish.kid) === activeKidId).length}` : `أمنيات ${activeKidName} • ${state.wishes.filter((wish) => Number(wish.kid) === activeKidId).length}`) : (isEn ? `Add a wish for ${activeKidName}` : `أضيفوا أمنية لـ ${activeKidName}`)}
+          </button>
+          <button type="button" onClick={() => navigateTo('services')} className="min-h-11 rounded-xl border border-teal-500/25 bg-white/85 px-3 py-2 text-xs font-extrabold text-teal-800 transition hover:-translate-y-0.5 dark:bg-[#14232D] dark:text-teal-200">
+            🛒 {cartItemCount > 0 ? (isEn ? `Review family cart • ${cartItemCount}` : `راجعوا سلة الأسرة • ${cartItemCount}`) : (isEn ? 'Family cart is empty' : 'سلة الأسرة فاضية')}
+          </button>
+          <button type="button" onClick={() => navigateTo('services')} className="min-h-11 rounded-xl bg-[#0D9488] px-3 py-2 text-xs font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#0F766E]">
+            🛍️ {isEn ? 'Browse family needs' : 'شوفوا احتياجات الأسرة'}
+          </button>
+        </div>
+      </section>
+
       {/* Daily family action feed — intentionally starts AFTER the six protected family tracks. */}
       <section
         data-testid="home-daily-action-feed"

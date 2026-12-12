@@ -2318,6 +2318,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     <div className="text-[10px] font-bold text-teal-700 dark:text-teal-300">{locText(activeCommercialModal.categoryLabel, lang)} <span className="px-1 text-slate-300">/</span> {locText(activeCommercialModal.city, lang)}</div>
                     <h2 id="commercialModalTitle" className="mt-2 text-xl font-black leading-snug text-[var(--color-text)] sm:text-2xl">{lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name}</h2>
                     {activeCommercialModal.isDemoData && <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[9px] font-extrabold text-amber-900 dark:bg-[#3A2A17] dark:text-amber-200">{lang === 'en' ? 'Illustrative demo listing' : 'عرض تجريبي توضيحي'}</span>}
+                    {activeCommercialModal.isSponsored && <span className="ms-2 mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{lang === 'en' ? 'Paid promotion' : 'إعلان ممول'}</span>}
+                    <p className="mt-2 text-[10px] leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'Seller/provider information is shown as provided; check age, safety warnings and returns before ordering.' : 'معلومات البائع أو مقدم الخدمة معروضة كما قدمها؛ راجعوا العمر وتحذيرات السلامة والاسترجاع قبل الطلب.'}</p>
                   </div>
                   <button type="button" onClick={onCloseCommercialModal} aria-label={lang === 'en' ? 'Close' : 'إغلاق'} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-control-muted)] text-xl font-bold text-[var(--color-text)] transition hover:bg-slate-200 dark:hover:bg-slate-700">×</button>
                 </div>
@@ -2358,7 +2360,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
 
                 {activeCommercialModal.specificationsAr && activeCommercialModal.specificationsAr.length > 0 && (
                   <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-control-muted)] p-3.5">
-                    <div className="mb-2 text-xs font-black text-[var(--color-text)]">{lang === 'en' ? 'Specifications & safety' : 'المواصفات ومعايير الأمان'}</div>
+                    <div className="mb-2 text-xs font-black text-[var(--color-text)]">{lang === 'en' ? 'Seller-provided specifications' : 'المواصفات كما قدمها البائع'}</div>
                     <ul className="space-y-1.5 text-[11px] leading-5 text-[var(--color-muted)]">
                       {(lang === 'en' ? activeCommercialModal.specificationsEn || activeCommercialModal.specificationsAr : activeCommercialModal.specificationsAr).map((spec, index) => <li key={index} className="flex gap-2"><span className="text-teal-600">✓</span><span>{spec}</span></li>)}
                     </ul>
