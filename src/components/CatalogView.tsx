@@ -4,6 +4,7 @@ import {
   SequencedCatalogItem,
   useMasterController,
 } from '../services/MasterAppController';
+import { NEKBAAR_FOCUS_RING } from './DesignSystem';
 
 export interface CatalogViewProps {
   lang?: LanguageCode;
@@ -23,6 +24,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const isEn = lang === 'en';
   const master = useMasterController();
   const items = master.catalog.items;
+  const isPreviewCatalog = master.catalogSource !== 'remote';
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -59,8 +61,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       const refreshed = await master.catalog.refresh();
       onShowToast?.(
         isEn
-          ? `🔄 Updated ${refreshed.length} store items`
-          : `🔄 تم تحديث ${refreshed.length} منتجاً في المتجر`
+          ? `🔄 Showing ${refreshed.length} store items`
+          : `🔄 بنعرض ${refreshed.length} منتج وخدمة في المتجر`
       );
     } finally {
       setIsRefreshing(false);
@@ -91,18 +93,25 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60 dark:border-[#1E3646]">
         <div className="space-y-0.5">
           <div className="inline-flex items-center gap-2">
-            <span className="text-sm">🛍️</span>
-            <span className="text-[11px] font-black uppercase tracking-wider text-[#0d9488] dark:text-[#2DD4BF]">
+            <span className="text-sm" aria-hidden="true">🛍️</span>
+            <span className="text-xs font-black uppercase tracking-wider text-[#0f766e] dark:text-[#2DD4BF]">
               {isEn
-                ? 'Family Store & Essentials'
-                : 'متجر الأسرة ومستلزمات الأطفال'}
+                ? 'Family store'
+                : 'متجر الأسرة'}
             </span>
           </div>
           <h3 className="text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]">
             {isEn
-              ? 'Verified Products & Family Services'
-              : 'منتجات وخدمات موثوقة لأطفالكم'}
+              ? 'Products & services for families'
+              : 'منتجات وخدمات للأسرة'}
           </h3>
+          {isPreviewCatalog && (
+            <p className="text-xs font-semibold leading-5 text-gray-600 dark:text-[#94A3B8]">
+              {isEn
+                ? 'Preview examples — prices and ratings are illustrative, and buying is not active yet.'
+                : 'أمثلة للمعاينة — الأسعار والتقييمات توضيحية، والشراء لسه مش مفعّل.'}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -110,23 +119,25 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             type="button"
             data-testid="catalog-refresh-btn"
             disabled={isRefreshing}
+            aria-busy={isRefreshing}
             onClick={handleRefreshCatalog}
-            className="min-h-[48px] px-3.5 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] hover:border-[#0d9488] active:scale-95 transition-all duration-300 ease-in-out cursor-pointer"
+            className={`min-h-[48px] px-3.5 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] hover:border-[#0d9488] active:scale-95 transition-all duration-300 ease-in-out cursor-pointer disabled:cursor-wait disabled:opacity-70 ${NEKBAAR_FOCUS_RING}`}
           >
+            <span aria-hidden="true">🔄 </span>
             {isRefreshing
               ? isEn
-                ? 'Updating...'
-                : 'جاري التحديث...'
+                ? 'Refreshing...'
+                : 'بنحدّث...'
               : isEn
-              ? '🔄 Refresh Store'
-              : '🔄 تحديث المنتجات'}
+              ? 'Refresh'
+              : 'حدّثوا القايمة'}
           </button>
         </div>
       </div>
 
       {/* Search & Category Filter Row */}
       <div className="flex flex-col items-stretch justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap step-tabs-scroll pb-1">
+        <div role="group" aria-label={isEn ? 'Filter by category' : 'التصفية حسب التصنيف'} className="-mx-1 flex items-center gap-1.5 overflow-x-auto flex-nowrap step-tabs-scroll px-1 py-1.5">
           {categories.slice(0, 7).map((cat) => {
             const active = selectedCategory === cat;
             return (
@@ -134,10 +145,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                 key={cat}
                 type="button"
                 data-testid={`catalog-filter-${cat}`}
+                aria-pressed={active}
                 onClick={() => { setSelectedCategory(cat); setVisibleCount(6); }}
-                className={`min-h-[48px] shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-extrabold border active:scale-95 transition-all duration-300 ease-in-out cursor-pointer ${
+                className={`min-h-[48px] shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-extrabold border active:scale-95 transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                   active
-                    ? 'bg-[#0d9488] text-white border-[#0d9488]'
+                    ? 'bg-[#0f766e] text-white border-[#0f766e]'
                     : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
                 }`}
               >
@@ -150,20 +162,21 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         <input
           type="search"
           data-testid="catalog-search-input"
+          aria-label={isEn ? 'Search products and services' : 'البحث في المنتجات والخدمات'}
           value={searchQuery}
           onChange={(e) => { setSearchQuery(e.target.value); setVisibleCount(6); }}
           placeholder={
             isEn
-              ? 'Search products or brands...'
-              : 'ابحث باسم المنتج أو العلامة التجارية...'
+              ? 'Search by product or brand...'
+              : 'دوّروا باسم المنتج أو العلامة...'
           }
-          className="w-full min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/50 dark:bg-[#142430] px-3.5 py-2 text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
+          className={`w-full min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/50 dark:bg-[#142430] px-3.5 py-2 text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] placeholder:text-gray-500 dark:placeholder:text-[#94A3B8] ${NEKBAAR_FOCUS_RING}`}
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-1 text-[11px] font-bold text-gray-500 dark:text-[#94A3B8]" aria-live="polite">
-        <span>{isEn ? `${filteredItems.length} matching items` : `${filteredItems.length.toLocaleString('ar-SA')} منتج وخدمة`}</span>
-        {(searchQuery || selectedCategory !== 'all') && <button type="button" onClick={() => { setSearchQuery(''); setSelectedCategory('all'); setVisibleCount(6); }} className="min-h-[36px] px-3 rounded-lg text-[#0d9488] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10">{isEn ? 'Clear filters' : 'مسح التصفية'}</button>}
+      <div className="flex items-center justify-between gap-2 px-1 text-xs font-bold text-gray-500 dark:text-[#94A3B8]">
+        <span aria-live="polite">{isEn ? `${filteredItems.length} matching items` : `${filteredItems.length.toLocaleString('ar-SA')} منتج وخدمة`}</span>
+        {(searchQuery || selectedCategory !== 'all') && <button type="button" onClick={() => { setSearchQuery(''); setSelectedCategory('all'); setVisibleCount(6); }} className={`min-h-[44px] min-w-[44px] px-3 rounded-lg text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10 cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Clear filters' : 'امسحوا الفلاتر'}</button>}
       </div>
 
       {/* Sequenced Catalog Items Grid */}
@@ -178,22 +191,24 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span
                   data-testid={`catalog-sequence-code-${item.id}`}
-                  className="px-2.5 py-0.5 rounded-lg bg-[#0d9488]/15 border border-[#0d9488]/30 text-[#0d9488] dark:text-[#2DD4BF] text-[11px] font-black tabular-nums"
+                  className="text-xs font-bold text-gray-500 dark:text-[#94A3B8] tabular-nums"
                 >
                   {item.sequenceCode}
                 </span>
-                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-300 tabular-nums">
-                  ★ {item.rating}
-                </span>
+                {!isPreviewCatalog && Number(item.rating) > 0 && (
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                    ★ {item.rating}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-start gap-2.5">
-                <span className="text-2xl shrink-0">{item.emoji}</span>
+                <span className="text-2xl shrink-0" aria-hidden="true">{item.emoji}</span>
                 <div className="min-w-0">
-                  <h4 className="text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] leading-snug">
+                  <h4 className="break-words text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] leading-snug">
                     {isEn ? item.nameEn || locText(item.name, lang) : item.name}
                   </h4>
-                  <p className="text-xs text-gray-500 dark:text-[#94A3B8]">
+                  <p className="break-words text-xs leading-5 text-gray-600 dark:text-[#94A3B8]">
                     {locText(item.partnerBrand || item.sellerName || item.categoryLabel, lang)} ·{' '}
                     {item.ageStage || '0-8'}
                   </p>
@@ -205,20 +220,26 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               </p>
             </div>
 
-            <div className="pt-2.5 border-t border-[var(--color-border)]/60 dark:border-[#1E3646] flex items-center justify-between gap-2">
-              <div className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
+            <div className="pt-2.5 border-t border-[var(--color-border)]/60 dark:border-[#1E3646] flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
                 {item.priceEGP} {isEn ? 'EGP' : 'ج.م'}
+                {isPreviewCatalog && (
+                  <span className="font-bold text-gray-500 dark:text-[#94A3B8]">
+                    {' '}· {isEn ? 'sample price' : 'سعر توضيحي'}
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
                 {onAddToWishes && (
                   <button
                     type="button"
                     onClick={() => onAddToWishes(item)}
-                    title={isEn ? 'Add to Wishes' : 'أضف للأمنيات'}
-                    className="min-h-[48px] min-w-[48px] px-2.5 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] text-xs cursor-pointer hover:border-rose-400 inline-flex items-center justify-center"
+                    title={isEn ? 'Add to wishes' : 'ضيفوا للأمنيات'}
+                    aria-label={isEn ? `Add ${item.nameEn || item.name} to wishes` : `ضيفوا ${item.name} للأمنيات`}
+                    className={`min-h-[48px] min-w-[48px] px-2.5 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] text-xs cursor-pointer hover:border-rose-400 inline-flex items-center justify-center ${NEKBAAR_FOCUS_RING}`}
                   >
-                    💝
+                    <span aria-hidden="true">💝</span>
                   </button>
                 )}
 
@@ -226,9 +247,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onInspectItem(item)}
-                    className="min-h-[48px] px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer inline-flex items-center justify-center"
+                    aria-label={isEn ? `Details for ${item.nameEn || item.name}` : `تفاصيل ${item.name}`}
+                    className={`min-h-[48px] px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer inline-flex items-center justify-center ${NEKBAAR_FOCUS_RING}`}
                   >
-                    {isEn ? 'Details' : 'تفاصيل'}
+                    {isEn ? 'Details' : 'شوفوا التفاصيل'}
                   </button>
                 )}
 
@@ -239,13 +261,14 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     onAddToCart?.(item);
                     onShowToast?.(
                       isEn
-                        ? `🛒 Added ${item.nameEn || item.name} to Family Cart`
-                        : `🛒 تمت إضافة ${item.name} إلى سلة الأسرة`
+                        ? isPreviewCatalog ? `🛒 Added “${item.nameEn || item.name}” to your preview basket — buying is not active yet.` : `🛒 Added “${item.nameEn || item.name}” to your basket.`
+                        : isPreviewCatalog ? `🛒 اتضاف «${item.name}» لسلة المعاينة، والشراء لسه مش مفعّل.` : `🛒 اتضاف «${item.name}» للسلة.`
                     );
                   }}
-                  className="min-h-[48px] px-3.5 py-1 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-black cursor-pointer inline-flex items-center justify-center"
+                  aria-label={isEn ? `${isPreviewCatalog ? 'Try adding' : 'Add'} ${item.nameEn || item.name} ${isPreviewCatalog ? 'to the preview basket' : 'to the basket'}` : `${isPreviewCatalog ? 'جرّبوا إضافة' : 'ضيفوا'} ${item.name} ${isPreviewCatalog ? 'لسلة المعاينة' : 'للسلة'}`}
+                  className={`min-h-[48px] px-3.5 py-1 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white text-xs font-black cursor-pointer inline-flex items-center justify-center ${NEKBAAR_FOCUS_RING}`}
                 >
-                  + {isEn ? 'Add' : 'أضف للسلة'}
+                  + {isEn ? (isPreviewCatalog ? 'Try adding' : 'Add to basket') : (isPreviewCatalog ? 'جرّبوا الإضافة' : 'ضيفوا للسلة')}
                 </button>
               </div>
             </div>
@@ -255,12 +278,14 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       {filteredItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-300 dark:border-[#36505E] bg-slate-50/70 dark:bg-[#142430]/60 px-5 py-8 text-center" role="status">
           <span className="text-3xl" aria-hidden="true">{items.length === 0 ? '🛍️' : '🔎'}</span>
-          <h4 className="mt-3 text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">{items.length === 0 ? (isEn ? 'The store is being prepared' : 'المتجر قيد التجهيز') : (isEn ? 'No matching products' : 'لا توجد منتجات مطابقة')}</h4>
-          <p className="mt-1 text-xs leading-6 text-gray-500 dark:text-[#94A3B8]">{items.length === 0 ? (isEn ? 'Approved products and services will appear here.' : 'ستظهر المنتجات والخدمات المعتمدة هنا عند توفرها.') : (isEn ? 'Try another keyword or category.' : 'جرّب كلمة بحث أو تصنيفًا مختلفًا.')}</p>
-          {(searchQuery || selectedCategory !== 'all') && <button type="button" onClick={() => { setSearchQuery(''); setSelectedCategory('all'); setVisibleCount(6); }} className="mt-4 min-h-[44px] rounded-xl bg-[#0d9488] px-4 text-xs font-black text-white">{isEn ? 'Show all products' : 'عرض كل المنتجات'}</button>}
+          <h4 className="mt-3 text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">{items.length === 0 ? (isEn ? 'The store is being prepared' : 'المتجر لسه بيجهز') : (isEn ? 'No matching products' : 'مفيش منتجات مطابقة')}</h4>
+          <p className="mt-1 text-xs leading-6 text-gray-500 dark:text-[#94A3B8]">{items.length === 0 ? (isEn ? 'Products and services will appear here when available.' : 'المنتجات والخدمات هتظهر هنا لما تتوفر.') : (isEn ? 'Try another keyword or category.' : 'جرّب كلمة بحث أو تصنيفًا مختلفًا.')}</p>
+          {items.length === 0 ? (
+            <button type="button" onClick={handleRefreshCatalog} disabled={isRefreshing} aria-busy={isRefreshing} className={`mt-4 min-h-[44px] rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-xs font-black text-white cursor-pointer disabled:cursor-wait disabled:opacity-70 ${NEKBAAR_FOCUS_RING}`}>{isRefreshing ? (isEn ? 'Refreshing...' : 'بنحدّث...') : (isEn ? 'Refresh the list' : 'حدّثوا القايمة')}</button>
+          ) : (searchQuery || selectedCategory !== 'all') && <button type="button" onClick={() => { setSearchQuery(''); setSelectedCategory('all'); setVisibleCount(6); }} className={`mt-4 min-h-[44px] rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-xs font-black text-white cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Show all products' : 'شوفوا كل المنتجات'}</button>}
         </div>
       ) : filteredItems.length > visibleCount ? (
-        <button type="button" onClick={() => setVisibleCount(count => count + 6)} className="w-full min-h-[48px] rounded-xl border border-[#0d9488]/30 bg-[#0d9488]/5 text-xs font-black text-[#0d9488] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10">{isEn ? `Show ${Math.min(6, filteredItems.length - visibleCount)} more` : `عرض ${Math.min(6, filteredItems.length - visibleCount)} منتجات إضافية`}</button>
+        <button type="button" onClick={() => setVisibleCount(count => count + 6)} className={`w-full min-h-[48px] rounded-xl border border-[#0d9488]/40 bg-[#0d9488]/5 text-xs font-black text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10 cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? `Show ${Math.min(6, filteredItems.length - visibleCount)} more` : `شوفوا ${Math.min(6, filteredItems.length - visibleCount)} كمان`}</button>
       ) : null}
     </div>
   );

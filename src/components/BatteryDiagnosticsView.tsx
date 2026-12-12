@@ -194,7 +194,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
         <div className="space-y-0.5">
           <div className="inline-flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-black uppercase tracking-wider text-[#0d9488] dark:text-[#2DD4BF]">
+            <span className="text-[11px] font-black uppercase tracking-wider text-[#0f766e] dark:text-[#2DD4BF]">
               {isEn
                 ? 'Family Energy & Well-Being'
                 : 'مؤشر طاقة البيت والأسرة'}
@@ -208,7 +208,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="px-3 py-1.5 rounded-2xl bg-teal-500/15 border border-teal-500/35 text-[#0d9488] dark:text-[#2DD4BF] text-xs font-black tabular-nums">
+          <div className="px-3 py-1.5 rounded-2xl bg-teal-500/15 border border-teal-500/35 text-[#0f766e] dark:text-[#2DD4BF] text-xs font-black tabular-nums">
             🔋 {isEn ? 'Family Avg:' : 'متوسط طاقة البيت:'} {summary.familyAverageScore}%
           </div>
         </div>
@@ -226,9 +226,10 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
             type="button"
             data-testid="battery-scope-family"
             onClick={() => setScope('family')}
+            aria-pressed={scope === 'family'}
             className={`min-h-[48px] px-3 py-2 rounded-2xl border text-xs font-black transition-all flex items-center justify-between gap-2 cursor-pointer ${
               scope === 'family'
-                ? 'bg-[#0d9488] text-white border-[#0d9488] shadow-xs'
+                ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
                 : 'bg-[var(--color-control-muted)]/60 dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
             }`}
           >
@@ -251,9 +252,10 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                 type="button"
                 data-testid={`battery-scope-child-${cid}`}
                 onClick={() => setScope(cid)}
+                aria-pressed={isSelected}
                 className={`min-h-[46px] px-3 py-2 rounded-2xl border text-xs font-black transition-all flex items-center justify-between gap-2 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#0d9488] text-white border-[#0d9488] shadow-xs'
+                    ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
                     : 'bg-[var(--color-control-muted)]/60 dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
                 }`}
               >
@@ -285,9 +287,9 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
             </span>
             <span
               data-testid="battery-live-preview-score"
-              className="px-2.5 py-1 rounded-xl bg-[#0d9488]/15 text-[#0d9488] dark:text-[#2DD4BF] text-xs font-black tabular-nums"
+              className="px-2.5 py-1 rounded-xl bg-[#0d9488]/15 text-[#0f766e] dark:text-[#2DD4BF] text-xs font-black tabular-nums"
             >
-              {isEn ? 'Live Score:' : 'النتيجة الفورية:'} {livePreviewScore}%
+              {isEn ? 'Score so far:' : 'النتيجة لحد دلوقتي:'} {livePreviewScore}%
             </span>
           </div>
 
@@ -328,7 +330,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               >
                 <div className="flex items-center justify-between text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
                   <span>{isEn ? slider.labelEn : slider.labelAr}</span>
-                  <span className="tabular-nums text-[#0d9488] dark:text-[#2DD4BF]">
+                  <span className="tabular-nums text-[#0f766e] dark:text-[#2DD4BF]">
                     {slider.val}%
                   </span>
                 </div>
@@ -340,7 +342,8 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                   data-testid={`battery-slider-${slider.id}`}
                   value={slider.val}
                   onChange={(e) => slider.setVal(Number(e.target.value))}
-                  className="w-full accent-[#0d9488] cursor-pointer"
+                  aria-label={isEn ? slider.labelEn : slider.labelAr}
+                  className="h-11 w-full accent-[#0f766e] cursor-pointer"
                 />
               </div>
             ))}
@@ -351,7 +354,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               <div className="rounded-xl border border-teal-500/30 bg-teal-500/5 p-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
                   <span>👨🏻 {isEn ? 'Dad Ahmad Energy' : 'طاقة بابا أحمد'}</span>
-                  <span className="tabular-nums text-[#0d9488] dark:text-[#2DD4BF]">
+                  <span className="tabular-nums text-[#0f766e] dark:text-[#2DD4BF]">
                     {ahmadScore}%
                   </span>
                 </div>
@@ -361,7 +364,8 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                   max={100}
                   value={ahmadScore}
                   onChange={(e) => setAhmadScore(Number(e.target.value))}
-                  className="w-full accent-[#0d9488] cursor-pointer"
+                  aria-label={isEn ? 'Dad Ahmad Energy' : 'طاقة بابا أحمد'}
+                  className="h-11 w-full accent-[#0f766e] cursor-pointer"
                 />
               </div>
 
@@ -378,7 +382,8 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                   max={100}
                   value={maryamScore}
                   onChange={(e) => setMaryamScore(Number(e.target.value))}
-                  className="w-full accent-rose-500 cursor-pointer"
+                  aria-label={isEn ? 'Mom Maryam Energy' : 'طاقة ماما مريم'}
+                  className="h-11 w-full accent-rose-600 cursor-pointer"
                 />
               </div>
             </div>
@@ -395,6 +400,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                   ? 'Add a brief note...'
                   : 'أضف ملاحظة سريعة...'
               }
+              aria-label={isEn ? 'Assessment note' : 'ملاحظة التقييم'}
               className="flex-1 min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
             />
 
@@ -403,7 +409,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               data-testid="battery-save-assessment-btn"
               disabled={isSaving}
               onClick={handleSaveAssessment}
-              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] disabled:opacity-60 text-white text-xs font-black shadow-xs transition-all cursor-pointer shrink-0"
+              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] disabled:opacity-60 text-white text-xs font-black shadow-xs transition-all cursor-pointer shrink-0"
             >
               {isSaving
                 ? isEn
@@ -438,7 +444,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                       scope === 'family' ? null : scope
                     )
                   }
-                  className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-black cursor-pointer"
+                  className="min-h-11 px-3 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-black cursor-pointer"
                 >
                   + {isEn ? 'Add Recharge Task' : 'أضف مهمة شحن للروتين'}
                 </button>
@@ -486,7 +492,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                           <div className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
                             {isEn ? meta.nameEn : meta.nameAr}
                           </div>
-                          <div className="text-[10.5px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                          <div className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
                             {isEn ? meta.ageBadgeEn : meta.ageBadgeAr}
                           </div>
                         </div>
@@ -496,7 +502,8 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleQuickPillarBoost(cid, 'mood')}
-                          className="px-2 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-[#0d9488] dark:text-[#2DD4BF] text-[10.5px] font-black cursor-pointer"
+                          aria-label={isEn ? `Boost ${meta.nameEn} mood score` : `تعزيز مؤشر مزاج ${meta.nameAr}`}
+                          className="min-h-11 min-w-11 px-2.5 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-[#0f766e] dark:text-[#2DD4BF] text-[11px] font-black cursor-pointer"
                         >
                           +4% ⚡
                         </button>
@@ -506,7 +513,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#142430] overflow-hidden">
+                    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-label={isEn ? `${meta.nameEn} readiness` : `جاهزية ${meta.nameAr}`} className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#142430] overflow-hidden">
                       <div
                         className={`h-full rounded-full bg-gradient-to-r ${meta.barGradient} transition-all duration-300`}
                         style={{ width: `${score}%` }}
@@ -533,7 +540,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               <h4 className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
                 📈 {isEn ? 'Battery Score Trends' : 'اتجاهات مؤشر طاقة البيت'}
               </h4>
-              <span className="text-[11px] font-bold text-[#0d9488] dark:text-[#2DD4BF]">
+              <span className="text-[11px] font-bold text-[#0f766e] dark:text-[#2DD4BF]">
                 {historyPoints.length} {isEn ? 'snapshots' : 'قراءات مسجلة'}
               </span>
             </div>
@@ -550,7 +557,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                     key={`${snap.timestamp}-${idx}`}
                     className="flex flex-col items-center justify-end gap-1 h-full"
                   >
-                    <span className="text-[10px] font-black tabular-nums text-[#0d9488] dark:text-[#2DD4BF]">
+                    <span className="text-[11px] font-black tabular-nums text-[#0f766e] dark:text-[#2DD4BF]">
                       {pct}%
                     </span>
                     <div className="w-full bg-slate-200/70 dark:bg-[#0B131A] rounded-t-lg h-12 flex items-end overflow-hidden">
@@ -559,7 +566,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                         style={{ height: `${pct}%` }}
                       />
                     </div>
-                    <span className="text-[9px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8] truncate max-w-full">
+                    <span className="max-w-full break-words text-center text-[11px] font-bold leading-tight text-[var(--color-muted)] dark:text-[#94A3B8]">
                       {timeShort}
                     </span>
                   </div>

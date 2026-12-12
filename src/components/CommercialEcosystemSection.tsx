@@ -255,6 +255,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   );
   const [demoCheckoutProcessing, setDemoCheckoutProcessing] = useState(false);
   const [confirmedOrderSnapshot, setConfirmedOrderSnapshot] = useState<DemoOrder | null>(null);
+  const [showOrders, setShowOrders] = useState(false);
   const [showLiveTracking, setShowLiveTracking] = useState(initialCategoryId === 'live_tracking');
   const [expandedProductMetaIds, setExpandedProductMetaIds] = useState<number[]>([]);
   const [trackingStageIdx, setTrackingStageIdx] = useState<DeliveryStageIndex>(2);
@@ -269,7 +270,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   const [serviceBookingNotes, setServiceBookingNotes] = useState('');
   const [confirmedServiceBooking, setConfirmedServiceBooking] = useState<DemoServiceBooking | null>(null);
 
-  // Smart Product Comparison State (up to 3 items side-by-side)
+  // Product comparison state (up to 3 preview samples side-by-side)
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [showComparePanel, setShowComparePanel] = useState<boolean>(false);
 
@@ -282,7 +283,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         onShowToast(
           isEn
             ? `Removed "${item.nameEn}" from comparison`
-            : `تمت إزالة «${item.name}» من المقارنة الذكية`
+            : `تمت إزالة «${item.name}» من المقارنة`
         );
         return next;
       }
@@ -291,8 +292,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         setShowComparePanel(true);
         onShowToast(
           isEn
-            ? `Added "${item.nameEn}" to Smart Comparison (3/3)`
-            : `تمت إضافة «${item.name}» للمقارنة الذكية (٣ منتجات)`
+            ? `Added "${item.nameEn}" to comparison (3/3)`
+            : `تمت إضافة «${item.name}» للمقارنة (٣ منتجات)`
         );
         return next;
       }
@@ -300,8 +301,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
       setShowComparePanel(true);
       onShowToast(
         isEn
-          ? `Added "${item.nameEn}" to Smart Comparison (${next.length}/3)`
-          : `تمت إضافة «${item.name}» لجدول المقارنة الذكية (${next.length}/3)`
+          ? `Added "${item.nameEn}" to comparison (${next.length}/3)`
+          : `تمت إضافة «${item.name}» لجدول المقارنة (${next.length}/3)`
       );
       return next;
     });
@@ -349,6 +350,20 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
       setStoreFlowStep('checkout');
     }
   }, [initialOpenCheckout]);
+
+  // Product modal's primary CTA advances straight to the cart, even when the
+  // checkout flag was already set from an earlier visit to the cart.
+  useEffect(() => {
+    const openCart = () => {
+      setShowOrders(false);
+      setSelectedServiceForBooking(null);
+      setConfirmedServiceBooking(null);
+      setShowCartPanel(true);
+      setStoreFlowStep('checkout');
+    };
+    window.addEventListener('nekbaar:open-cart', openCart);
+    return () => window.removeEventListener('nekbaar:open-cart', openCart);
+  }, []);
 
   const STORE_CATEGORY_SECTIONS = [
     {
@@ -561,7 +576,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
     },
     {
       id: 'services',
-      titleAr: '👩‍⚕️ استشارات تربوية وتوصيل سريع',
+      titleAr: '👩‍⚕️ استشارات تربوية واحتياجات الأسرة',
       titleEn: '👩‍⚕️ Consultations & Delivery',
       subtitleAr: 'جلسات إرشاد وتخاطب أونلاين وخيارات توصيل',
       subtitleEn: 'Online parenting consultations & delivery options',
@@ -628,6 +643,21 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
     const itemGallery = getItemGallery(item);
     const stockImageUrl = itemGallery[0] || item.imageUrl || getProductUnsplashImageUrl(item.category, item.id);
     const itemBgSpec = getCardBackgroundSpec(item.category, darkMode, stockImageUrl);
+    // Exactly one badge per card (same honesty order as the marketplace
+    // card): a paid promotion is never hidden, sample discount/offer/new
+    // tags and ratings are not shown as real claims in the preview catalog.
+    const compactDiscount = origVal && origVal > priceVal ? Math.round((1 - priceVal / origVal) * 100) : 0;
+    const compactBadge = item.isSponsored
+      ? (isDemoCatalog ? (isEn ? 'Example paid ad' : 'مثال إعلان ممول') : (isEn ? 'Paid promotion' : 'إعلان ممول'))
+      : !isDemoCatalog && compactDiscount > 0
+        ? `-${compactDiscount}%`
+        : item.kind === 'service'
+          ? (isEn ? 'Service' : 'خدمة')
+          : !isDemoCatalog && (item.collectionTag === 'deal' || item.kind === 'offer')
+            ? (isEn ? 'Offer' : 'عرض')
+            : !isDemoCatalog && item.collectionTag === 'new'
+              ? (isEn ? 'New' : 'جديد')
+              : `${item.emoji} ${locText(item.categoryLabel, language)}`;
 
     return (
       <div
@@ -635,9 +665,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         data-store-product-card={item.id}
         className={`${
           layoutMode === 'carousel'
-            ? 'w-[184px] sm:w-[208px] shrink-0'
+            ? 'w-[min(76vw,216px)] sm:w-[224px] shrink-0'
             : 'w-full'
-        } rounded-2xl sm:rounded-3xl border ${tone.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-2.5 sm:p-3 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-lg hover:-translate-y-1 active:scale-[0.985] transition-all group`}
+        } rounded-2xl sm:rounded-[22px] border ${tone.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-2.5 sm:p-3 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-lg hover:-translate-y-1 active:scale-[0.985] transition-all group`}
       >
         <div className="space-y-1.5">
           {/* Premium Visual Thumbnail with Real Unsplash Stock Image + Directional Gradient + Glassmorphic Title Container */}
@@ -652,8 +682,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               }
             }}
             data-image-card="true"
+            aria-label={isEn ? `View ${displayTitle}` : `عرض ${displayTitle}`}
             style={{ backgroundImage: itemBgSpec.backgroundImageCss }}
-            className="image-bg-card relative overflow-hidden rounded-[18px] p-2 min-h-[168px] sm:min-h-[184px] cursor-pointer flex flex-col justify-between gap-1.5 shadow-2xs"
+            className="image-bg-card relative overflow-hidden rounded-[18px] p-2 min-h-[168px] sm:min-h-[184px] cursor-pointer flex flex-col justify-between gap-1.5 shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
           >
             <img
               src={stockImageUrl}
@@ -679,46 +710,27 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               }}
             />
 
-            <div className="relative z-10 flex items-center justify-between gap-1.5 min-w-0">
-              <span className="image-card-badge px-1.5 py-0.5 rounded-full text-[8.5px] font-extrabold truncate shadow-2xs max-w-[65%]">
-                {item.emoji} {locText(item.categoryLabel, language)}
+            <div className="relative z-10 flex flex-wrap items-center gap-1.5 min-w-0">
+              <span className="image-card-badge px-1.5 py-0.5 rounded-full text-[11px] font-extrabold leading-4 break-words shadow-2xs max-w-full">
+                {compactBadge}
               </span>
-              {Number(item.rating) > 0 && (
-                <span
-                  data-keep-dark-text="true"
-                  className="image-card-rating-pill px-1.5 py-0.5 rounded-full text-[8.5px] font-extrabold tabular-nums shrink-0 inline-flex items-center gap-0.5 shadow-2xs"
-                  aria-label={isDemoCatalog ? (isEn ? 'Illustrative sample rating' : 'تقييم توضيحي') : (isEn ? 'Verified product rating' : 'تقييم المنتج')}
-                >
-                  {isDemoCatalog ? (isEn ? 'Sample rating' : 'تقييم توضيحي') : <>
-                    <span>⭐ {item.rating}</span>
-                    {typeof item.reviewCount === 'number' && item.reviewCount > 0 && (
-                      <span className="opacity-85">({item.reviewCount})</span>
-                    )}
-                  </>}
-                </span>
-              )}
             </div>
 
             <div className="relative z-10 image-card-glass-panel rounded-lg px-2 py-1 flex items-end justify-between gap-1">
-              <h4 className="image-card-title text-[11px] sm:text-xs font-extrabold leading-snug line-clamp-2">
+              <h4 className="image-card-title min-w-0 text-[11px] sm:text-xs font-extrabold leading-5 break-words">
                 {displayTitle}
               </h4>
             </div>
-            {itemGallery.length > 1 && (
-              <span className="absolute bottom-2 end-2 z-10 rounded-full bg-[#0B131A]/80 text-white px-2 py-1 text-[9px] font-extrabold">
-                ▧ {itemGallery.length} {isEn ? 'photos' : 'صور'}
-              </span>
-            )}
           </div>
           {item.kind === 'service' ? (
-            <div className="flex flex-wrap items-center gap-1.5 px-0.5 text-[9.5px] font-extrabold text-[var(--color-muted)]">
+            <div className="flex flex-wrap items-center gap-1.5 px-0.5 text-[11px] font-extrabold text-[var(--color-muted)]">
               <span className="rounded-md bg-teal-500/10 text-teal-700 dark:text-[#2DD4BF] px-1.5 py-0.5">⏱ {item.serviceDurationMinutes ? `${item.serviceDurationMinutes} ${isEn ? 'min' : 'دقيقة'}` : (isEn ? 'Duration on request' : 'المدة حسب الاتفاق')}</span>
               {item.bookingRequired && <span className="rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 px-1.5 py-0.5">📅 {isEn ? 'Booking required' : 'يتطلب حجزاً'}</span>}
-              {item.providerName && <span className="truncate">{item.providerName}</span>}
+              {item.providerName && <span className="min-w-0 break-words leading-4">{item.providerName}</span>}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-1 px-0.5 text-[9.5px] font-bold text-[var(--color-muted)]">
-              {item.partnerBrand && <span className="rounded-md bg-[var(--color-control-muted)] px-1.5 py-0.5 truncate max-w-full">🏷 {item.partnerBrand}</span>}
+            <div className="flex flex-wrap items-center gap-1 px-0.5 text-[11px] font-bold text-[var(--color-muted)]">
+              {item.partnerBrand && <span className="rounded-md bg-[var(--color-control-muted)] px-1.5 py-0.5 break-words leading-4 max-w-full">🏷 {item.partnerBrand}</span>}
               {(item.ageRange || item.ageStage) && <span className="rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 px-1.5 py-0.5">👶 {item.ageRange || (item.ageStage === 'all' ? (isEn ? 'All ages' : 'كل الأعمار') : `${item.ageStage} ${isEn ? 'years' : 'سنوات'}`)}</span>}
               {itemGallery.length > 0 && <span className="rounded-md bg-teal-500/10 text-teal-700 dark:text-[#2DD4BF] px-1.5 py-0.5">▧ {itemGallery.length} {isEn ? 'photos' : 'صور'}</span>}
             </div>
@@ -728,9 +740,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           {expandedProductMetaIds.includes(item.id) && (
             <div
               data-card-layer="3-metadata-carousel"
-              className="flex items-center justify-between gap-2 text-[9.5px] font-bold text-[var(--color-muted)] px-0.5 min-w-0 animate-page-enter"
+              className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--color-muted)] px-0.5 min-w-0 animate-page-enter"
             >
-              <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto whitespace-nowrap no-scrollbar py-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1 py-0.5">
                 <span className="px-1.5 py-0.5 rounded-md bg-[var(--color-control-muted)] dark:bg-[#142430] shrink-0">
                   📍 {locText(item.city, language)}
                 </span>
@@ -739,7 +751,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     👶 {item.ageStage === 'all' ? (isEn ? '0–8 yrs' : '٠–٨ سنوات') : `${item.ageStage} ${isEn ? 'yrs' : 'سنوات'}`}
                   </span>
                 )}
-                {item.deliveryEstimateAr && (
+                {!isDemoCatalog && item.deliveryEstimateAr && (
                   <span className="px-1.5 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-[#2DD4BF] font-extrabold shrink-0">
                     🚚 {isEn ? item.deliveryEstimateEn : item.deliveryEstimateAr}
                   </span>
@@ -748,7 +760,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <button
                 type="button"
                 onClick={() => inspectStoreItem(item)}
-                className="min-h-11 inline-flex items-center px-1 text-[10px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline shrink-0 ms-auto cursor-pointer"
+                className="min-h-11 inline-flex items-center px-2 text-[11px] font-extrabold text-[#0f766e] dark:text-[#A5F3FC] hover:underline shrink-0 ms-auto cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
               >
                 {isEn ? 'Details' : 'تفاصيل'}
               </button>
@@ -761,23 +773,20 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           data-card-layer="2-action-footer"
           className="pt-2 border-t border-[var(--color-border)]/70 dark:border-[#1E3646] flex flex-wrap items-center justify-between gap-1.5 min-w-0"
         >
-          <div
-            onClick={() => inspectStoreItem(item)}
-            className="flex flex-col min-w-0 flex-1 cursor-pointer truncate"
-          >
-            <div className="flex items-baseline gap-x-1 tabular-nums truncate">
-              {origVal && (
-                <span className="text-[9.5px] line-through text-[var(--color-muted)] whitespace-nowrap">
+          <div className="flex flex-col min-w-0 flex-1 basis-[120px]">
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+              {!isDemoCatalog && origVal && origVal > priceVal && (
+                <span className="text-[11px] line-through text-[var(--color-muted)]">
                   {formatCurrency(origVal, currency, language)}
                 </span>
               )}
-              <strong className="text-sm font-black text-[var(--color-text)] whitespace-nowrap">
+              <strong className="text-sm font-black text-[var(--color-text)] break-words">
                 {formatCurrency(priceVal, currency, language)}
               </strong>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0 ms-auto">
+          <div className="flex flex-wrap items-center justify-end gap-1 ms-auto">
             {/* Explicit Metadata & Tags Toggle Button (Hidden by Default) */}
             <button
               type="button"
@@ -790,8 +799,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               }
               aria-expanded={expandedProductMetaIds.includes(item.id)}
               title={isEn ? 'Toggle location, age & delivery info' : 'عرض الموقع والسن والتوصيل'}
-              aria-label={isEn ? 'Toggle product metadata' : 'عرض تفاصيل التوصيل والسن'}
-              className={`min-w-11 min-h-11 rounded-xl border text-[10px] font-extrabold flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer ${
+              aria-label={isEn ? `Toggle details for ${displayTitle}` : `عرض تفاصيل ${displayTitle}`}
+              className={`min-w-11 min-h-11 rounded-xl border text-[11px] font-extrabold flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ${
                 expandedProductMetaIds.includes(item.id)
                   ? 'border-[#0d9488] bg-[#0d9488]/15 text-[#0d9488] dark:text-[#2DD4BF]'
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-muted)] hover:border-[#0d9488]'
@@ -800,7 +809,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               ℹ️
             </button>
 
-            {/* Smart Product Comparison Toggle Button (Modern Dual Opposing Arrows ⇄) */}
+            {/* Product comparison toggle button (dual opposing arrows ⇄) */}
             <button
               type="button"
               onClick={() => handleToggleCompareItem(item)}
@@ -814,10 +823,10 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   ? 'Compare Product Specs'
                   : 'قارن مواصفات وسعر المنتج'
               }
-              aria-label={isEn ? 'Compare Product' : 'مقارنة المنتج'}
-              className={`min-h-11 min-w-11 px-2.5 rounded-xl border text-[9.5px] font-extrabold flex items-center justify-center gap-1 shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer ${
+              aria-label={isEn ? `Compare ${displayTitle}` : `مقارنة ${displayTitle}`}
+              className={`min-h-11 min-w-11 px-2.5 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ${
                 compareIds.includes(item.id)
-                  ? 'border-[#0d9488] bg-[#0d9488] text-white'
+                  ? 'border-[#0f766e] bg-[#0f766e] text-white'
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#A5F3FC] hover:border-[#0d9488]'
               }`}
             >
@@ -838,8 +847,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               type="button"
               onClick={() => onAddProductToWishes(item)}
               title={isEn ? 'Save to Wishlist' : 'احفظ في الأمنيات'}
-              aria-label={isEn ? 'Save to Wishlist' : 'احفظ في الأمنيات'}
-              className="min-w-11 min-h-11 rounded-xl border border-orange-200/80 dark:border-[#1E3646] bg-orange-50/80 dark:bg-[#142430] text-[#FF8C61] hover:bg-[#FF8C61] hover:text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer"
+              aria-label={isEn ? `Save ${displayTitle} to wishlist` : `احفظ ${displayTitle} في الأمنيات`}
+              className="min-w-11 min-h-11 rounded-xl border border-orange-200/80 dark:border-[#1E3646] bg-orange-50/80 dark:bg-[#142430] text-[#c2410c] dark:text-[#FF8C61] hover:bg-[#c2410c] hover:text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
                 <path
@@ -859,8 +868,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               type="button"
               onClick={() => item.kind === 'service' ? beginServiceBooking(item) : onAddToCart(item, item.variants?.[0])}
               title={item.kind === 'service' ? (isEn ? 'Try booking' : 'جرّب الحجز') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
-              aria-label={item.kind === 'service' ? (isEn ? 'Try booking' : 'جرّب الحجز') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
-              className="min-w-11 min-h-11 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer"
+              aria-label={item.kind === 'service' ? (isEn ? `Try booking ${displayTitle}` : `جرّب حجز ${displayTitle}`) : (isEn ? `Add ${displayTitle} to cart` : `أضف ${displayTitle} للسلة`)}
+              className="min-w-11 min-h-11 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
             >
               {item.kind === 'service' ? <span className="text-base" aria-hidden="true">📅</span> : (
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
@@ -1018,6 +1027,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
     window.setTimeout(() => {
       setDemoCheckoutProcessing(false);
       setConfirmedOrderSnapshot(newConfirmedSnapshot);
+      setShowOrders(false);
       onCompleteDemoCheckout(newConfirmedSnapshot);
       setShowCartPanel(true);
       setStoreFlowStep('confirmed');
@@ -1080,7 +1090,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
   const activeCategorySpec = STORE_CATEGORY_SECTIONS.find((s) => s.id === activeCategoryPageId) || null;
 
-  if (storeFlowStep === 'catalog') {
+  if (storeFlowStep === 'catalog' && !selectedServiceForBooking && !confirmedServiceBooking) {
     return (
       <NekbaarMarketplaceExperience
         language={language}
@@ -1097,6 +1107,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         onSortChange={setSortBy}
         cartCount={cartTotalCount}
         onOpenCart={() => {
+          setShowOrders(false);
           setShowCartPanel(true);
           setStoreFlowStep('checkout');
         }}
@@ -1133,17 +1144,17 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -start-12 h-56 w-56 rounded-full bg-teal-300/20 blur-3xl" />
           <div className="relative p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200/80 dark:border-orange-300/20 bg-white/75 dark:bg-white/5 px-3 py-1.5 text-[10px] font-black tracking-wide text-orange-700 dark:text-orange-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200/80 dark:border-orange-300/20 bg-white/75 dark:bg-white/5 px-3 py-1.5 text-[11px] font-black tracking-wide text-orange-700 dark:text-orange-200">
                 <span aria-hidden="true">✦</span> NEKBAAR MARKETPLACE
               </span>
-              <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">📍 {displayCity}</span>
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">📍 {displayCity}</span>
             </div>
             <div className="max-w-xl space-y-1.5">
               <h2 className="text-[25px] sm:text-3xl leading-tight font-black tracking-tight text-slate-950 dark:text-white">
                 {isEn ? 'Everything your family needs, in one place' : 'كل احتياجات أسرتك… في مكان واحد'}
               </h2>
               <p className="text-xs sm:text-sm leading-6 font-medium text-slate-600 dark:text-slate-300">
-                {isEn ? 'Discover trusted products, useful services and experiences for every stage of family life.' : 'اكتشف منتجات وخدمات وتجارب تساعد أسرتك في كل مرحلة من مراحل النمو.'}
+                {isEn ? (isDemoCatalog ? 'Browse preview samples of products, services and experiences for every stage of family life.' : 'Discover products, useful services and experiences for every stage of family life.') : 'اكتشف منتجات وخدمات وتجارب تساعد أسرتك في كل مرحلة من مراحل النمو.'}
               </p>
             </div>
             <div className="rounded-2xl border border-white/90 dark:border-white/10 bg-white dark:bg-[#0D1D27] p-1.5 shadow-md flex items-center gap-2">
@@ -1152,11 +1163,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isEn ? 'Search products, services and brands' : 'بتدور على إيه؟ منتجات، خدمات، أو أنشطة...'}
                 aria-label={isEn ? 'Search products and services' : 'ابحث عن منتجات وخدمات'}
-                className="min-w-0 flex-1 h-11 bg-transparent outline-none text-xs sm:text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-              {searchQuery.trim() && <button type="button" onClick={() => setSearchQuery('')} className="min-w-10 min-h-10 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 font-black" aria-label={isEn ? 'Clear search' : 'مسح البحث'}>×</button>}
+                className="min-w-0 flex-1 h-11 bg-transparent outline-none text-xs sm:text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600" />
+              {searchQuery.trim() && <button type="button" onClick={() => setSearchQuery('')} className="min-w-11 min-h-11 rounded-xl text-slate-600 hover:bg-slate-100 dark:hover:bg-white/10 font-black" aria-label={isEn ? 'Clear search' : 'مسح البحث'}>×</button>}
               <button type="button" onClick={() => { setShowCartPanel(true); setStoreFlowStep('checkout'); }} className="relative min-w-11 min-h-11 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white inline-flex items-center justify-center transition-colors" aria-label={isEn ? 'Open cart' : 'فتح السلة'}>
                 <span aria-hidden="true" className="text-lg">🛒</span>
-                {cartTotalCount > 0 && <span className="absolute -top-1 -end-1 min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-white text-[10px] font-black inline-flex items-center justify-center">{cartTotalCount}</span>}
+                {cartTotalCount > 0 && <span className="absolute -top-1 -end-1 min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-white text-[11px] font-black inline-flex items-center justify-center">{cartTotalCount}</span>}
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1164,14 +1175,14 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 { id: 'all', ar: 'الكل', en: 'All', icon: '✦' },
                 { id: 'product', ar: 'المنتجات', en: 'Products', icon: '📦' },
                 { id: 'service', ar: 'الخدمات والحجوزات', en: 'Services & bookings', icon: '📅' },
-                { id: 'offer', ar: 'العروض', en: 'Offers', icon: '🏷️' },
+                { id: 'offer', ar: isDemoCatalog ? 'أمثلة العروض' : 'العروض', en: isDemoCatalog ? 'Example offers' : 'Offers', icon: '🏷️' },
               ] as const).map((tab) => (
                 <button key={tab.id} type="button" onClick={() => { setSegment(tab.id); setActiveCategoryPageId(null); }} aria-pressed={segment === tab.id}
-                  className={'min-h-10 rounded-full border px-3.5 py-2 text-[11px] font-extrabold transition-all ' + (segment === tab.id ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950 shadow-sm' : 'border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:border-teal-500')}>
+                  className={'min-h-11 rounded-full border px-3.5 py-2 text-[11px] font-extrabold transition-all ' + (segment === tab.id ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950 shadow-sm' : 'border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:border-teal-500')}>
                   <span aria-hidden="true">{tab.icon} </span>{isEn ? tab.en : tab.ar}
                 </button>
               ))}
-              <span className="ms-auto text-[10px] font-bold text-slate-500 dark:text-slate-400">{filtered.length} {isEn ? 'items' : 'اختيار متاح'}</span>
+              <span className="ms-auto text-[11px] font-bold text-slate-600 dark:text-slate-300">{filtered.length} {isEn ? 'items' : 'اختيار متاح'}</span>
             </div>
           </div>
         </div>
@@ -1181,21 +1192,21 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         <section data-testid="store-guided-demo" className="rounded-[22px] border border-teal-200 dark:border-[#29404C] bg-gradient-to-br from-teal-50 via-white to-orange-50 dark:from-[#102A2B] dark:via-[#101D26] dark:to-[#211D1A] p-3.5 sm:p-4 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-[9px] font-black tracking-wider text-teal-800 dark:text-teal-200">{isEn ? 'INTERACTIVE STORE DEMO' : 'تجربة عملية للمتجر'}</span>
+              <span className="text-[11px] font-black tracking-wider text-teal-800 dark:text-teal-200">{isEn ? 'INTERACTIVE STORE DEMO' : 'تجربة عملية للمتجر'}</span>
               <h3 className="mt-0.5 text-sm sm:text-base font-black text-slate-950 dark:text-white">{isEn ? 'Try a complete customer journey' : 'جرّب رحلة العميل من البداية للنهاية'}</h3>
-              <p className="mt-0.5 text-[10px] sm:text-xs text-slate-600 dark:text-slate-300">{isEn ? 'Sample data only · No real payment or provider booking' : 'بيانات تجريبية فقط · لا يوجد تحصيل أموال أو إرسال حجز فعلي'}</p>
+              <p className="mt-0.5 text-xs sm:text-xs text-slate-600 dark:text-slate-300">{isEn ? 'Sample data only · No real payment or provider booking' : 'بيانات تجريبية فقط · لا يوجد تحصيل أموال أو إرسال حجز فعلي'}</p>
             </div>
-            <span className="rounded-full border border-teal-200 dark:border-teal-800 bg-white/80 dark:bg-white/5 px-2.5 py-1 text-[9px] font-extrabold text-teal-800 dark:text-teal-200">DEMO</span>
+            <span className="rounded-full border border-teal-200 dark:border-teal-800 bg-white/80 dark:bg-white/5 px-2.5 py-1 text-[11px] font-extrabold text-teal-800 dark:text-teal-200">DEMO</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" data-testid="store-demo-start-purchase" onClick={startGuidedPurchase} className="min-h-[58px] rounded-2xl bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2.5 flex items-center gap-3 text-start shadow-sm transition-colors">
               <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl shrink-0">🛍️</span>
-              <span className="min-w-0"><span className="block text-xs font-black">{isEn ? 'Try buying a product' : 'جرّب شراء منتج'}</span><span className="block mt-0.5 text-[10px] text-white/80">{isEn ? 'Cart · One-tap demo · Sample tracking' : 'السلة · إتمام بضغطة واحدة · نموذج تتبع'}</span></span>
+              <span className="min-w-0"><span className="block text-xs font-black">{isEn ? 'Try buying a product' : 'جرّب شراء منتج'}</span><span className="block mt-0.5 text-xs text-white/90">{isEn ? 'Cart · One-tap demo · Sample tracking' : 'السلة · إتمام بضغطة واحدة · نموذج تتبع'}</span></span>
               <span className="ms-auto text-lg" aria-hidden="true">{isEn ? '→' : '←'}</span>
             </button>
             <button type="button" data-testid="store-demo-start-booking" onClick={startGuidedBooking} className="min-h-[58px] rounded-2xl border border-orange-200 dark:border-orange-900/60 bg-white/85 dark:bg-white/5 hover:border-orange-400 px-3.5 py-2.5 flex items-center gap-3 text-start shadow-sm transition-colors">
               <span className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-400/10 flex items-center justify-center text-xl shrink-0">📅</span>
-              <span className="min-w-0"><span className="block text-xs font-black text-slate-900 dark:text-white">{isEn ? 'Try booking a service' : 'جرّب حجز خدمة'}</span><span className="block mt-0.5 text-[10px] text-slate-600 dark:text-slate-300">{isEn ? 'Choose a service · Date · Time · Confirmation' : 'اختيار الخدمة · الموعد · بيانات الطفل · تأكيد الحجز'}</span></span>
+              <span className="min-w-0"><span className="block text-xs font-black text-slate-900 dark:text-white">{isEn ? 'Try booking a service' : 'جرّب حجز خدمة'}</span><span className="block mt-0.5 text-xs text-slate-600 dark:text-slate-300">{isEn ? 'Choose a service · Date · Time · Confirmation' : 'اختيار الخدمة · الموعد · بيانات الطفل · تأكيد الحجز'}</span></span>
               <span className="ms-auto text-lg text-orange-700 dark:text-orange-200" aria-hidden="true">{isEn ? '→' : '←'}</span>
             </button>
           </div>
@@ -1207,9 +1218,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           <div className="flex items-end justify-between gap-2">
             <div>
               <h3 className="text-sm sm:text-base font-black text-[var(--color-text)]">{isEn ? 'Shop by category' : 'تسوق حسب القسم'}</h3>
-              <p className="text-[10px] sm:text-xs text-[var(--color-muted)] mt-0.5">{isEn ? 'Find what matters to your family faster' : 'وصل للي محتاجه بسرعة ومن غير لف كتير'}</p>
+              <p className="text-xs sm:text-xs text-[var(--color-muted)] mt-0.5">{isEn ? 'Find what matters to your family faster' : 'وصل للي محتاجه بسرعة ومن غير لف كتير'}</p>
             </div>
-            <button type="button" onClick={() => { setActiveCategoryPageId(null); setCategoryFilter('all'); setSegment('all'); }} className="text-[10px] font-extrabold text-teal-700 dark:text-teal-300">{isEn ? 'View all' : 'كل الأقسام'} ←</button>
+            <button type="button" onClick={() => { setActiveCategoryPageId(null); setCategoryFilter('all'); setSegment('all'); }} className="min-h-11 px-2 text-[11px] font-extrabold text-teal-700 dark:text-teal-300">{isEn ? 'View all' : 'كل الأقسام'} ←</button>
           </div>
           <div className="flex gap-2.5 overflow-x-auto pb-2 no-scrollbar snap-x" role="list" aria-label={isEn ? 'Shop categories' : 'أقسام التسوق'}>
             {STORE_CATEGORY_SECTIONS.map((sec) => {
@@ -1237,8 +1248,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     <span className="w-9 h-9 rounded-xl border border-white/25 bg-white/15 backdrop-blur-sm inline-flex items-center justify-center text-xl shadow-sm">{sec.emoji}</span>
                     <span className="block w-full">
                       <span className="block text-[11px] sm:text-xs leading-snug font-black text-white line-clamp-2">{isEn ? sec.badgeEn : sec.badgeAr}</span>
-                      <span className="mt-1 flex items-center justify-between gap-2 text-[9px] font-bold text-white/80">
-                        <span>{isEn ? sec.subtitleEn : sec.subtitleAr}</span>
+                      <span className="mt-1 flex items-center justify-between gap-2 text-[11px] font-bold text-white/90">
+                        <span className="min-w-0 break-words line-clamp-2">{isEn ? sec.subtitleEn : sec.subtitleAr}</span>
                         <span className="shrink-0 rounded-full bg-white/15 px-1.5 py-0.5 tabular-nums">{count > 0 ? count : (isEn ? 'Soon' : 'قريباً')}</span>
                       </span>
                     </span>
@@ -1258,6 +1269,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         badgeCount={activeFiltersCount}
         cartItemCount={cartTotalCount}
         onOpenCart={() => {
+          setShowOrders(false);
           setShowCartPanel(true);
           setStoreFlowStep('checkout');
         }}
@@ -1320,7 +1332,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <button
                 type="button"
                 onClick={() => setCityScopeFilter('all')}
-                className={`min-h-[34px] rounded-lg px-2 text-[11px] font-bold cursor-pointer ${
+                className={`min-h-11 rounded-lg px-2 text-[11px] font-bold cursor-pointer ${
                   cityScopeFilter === 'all'
                     ? 'bg-[var(--color-accent)] text-[var(--color-accent-contrast)]'
                     : 'bg-[var(--color-surface)] text-[var(--color-muted)]'
@@ -1331,7 +1343,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <button
                 type="button"
                 onClick={() => setCityScopeFilter('local')}
-                className={`min-h-[34px] rounded-lg px-2 text-[11px] font-bold truncate cursor-pointer ${
+                className={`min-h-11 rounded-lg px-2 text-[11px] font-bold truncate cursor-pointer ${
                   cityScopeFilter === 'local'
                     ? 'bg-[var(--color-accent)] text-[var(--color-accent-contrast)]'
                     : 'bg-[var(--color-surface)] text-[var(--color-muted)]'
@@ -1354,9 +1366,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               aria-label={isEn ? 'Sort products' : 'ترتيب المنتجات'}
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="w-full min-h-[36px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
+              className="w-full min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
             >
-              <option value="featured">{isEn ? 'Sort: Featured' : 'الترتيب: المختارات'}</option>
+              <option value="featured">{isDemoCatalog ? (isEn ? 'Sort: Preview order' : 'الترتيب: ترتيب المعاينة') : (isEn ? 'Sort: Featured' : 'الترتيب: المختارات')}</option>
               <option value="price-asc">{isEn ? 'Price: Low to High' : 'السعر: الأقل أولًا'}</option>
               <option value="price-desc">{isEn ? 'Price: High to Low' : 'السعر: الأعلى أولًا'}</option>
               {!isDemoCatalog && <option value="rating">{isEn ? 'Top Rated' : 'الأعلى تقييمًا'}</option>}
@@ -1375,7 +1387,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   setActiveCategoryPageId(null);
                   setCategoryFilter('all');
                 }}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
                   activeCategoryPageId === null
                     ? 'bg-[#0d9488] text-white border-teal-500 shadow-sm'
                     : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -1396,7 +1408,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     type="button"
                     data-testid={`store-category-pill-${sec.id}`}
                     onClick={() => openCategoryFullPage(sec.id)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    className={`min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
                       isSelected
                         ? 'bg-[#FF8C61] text-white border-[#FF8C61] shadow-sm'
                         : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#FF8C61]'
@@ -1404,7 +1416,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   >
                     <span>{sec.emoji}</span>
                     <span>{isEn ? sec.badgeEn : sec.badgeAr}</span>
-                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] bg-black/15 text-current tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-black/15 text-current tabular-nums">
                       {secCount}
                     </span>
                   </button>
@@ -1426,7 +1438,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <button
                 type="button"
                 onClick={resetStoreFilters}
-                className="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[#FF8C61]"
+                className="min-h-11 px-3 py-1 rounded-lg text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[#FF8C61]"
               >
                 {isEn ? 'Reset All' : 'إعادة ضبط'}
               </button>
@@ -1434,7 +1446,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
             {/* 1. Price Filter */}
             <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
+              <div className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
                 💰 {isEn ? `Price Range (${currency})` : `نطاق السعر (${currency})`}
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1450,7 +1462,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     key={opt.id}
                     type="button"
                     onClick={() => setPriceRangeFilter(opt.id as typeof priceRangeFilter)}
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold border transition-all ${
+                    className={`min-h-11 px-2 py-1.5 rounded-lg text-[11px] font-extrabold border transition-all ${
                       priceRangeFilter === opt.id
                         ? 'bg-[#0d9488] text-white border-teal-500 shadow-2xs'
                         : 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -1468,21 +1480,21 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               </div>
             ) : (
               <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
+              <div className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
                 ⭐ {isEn ? 'Minimum Parent Rating' : 'تقييم الأمهات والآباء'}
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {[
                   { val: 0, labelAr: 'كل التقييمات', labelEn: 'All Ratings' },
-                  { val: 4.5, labelAr: '⭐ +4.5 ممتاز', labelEn: '⭐ 4.5+ & Up' },
-                  { val: 4.8, labelAr: '⭐ +4.8 فائق', labelEn: '⭐ 4.8+ Top' },
-                  { val: 4.9, labelAr: '⭐ +4.9 النخبة', labelEn: '⭐ 4.9+ Elite' },
+                  { val: 4.5, labelAr: '⭐ 4.5 فأعلى', labelEn: '⭐ 4.5+ & Up' },
+                  { val: 4.8, labelAr: '⭐ 4.8 فأعلى', labelEn: '⭐ 4.8+ & Up' },
+                  { val: 4.9, labelAr: '⭐ 4.9 فأعلى', labelEn: '⭐ 4.9+ & Up' },
                 ].map((opt) => (
                   <button
                     key={opt.val}
                     type="button"
                     onClick={() => setMinRatingFilter(opt.val)}
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold border transition-all ${
+                    className={`min-h-11 px-2 py-1.5 rounded-lg text-[11px] font-extrabold border transition-all ${
                       minRatingFilter === opt.val
                         ? 'bg-[#FF8C61] text-white border-[#FF8C61] shadow-2xs'
                         : 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -1498,7 +1510,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
             {/* 3. Availability Filter */}
             <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
+              <div className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
                 🧭 {isEn ? 'Listing Type & Location' : 'نوع العرض والموقع'}
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1506,13 +1518,13 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   { id: 'all', labelAr: 'كل المعروض', labelEn: 'All Listings' },
                   { id: 'express', labelAr: 'منتجات فقط', labelEn: 'Products Only' },
                   { id: 'local', labelAr: `متاح في ${displayCity}`, labelEn: `In ${displayCity}` },
-                  { id: 'offers', labelAr: 'عروض وخصومات', labelEn: 'Deals' },
+                  { id: 'offers', labelAr: isDemoCatalog ? 'أمثلة العروض' : 'عروض وخصومات', labelEn: isDemoCatalog ? 'Example offers' : 'Deals' },
                 ].map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setAvailabilityFilter(opt.id as typeof availabilityFilter)}
-                    className={`px-2 py-1.5 rounded-lg text-[11px] font-extrabold border transition-all ${
+                    className={`min-h-11 px-2 py-1.5 rounded-lg text-[11px] font-extrabold border transition-all ${
                       availabilityFilter === opt.id
                         ? 'bg-[#0d9488] text-white border-teal-500 shadow-2xs'
                         : 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -1529,14 +1541,20 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
       {/* Checkout progress appears only while completing an order, not while browsing the store. */}
       {fallbackFlowStep !== 'catalog' && (
-        <div className="rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-2 shadow-2xs">
-          <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold text-[var(--color-muted)]">
-            <span>🛍️ {isEn ? 'Store' : 'المتجر'}</span><span>›</span>
-            <span>🧪 {isEn ? 'Demo checkout' : 'تجربة إتمام الطلب'}</span><span>›</span>
-            <span>✅ {isEn ? 'Confirmed' : 'التأكيد'}</span>
-          </div>
-          <p className="mt-1 text-center text-[9px] text-[var(--color-muted)]">🛡️ {isEn ? 'Safe simulation · No payment details, no charge, no delivery' : 'محاكاة آمنة · من غير بيانات دفع، ولا تحصيل، ولا توصيل حقيقي'}</p>
-        </div>
+        <ol aria-label={isEn ? 'Checkout steps' : 'خطوات إتمام التجربة'} className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold">
+          {(isEn ? ['Store', 'Cart & demo checkout', 'Done'] : ['المتجر', 'سلتك وإتمام التجربة', 'خلصنا']).map((label, index) => {
+            const currentIndex = storeFlowStep === 'confirmed' ? 2 : 1;
+            const isCurrent = index === currentIndex;
+            const isDone = index < currentIndex;
+            return (
+              <li key={label} aria-current={isCurrent ? 'step' : undefined} className={`flex min-w-0 items-center gap-1.5 ${index < 2 ? 'flex-1' : ''}`}>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] ${isCurrent ? 'bg-[#0d9488] text-white' : isDone ? 'bg-[#0d9488]/15 text-[#0f766e] dark:text-[#2DD4BF]' : 'bg-[var(--color-control-muted)] text-[var(--color-muted)]'}`}>{isDone ? '✓' : index + 1}</span>
+                <span className={`leading-4 ${isCurrent ? 'text-[var(--color-text)]' : 'text-[var(--color-muted)]'}`}>{label}</span>
+                {index < 2 && <span aria-hidden="true" className={`h-px min-w-3 flex-1 ${isDone ? 'bg-[#0d9488]/50' : 'bg-[var(--color-border)]'}`} />}
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       {/* =====================================================================
@@ -1561,32 +1579,16 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 }`
           }
           badge={
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-[#142430] text-emerald-900 dark:text-[#A5F3FC] text-[10px] font-extrabold border border-emerald-200/50 dark:border-[#1E3646]">
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-[#142430] text-emerald-900 dark:text-[#A5F3FC] text-[11px] font-extrabold border border-emerald-200/50 dark:border-[#1E3646]">
               #{latestOrder ? latestOrder.id : 'FS-9042'} · {isEn ? 'DEMO TRACKING' : 'تتبع تجريبي'}
             </span>
           }
           bodyClassName="p-4 sm:p-5 space-y-4 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/50 dark:from-[#101D26] dark:via-[#101D26] dark:to-[#101D26]"
         >
-          {/* Header Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shadow-2xs shrink-0">
-                🛵
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-[#142430] text-emerald-900 dark:text-[#A5F3FC] text-[10px] font-extrabold">
-                    {isEn ? 'DEMO ORDER STATUS' : 'حالة الطلب التجريبية'}
-                  </span>
-                  <span className="text-[11px] font-extrabold text-[var(--color-muted)] tabular-nums">
-                    #{latestOrder ? latestOrder.id : 'FS-9042'}
-                  </span>
-                </div>
-                <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
-                  {isEn ? activeStage.titleEn : activeStage.titleAr}
-                </h3>
-              </div>
-            </div>
+            <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
+              {isEn ? activeStage.titleEn : activeStage.titleAr}
+            </h3>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1594,7 +1596,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 type="button"
                 onClick={() => setIsAutoSimulatingDelivery((prev) => !prev)}
                 aria-pressed={isAutoSimulatingDelivery}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
                   isAutoSimulatingDelivery
                     ? 'border-amber-400 bg-amber-500 text-slate-950 shadow-sm'
                     : 'border-emerald-300 dark:border-[#1E3646] bg-emerald-50 dark:bg-[#142430] text-emerald-900 dark:text-[#A5F3FC] hover:border-emerald-500'
@@ -1613,7 +1615,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               </button>
 
               <div className="rounded-xl bg-[#142430] border border-[#1E3646] text-white px-3 py-1.5 text-center shadow-2xs">
-                <div className="text-[9px] font-bold text-[#A5F3FC] uppercase">
+                <div className="text-[11px] font-bold text-[#A5F3FC] uppercase">
                   {isEn ? 'Estimated Arrival' : 'وقت الوصول المتوقع'}
                 </div>
                 <div className="text-xs sm:text-sm font-extrabold tabular-nums">
@@ -1630,7 +1632,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <button
                 type="button"
                 onClick={() => setShowLiveTracking(false)}
-                className="min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-muted)]"
+                className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-muted)]"
               >
                 {isEn ? 'Hide' : 'إخفاء'}
               </button>
@@ -1667,10 +1669,10 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                       {stage.icon}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-extrabold text-[var(--color-text)] truncate">
+                      <div className="text-[11px] font-extrabold leading-4 text-[var(--color-text)] break-words">
                         {isEn ? stage.titleEn : stage.titleAr}
                       </div>
-                      <div className="text-[10px] font-bold text-emerald-700 dark:text-[#2DD4BF]">
+                      <div className="text-[11px] font-bold text-emerald-700 dark:text-[#2DD4BF]">
                         {isCurrent
                           ? isEn
                             ? '● Active Now'
@@ -1747,7 +1749,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   <circle r="13" fill="#f97316" />
                   <circle r="6" fill="#ffffff" />
                 </g>
-                <text x="42" y="152" fill="#fed7aa" fontSize="10" fontWeight="bold">
+                <text x="42" y="152" fill="#fed7aa" fontSize="11" fontWeight="bold">
                   {isEn ? 'Store' : 'المتجر'}
                 </text>
 
@@ -1756,7 +1758,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   <circle r="10" fill="#10b981" />
                   <circle r="4.5" fill="#ffffff" />
                 </g>
-                <text x="305" y="34" fill="#a7f3d0" fontSize="10" fontWeight="bold">
+                <text x="305" y="34" fill="#a7f3d0" fontSize="11" fontWeight="bold">
                   {isEn ? 'Home' : 'المنزل'}
                 </text>
 
@@ -1781,7 +1783,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         (prev) => ((prev + 1) % 4) as DeliveryStageIndex
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px] cursor-pointer"
+                    className="min-h-11 px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer"
                   >
                     {isEn ? '▶ Next Stage' : '▶ المرحلة التالية'}
                   </button>
@@ -1798,22 +1800,16 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   </div>
                   <div>
                     <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                      {isEn ? 'Sample Courier Profile' : 'ملف مندوب تجريبي'}
-                    </div>
-                    <div className="text-[11px] font-bold text-emerald-800 dark:text-[#2DD4BF]">
-                      {isEn ? 'Sample courier profile · Demo only' : 'ملف مندوب توصيل تجريبي'}
+                      {isEn ? 'Sample courier · Demo only' : 'مندوب تجريبي'}
                     </div>
                   </div>
                 </div>
-                <span className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-[#142430] text-emerald-900 dark:text-[#A5F3FC] text-[10px] font-extrabold tabular-nums">
-                  🛵 4821-أ ب
-                </span>
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="driverNoteInput"
-                  className="block text-[11px] font-extrabold text-[var(--color-muted)]"
+                  className="block text-xs font-extrabold text-[var(--color-muted)]"
                 >
                   📝 {isEn ? 'Delivery Note for Courier:' : 'تعليمات التوصيل للمندوب:'}
                 </label>
@@ -1822,7 +1818,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   type="text"
                   value={driverInstructionNote}
                   onChange={(e) => setDriverInstructionNote(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)]"
+                  className="w-full min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)]"
                 />
               </div>
 
@@ -1836,7 +1832,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         : '📞 هذه محاكاة فقط؛ لا يوجد مندوب متصل ولم يتم إجراء اتصال.'
                     )
                   }
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+                  className="min-h-11 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
                 >
                   <span>📞</span>
                   <span>{isEn ? 'Simulate Call' : 'محاكاة الاتصال'}</span>
@@ -1850,7 +1846,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         : '💬 هذه محاكاة فقط؛ لم يتم إرسال الملاحظة إلى مندوب.'
                     )
                   }
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-[#1E3646] bg-emerald-50 dark:bg-[#142430] text-emerald-950 dark:text-[#A5F3FC] text-xs font-extrabold flex items-center justify-center gap-1.5"
+                  className="min-h-11 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-[#1E3646] bg-emerald-50 dark:bg-[#142430] text-emerald-950 dark:text-[#A5F3FC] text-xs font-extrabold flex items-center justify-center gap-1.5"
                 >
                   <span>💬</span>
                   <span>{isEn ? 'Simulate Message' : 'محاكاة رسالة'}</span>
@@ -1862,29 +1858,28 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
       )}
 
       {allowDemoData && (selectedServiceForBooking || confirmedServiceBooking) && (
-        <section id="service-booking-flow" data-testid="service-booking-flow" className="rounded-[24px] border-2 border-teal-200 dark:border-[#29404C] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-4 shadow-md">
+        <section id="service-booking-flow" data-testid="service-booking-flow" className="rounded-[22px] border border-[var(--color-border)] dark:border-[#29404C] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-4 shadow-sm">
           <div className="flex items-start justify-between gap-3 border-b border-[var(--color-border)] dark:border-[#29404C] pb-3">
             <div className="flex items-center gap-3">
               <span className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-400/10 flex items-center justify-center text-2xl">📅</span>
               <div>
-                <span className="text-[9px] font-black tracking-wider text-teal-700 dark:text-teal-200">{isEn ? 'SAMPLE SERVICE BOOKING' : 'حجز خدمة تجريبي'}</span>
                 <h3 className="text-sm sm:text-base font-black text-[var(--color-text)]">{confirmedServiceBooking ? (isEn ? 'Booking request recorded' : 'تم تسجيل طلب الحجز التجريبي') : (isEn ? 'Book a family service' : 'احجز خدمة لأسرتك')}</h3>
-                <p className="mt-0.5 text-[10px] text-[var(--color-muted)]">{isEn ? 'No provider is contacted and no payment is collected.' : 'لن يتم التواصل مع مقدم الخدمة أو تحصيل أي مبلغ.'}</p>
+                <p className="mt-0.5 text-xs text-[var(--color-muted)]">{isEn ? 'No provider is contacted and no payment is collected.' : 'لن يتم التواصل مع مقدم الخدمة أو تحصيل أي مبلغ.'}</p>
               </div>
             </div>
-            <button type="button" onClick={() => { setSelectedServiceForBooking(null); setConfirmedServiceBooking(null); }} className="w-9 h-9 rounded-xl border border-[var(--color-border)] text-[var(--color-muted)] font-black" aria-label={isEn ? 'Close booking' : 'إغلاق الحجز'}>×</button>
+            <button type="button" onClick={() => { setSelectedServiceForBooking(null); setConfirmedServiceBooking(null); }} className="w-11 h-11 shrink-0 rounded-xl border border-[var(--color-border)] text-[var(--color-muted)] font-black" aria-label={isEn ? 'Close booking' : 'إغلاق الحجز'}>×</button>
           </div>
 
           {confirmedServiceBooking ? (
             <div data-testid="service-booking-confirmation" className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/20 p-4 space-y-3">
-              <div className="flex items-center gap-2"><span className="text-2xl">✅</span><div><p className="text-sm font-black text-emerald-900 dark:text-emerald-200">{isEn ? 'Demo booking confirmed' : 'تم تأكيد الحجز التجريبي'}</p><p className="text-[10px] text-emerald-800 dark:text-emerald-300">{isEn ? 'Reference' : 'رقم مرجعي'}: <b dir="ltr">{confirmedServiceBooking.id}</b></p></div></div>
+              <p className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300"><span aria-hidden="true">✅</span>{isEn ? 'Reference' : 'رقم مرجعي'}: <b dir="ltr">{confirmedServiceBooking.id}</b></p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-white/80 dark:bg-white/5 p-3"><p className="text-[10px] text-[var(--color-muted)]">{isEn ? 'Service' : 'الخدمة'}</p><p className="mt-1 font-black text-[var(--color-text)]">{confirmedServiceBooking.serviceName}</p><p className="mt-0.5 text-[10px] text-[var(--color-muted)]">{confirmedServiceBooking.providerName}</p></div>
-                <div className="rounded-xl bg-white/80 dark:bg-white/5 p-3"><p className="text-[10px] text-[var(--color-muted)]">{isEn ? 'Appointment' : 'الموعد'}</p><p className="mt-1 font-black text-[var(--color-text)]" dir="ltr">{confirmedServiceBooking.date} · {confirmedServiceBooking.time}</p><p className="mt-0.5 text-[10px] text-[var(--color-muted)]">{isEn ? 'For' : 'المستفيد'}: {confirmedServiceBooking.beneficiary}</p><p className="mt-1 text-[10px] font-bold text-teal-800 dark:text-teal-200">{isEn ? 'Sample price:' : 'السعر التوضيحي:'} {formatCurrency(confirmedServiceBooking.price, confirmedServiceBooking.currency)}</p></div>
+                <div className="rounded-xl bg-white/80 dark:bg-white/5 p-3"><p className="text-xs text-[var(--color-muted)]">{isEn ? 'Service' : 'الخدمة'}</p><p className="mt-1 font-black text-[var(--color-text)]">{confirmedServiceBooking.serviceName}</p><p className="mt-0.5 text-xs text-[var(--color-muted)]">{confirmedServiceBooking.providerName}</p></div>
+                <div className="rounded-xl bg-white/80 dark:bg-white/5 p-3"><p className="text-xs text-[var(--color-muted)]">{isEn ? 'Appointment' : 'الموعد'}</p><p className="mt-1 font-black text-[var(--color-text)]" dir="ltr">{confirmedServiceBooking.date} · {confirmedServiceBooking.time}</p><p className="mt-0.5 text-xs text-[var(--color-muted)]">{isEn ? 'For' : 'المستفيد'}: {confirmedServiceBooking.beneficiary}</p><p className="mt-1 text-xs font-bold text-teal-800 dark:text-teal-200">{isEn ? 'Sample price:' : 'السعر التوضيحي:'} {formatCurrency(confirmedServiceBooking.price, confirmedServiceBooking.currency)}</p></div>
               </div>
-              {confirmedServiceBooking.notes && <div className="rounded-xl bg-white/80 dark:bg-white/5 p-3"><p className="text-[10px] font-bold text-[var(--color-muted)]">{isEn ? 'Your notes' : 'ملاحظاتك'}</p><p className="mt-1 text-xs leading-5 text-[var(--color-text)]">{confirmedServiceBooking.notes}</p></div>}
-              <p className="text-[10px] leading-5 text-emerald-900 dark:text-emerald-200">{isEn ? 'This is a local demo only. The request has not been sent to the service provider.' : 'هذه محاكاة محلية داخل وضع المراجعة فقط؛ لم يُرسل طلب الحجز إلى مقدم الخدمة.'}</p>
-              <button type="button" onClick={() => { setConfirmedServiceBooking(null); setSelectedServiceForBooking(null); setStoreFlowStep('catalog'); }} className="min-h-10 rounded-xl bg-teal-700 px-4 text-xs font-black text-white">{isEn ? 'Back to store' : 'العودة للمتجر'}</button>
+              {confirmedServiceBooking.notes && <div className="rounded-xl bg-white/80 dark:bg-white/5 p-3"><p className="text-xs font-bold text-[var(--color-muted)]">{isEn ? 'Your notes' : 'ملاحظاتك'}</p><p className="mt-1 text-xs leading-5 text-[var(--color-text)]">{confirmedServiceBooking.notes}</p></div>}
+              <p className="text-xs leading-5 text-emerald-900 dark:text-emerald-200">{isEn ? 'This is a local demo only. The request has not been sent to the service provider.' : 'هذه محاكاة محلية داخل وضع المراجعة فقط؛ لم يُرسل طلب الحجز إلى مقدم الخدمة.'}</p>
+              <button type="button" onClick={() => { setConfirmedServiceBooking(null); setSelectedServiceForBooking(null); setStoreFlowStep('catalog'); }} className="min-h-11 rounded-xl bg-teal-700 px-4 text-xs font-black text-white">{isEn ? 'Back to store' : 'العودة للمتجر'}</button>
             </div>
           ) : selectedServiceForBooking ? (
             <form data-testid="service-booking-form" onSubmit={(event) => {
@@ -1907,75 +1902,18 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               setConfirmedServiceBooking(booking);
             }} className="space-y-3">
               <div className="rounded-xl bg-[var(--color-control-muted)] dark:bg-[#142430] p-3 flex items-center justify-between gap-3">
-                <div className="min-w-0"><p className="text-xs font-black text-[var(--color-text)]">{isEn ? selectedServiceForBooking.nameEn : selectedServiceForBooking.name}</p><p className="mt-0.5 text-[10px] text-[var(--color-muted)]">{selectedServiceForBooking.providerName || selectedServiceForBooking.sellerName || (isEn ? 'Nekbaar partner' : 'شريك نكبر')}</p></div>
+                <div className="min-w-0"><p className="text-xs font-black text-[var(--color-text)]">{isEn ? selectedServiceForBooking.nameEn : selectedServiceForBooking.name}</p><p className="mt-0.5 text-xs text-[var(--color-muted)]">{selectedServiceForBooking.providerName || selectedServiceForBooking.sellerName || (isEn ? 'Nekbaar partner' : 'شريك نكبر')}</p></div>
                 <span className="shrink-0 text-sm font-black text-teal-700 dark:text-teal-200">{formatCurrency(convertCatalogPrice(selectedServiceForBooking.priceEGP, selectedServiceForBooking.priceSAR, currency), currency)}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="space-y-1"><span className="block text-[10px] font-extrabold text-[var(--color-muted)]">{isEn ? 'Appointment date' : 'تاريخ الموعد'}</span><input required type="date" min={formatLocalDateInput(new Date())} value={serviceBookingDate} onChange={(event) => setServiceBookingDate(event.target.value)} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-xs font-bold text-[var(--color-text)]" /></label>
-                <label className="space-y-1"><span className="block text-[10px] font-extrabold text-[var(--color-muted)]">{isEn ? 'Sample available time' : 'موعد متاح (تجريبي)'}</span><select value={serviceBookingTime} onChange={(event) => setServiceBookingTime(event.target.value)} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-xs font-bold text-[var(--color-text)]"><option value="10:00">10:00</option><option value="12:30">12:30</option><option value="16:00">16:00</option><option value="18:30">18:30</option></select></label>
-                <label className="space-y-1 sm:col-span-2"><span className="block text-[10px] font-extrabold text-[var(--color-muted)]">{isEn ? 'Child / beneficiary name' : 'اسم الطفل أو المستفيد'}</span><input required maxLength={80} value={serviceBookingBeneficiary} onChange={(event) => setServiceBookingBeneficiary(event.target.value)} placeholder={isEn ? 'Enter beneficiary name' : 'اكتب اسم الطفل أو المستفيد'} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-xs font-bold text-[var(--color-text)]" /></label>
-                <label className="space-y-1 sm:col-span-2"><span className="block text-[10px] font-extrabold text-[var(--color-muted)]">{isEn ? 'Notes (optional)' : 'ملاحظات (اختياري)'}</span><textarea maxLength={400} rows={2} value={serviceBookingNotes} onChange={(event) => setServiceBookingNotes(event.target.value)} placeholder={isEn ? 'Anything the provider should know?' : 'هل هناك تفاصيل تحب إضافتها؟'} className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-xs font-medium text-[var(--color-text)]" /></label>
+                <label className="space-y-1"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Appointment date' : 'تاريخ الموعد'}</span><input required type="date" min={formatLocalDateInput(new Date())} value={serviceBookingDate} onChange={(event) => setServiceBookingDate(event.target.value)} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-xs font-bold text-[var(--color-text)]" /></label>
+                <label className="space-y-1"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Sample available time' : 'موعد متاح (تجريبي)'}</span><select value={serviceBookingTime} onChange={(event) => setServiceBookingTime(event.target.value)} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-xs font-bold text-[var(--color-text)]"><option value="10:00">10:00</option><option value="12:30">12:30</option><option value="16:00">16:00</option><option value="18:30">18:30</option></select></label>
+                <label className="space-y-1 sm:col-span-2"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Child / beneficiary name' : 'اسم الطفل أو المستفيد'}</span><input required maxLength={80} value={serviceBookingBeneficiary} onChange={(event) => setServiceBookingBeneficiary(event.target.value)} placeholder={isEn ? 'Enter beneficiary name' : 'اكتب اسم الطفل أو المستفيد'} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-xs font-bold text-[var(--color-text)]" /></label>
+                <label className="space-y-1 sm:col-span-2"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Notes (optional)' : 'ملاحظات (اختياري)'}</span><textarea maxLength={400} rows={2} value={serviceBookingNotes} onChange={(event) => setServiceBookingNotes(event.target.value)} placeholder={isEn ? 'Anything the provider should know?' : 'هل هناك تفاصيل تحب إضافتها؟'} className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-xs font-medium text-[var(--color-text)]" /></label>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1"><p className="text-[10px] text-[var(--color-muted)]">{isEn ? 'Sample slot · No real reservation is created' : 'موعد افتراضي · لن يتم إنشاء حجز حقيقي'}</p><button type="submit" className="min-h-11 rounded-xl bg-teal-700 hover:bg-teal-800 px-5 text-xs font-black text-white shadow-sm">{isEn ? 'Confirm demo booking' : 'تأكيد الحجز التجريبي'}</button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1"><p className="text-xs text-[var(--color-muted)]">{isEn ? 'Sample slot · No real reservation is created' : 'موعد افتراضي · لن يتم إنشاء حجز حقيقي'}</p><button type="submit" className="min-h-11 rounded-xl bg-teal-700 hover:bg-teal-800 px-5 text-xs font-black text-white shadow-sm">{isEn ? 'Confirm demo booking' : 'تأكيد الحجز التجريبي'}</button></div>
             </form>
           ) : null}
-        </section>
-      )}
-
-      {allowDemoData && serviceBookings.length > 0 && (
-        <section data-testid="service-booking-history" className="rounded-[22px] border border-teal-200 dark:border-[#29404C] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-black text-[var(--color-text)]">{isEn ? 'Your service booking requests' : 'طلبات حجز الخدمات'}</h3>
-              <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'Saved in this family preview workspace · demo only' : 'محفوظة في مساحة الأسرة التجريبية · ليست حجوزات فعلية'}</p>
-            </div>
-            <span className="rounded-full bg-teal-50 dark:bg-teal-400/10 px-2.5 py-1 text-[10px] font-black text-teal-800 dark:text-teal-200">{serviceBookings.length}</span>
-          </div>
-          <div className="space-y-2">
-            {serviceBookings.slice(0, 3).map((booking) => (
-              <div key={booking.id} className="rounded-xl border border-[var(--color-border)] dark:border-[#29404C] bg-[var(--color-control-muted)]/50 p-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-black text-[var(--color-text)]">{booking.serviceName}</p>
-                  <p className="mt-0.5 text-[10px] text-[var(--color-muted)]">{booking.providerName} · {booking.beneficiary}</p>
-                  <p className="mt-1 text-[10px] font-bold text-teal-800 dark:text-teal-200" dir="ltr">{booking.date} · {booking.time} · {booking.id}</p>
-                </div>
-                <div className="text-end shrink-0">
-                  <span className="inline-flex rounded-full bg-amber-100 dark:bg-amber-400/10 px-2 py-1 text-[9px] font-black text-amber-900 dark:text-amber-200">{isEn ? 'Demo request' : 'طلب تجريبي'}</span>
-                  <p className="mt-1 text-[10px] font-bold text-[var(--color-text)]">{formatCurrency(booking.price, booking.currency)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {allowDemoData && orders.length > 0 && (
-        <section data-testid="store-order-history" className="rounded-[22px] border border-orange-200 dark:border-[#35404B] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-black text-[var(--color-text)]">{isEn ? 'Your recent orders' : 'طلباتك الأخيرة'}</h3>
-              <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'These are demo checkouts, not real orders' : 'دي تجارب إتمام طلب، مش طلبات حقيقية'}</p>
-            </div>
-            <span className="rounded-full bg-orange-50 dark:bg-orange-400/10 px-2.5 py-1 text-[10px] font-black text-orange-800 dark:text-orange-200">{orders.length}</span>
-          </div>
-          <div className="space-y-2">
-            {orders.slice(0, 3).map((order) => (
-              <div key={order.id} className="rounded-xl border border-[var(--color-border)] dark:border-[#35404B] bg-[var(--color-control-muted)]/50 p-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs font-black text-[var(--color-text)]" dir="ltr">#{order.id}</p>
-                    <span className="rounded-full bg-amber-100 dark:bg-amber-400/10 px-2 py-0.5 text-[9px] font-black text-amber-900 dark:text-amber-200">{isEn ? 'Demo order' : 'طلب تجريبي'}</span>
-                  </div>
-                  <p className="mt-1 text-[10px] text-[var(--color-muted)]">{order.items.map((item) => `${item.name} × ${item.quantity}`).join(' · ')}</p>
-                  <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'Demo date:' : 'تاريخ التجربة:'} {Number.isNaN(new Date(order.createdAt).getTime()) ? order.createdAt : new Date(order.createdAt).toLocaleDateString(isEn ? 'en-US' : 'ar-SA')}</p>
-                </div>
-                <div className="text-end shrink-0">
-                  <p className="text-xs font-black text-[var(--color-text)]">{formatCurrency(order.totalAmount, order.currency)}</p>
-                  <button type="button" onClick={() => { setShowLiveTracking(true); setStoreFlowStep('catalog'); window.setTimeout(() => document.getElementById('talabat-live-order-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} className="mt-1 min-h-11 rounded-xl border border-teal-300 dark:border-teal-700 px-3 text-[11px] font-extrabold text-teal-800 dark:text-teal-200">{isEn ? 'See demo tracking' : 'شوف التتبع التجريبي'}</button>
-                </div>
-              </div>
-            ))}
-          </div>
         </section>
       )}
 
@@ -1995,205 +1933,82 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         <div
           id="shopping-cart-panel"
           data-testid="store-checkout-flow-container"
-          className="rounded-[22px] border-2 border-orange-300 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-4 shadow-md"
+          className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-4 shadow-sm"
         >
-          {/* Header Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)] dark:border-[#1E3646]">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-orange-50 dark:bg-[#142430] border border-orange-200 dark:border-[#1E3646] flex items-center justify-center">
-                <ThreeDIcon id="cart" size={26} />
-              </div>
-              <div>
-                <span className="inline-block px-2 py-0.5 rounded-md bg-orange-100 dark:bg-[#142430] text-orange-900 dark:text-[#FDBA74] text-[10px] font-extrabold">
-                  {storeFlowStep === 'confirmed'
-                    ? isEn
-                      ? 'DEMO DONE'
-                      : 'التجربة خلصت'
-                    : isEn
-                    ? 'DEMO CHECKOUT'
-                    : 'تجربة إتمام الطلب'}
-                </span>
-                <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] mt-0.5">
-                  {storeFlowStep === 'confirmed'
-                    ? isEn
-                      ? 'Nice — you tried checkout'
-                      : 'برافو! جرّبت إتمام الطلب'
-                    : isEn
-                    ? 'Review your cart, then tap once'
-                    : 'راجع السلة، وبعدين اضغط مرة واحدة'}
-                </h3>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="min-w-0 flex-1 basis-[160px]">
+              <h3 className="text-base font-extrabold leading-6 text-[var(--color-text)] break-words">
+                {storeFlowStep === 'confirmed' ? (isEn ? 'Demo done' : 'خلصت التجربة') : (isEn ? 'Your cart' : 'سلتك')}
+              </h3>
+              {storeFlowStep !== 'confirmed' && cart.length > 0 && (
+                <p className="mt-0.5 text-xs text-[var(--color-muted)]">{isEn ? 'Review, then finish in one tap.' : 'راجعها، وخلّص بضغطة واحدة.'}</p>
+              )}
             </div>
-
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               {storeFlowStep === 'checkout' && cart.length > 0 && (
-                <button
-                  id="clear-cart-empty-btn"
-                  type="button"
-                  onClick={handleClearCartForEmptyState}
-                  className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-rose-200 dark:border-[#1E3646] bg-rose-50 dark:bg-[#142430] text-rose-900 dark:text-[#FDA4AF] hover:bg-rose-100 transition-colors"
-                >
-                  🗑️ {isEn ? 'Clear cart' : 'فضّي السلة'}
+                <button id="clear-cart-empty-btn" type="button" onClick={handleClearCartForEmptyState} className="min-h-11 rounded-xl px-2 text-xs font-bold text-[var(--color-muted)] hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">
+                  {isEn ? 'Clear cart' : 'فضّي السلة'}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCartPanel(false);
-                  setStoreFlowStep('catalog');
-                }}
-                aria-label={isEn ? 'Close Cart & Checkout' : 'إغلاق السلة وإتمام الطلب'}
-                className="w-11 h-11 rounded-xl text-lg font-black leading-none border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[#FF8C61] flex items-center justify-center shrink-0 cursor-pointer"
-              >
+              <button type="button" onClick={() => { setShowCartPanel(false); setStoreFlowStep('catalog'); }} aria-label={isEn ? 'Close Cart & Checkout' : 'إغلاق السلة وإتمام الطلب'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-lg font-black leading-none text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">
                 ×
               </button>
             </div>
           </div>
 
-          {storeFlowStep === 'confirmed' ? (
-            <div
-              id="store-order-confirmed-screen"
-              data-testid="payment-successful-screen"
-              className="rounded-[20px] border-2 border-emerald-300 dark:border-[#1E3646] bg-gradient-to-br from-emerald-50/95 via-white to-teal-50/85 dark:from-[#101D26] dark:via-[#101D26] dark:to-[#101D26] p-4 sm:p-6 space-y-5 shadow-2xs"
+          {storeFlowStep !== 'confirmed' && (
+            <button
+              type="button"
+              data-testid="store-demo-orders-entry"
+              aria-expanded={showOrders}
+              aria-controls="store-order-history"
+              onClick={() => {
+                const next = !showOrders;
+                setShowOrders(next);
+                if (next) window.setTimeout(() => document.querySelector('[data-testid="store-order-history"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+              }}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-1 text-start text-xs font-bold text-[var(--color-muted)] hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
             >
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-emerald-200/80 dark:border-[#1E3646]">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-3xl shadow-sm shrink-0">
-                    ✅
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 dark:bg-[#142430] text-emerald-950 dark:text-[#A5F3FC] text-[10px] font-extrabold">
-                        {isEn ? 'Demo order' : 'طلب تجريبي'}
-                      </span>
-                      <span className="text-xs font-extrabold text-emerald-900 dark:text-[#2DD4BF] tabular-nums">
-                        #{latestOrder ? latestOrder.id : 'FS-9042'}
-                      </span>
-                    </div>
-                    <h4 className="text-base sm:text-lg font-extrabold text-[var(--color-text)] mt-0.5">
-                      {isEn
-                        ? 'Your demo order is saved'
-                        : 'طلبك التجريبي اتسجل'}
-                    </h4>
-                    <p className="text-xs font-semibold text-[var(--color-muted)]">
-                      {isEn
-                        ? 'This was just a demo: no money was charged and no courier is coming. Peek at the demo tracking if you like.'
-                        : 'دي كانت تجربة بس: مفيش مبلغ اتخصم، ولا مندوب هيتحرك. بص على التتبع التجريبي لو حابب.'}
-                    </p>
-                  </div>
+              <span>{isEn ? 'Your demo orders' : 'طلباتك التجريبية'}{orders.length > 0 ? ` (${orders.length})` : ''}</span>
+              <span aria-hidden="true">{showOrders ? '▴' : '▾'}</span>
+            </button>
+          )}
+
+          {storeFlowStep === 'confirmed' ? (
+            <div id="store-order-confirmed-screen" data-testid="payment-successful-screen" className="space-y-4">
+              <div className="flex items-start gap-3">
+                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0d9488]/10 text-lg">✅</span>
+                <div>
+                  <h4 className="text-base font-extrabold text-[var(--color-text)]">{isEn ? 'Your demo order is saved' : 'طلبك التجريبي اتسجل'} <span className="text-xs font-bold text-[var(--color-muted)]" dir="ltr">#{latestOrder ? latestOrder.id : 'FS-9042'}</span></h4>
+                  <p className="mt-1 text-xs leading-5 text-[var(--color-muted)]">{isEn ? 'Demo: no money was charged and no courier is coming.' : 'تجريبي: مفيش مبلغ اتخصم ولا مندوب هيتحرك.'}</p>
                 </div>
-
-                <PrimaryCtaButton
-                  variant="emerald"
-                  size="lg"
-                  onClick={() => {
-                    setShowLiveTracking(true);
-                    setShowCartPanel(false);
-                    setStoreFlowStep('catalog');
-                    setTrackingStageIdx(0);
-                    window.setTimeout(() => {
-                      document
-                        .getElementById('talabat-live-order-tracker')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }, 80);
-                  }}
-                >
-                  <span>🛵</span>
-                  <span>
-                    {isEn
-                      ? 'See demo tracking'
-                      : 'شوف التتبع التجريبي'}
-                  </span>
-                </PrimaryCtaButton>
               </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-emerald-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] p-4 space-y-3 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <h5 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                      📋 {isEn ? 'Demo order summary' : 'ملخص التجربة'}
-                    </h5>
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-[#101D26] text-emerald-900 dark:text-[#A5F3FC] text-[10px] font-extrabold">
-                      {isEn ? 'Demo' : 'نموذج'}
+              <ul className="divide-y divide-[var(--color-border)]/70 border-y border-[var(--color-border)]/70">
+                {(latestOrder?.items && latestOrder.items.length > 0
+                  ? latestOrder.items
+                  : cartEnriched.map((ci) => ({ productId: ci.productId, name: isEn ? ci.product.nameEn : ci.product.name, quantity: ci.quantity, unitPrice: ci.unitPrice, variant: ci.selectedVariant }))
+                ).map((item, idx) => (
+                  <li key={`${item.productId}-${item.variant || 'default'}-${idx}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-xs">
+                    <span className="min-w-0">
+                      <span className="font-extrabold leading-5 text-[var(--color-text)] break-words">{item.name}</span>
+                      <span className="text-[var(--color-muted)]"> × {item.quantity}{item.variant ? ` · ${item.variant}` : ''}</span>
                     </span>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-[#1E3646]">
-                      <span className="font-bold text-[var(--color-muted)]">
-                        {isEn ? 'Payment and delivery:' : 'الدفع والتوصيل:'}
-                      </span>
-                      <span className="font-extrabold text-emerald-900 dark:text-[#A5F3FC]">
-                        {isEn ? 'Not included in this demo' : 'مش محسوبين في التجربة'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 text-sm font-extrabold text-emerald-950 dark:text-[#A5F3FC]">
-                      <span>{isEn ? 'Estimated product total:' : 'إجمالي المنتجات التقديري:'}</span>
-                      <span className="tabular-nums text-base">
-                        {formatCurrency(
-                          latestOrder ? latestOrder.totalAmount : grandTotal,
-                          latestOrder ? latestOrder.currency : currency,
-                          language
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-emerald-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] p-4 flex flex-col justify-between gap-3 shadow-2xs">
-                  <div className="space-y-2.5">
-                    <h5 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                      🛍️ {isEn ? 'What you picked' : 'اللي اخترته'}
-                    </h5>
-                    <div className="space-y-2 max-h-44 overflow-y-auto pe-1">
-                      {(latestOrder?.items && latestOrder.items.length > 0
-                        ? latestOrder.items
-                        : cartEnriched.map((ci) => ({
-                            productId: ci.productId,
-                            name: isEn ? ci.product.nameEn : ci.product.name,
-                            quantity: ci.quantity,
-                            unitPrice: ci.unitPrice,
-                            variant: ci.selectedVariant,
-                          }))
-                      ).map((item, idx) => (
-                        <div
-                          key={`${item.productId}-${item.variant || 'default'}-${idx}`}
-                          className="rounded-xl bg-emerald-50/70 dark:bg-[#101D26] border border-emerald-100 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                        >
-                          <div>
-                            <div className="font-extrabold text-[var(--color-text)]">
-                              {item.name} <span className="text-emerald-800 dark:text-[#2DD4BF]">(×{item.quantity})</span>
-                            </div>
-                            {item.variant && (
-                              <div className="text-[10px] font-bold text-[var(--color-muted)]">
-                                {isEn ? 'Size / option' : 'المقاس / الاختيار'}: {item.variant}
-                              </div>
-                            )}
-                          </div>
-                          <span className="font-extrabold text-emerald-950 dark:text-[#A5F3FC] tabular-nums">
-                            {formatCurrency(item.unitPrice * item.quantity, currency, language)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-100 dark:border-[#1E3646]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowCartPanel(false);
-                        setStoreFlowStep('catalog');
-                      }}
-                      className="w-full min-h-11 px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#101D26] text-[var(--color-text)] text-xs font-extrabold flex items-center justify-center gap-1.5"
-                    >
-                      <span>🛍️</span>
-                      <span>{isEn ? 'Keep shopping' : 'كمّل تسوق'}</span>
-                    </button>
-                  </div>
-                </div>
+                    <span className="shrink-0 font-extrabold tabular-nums text-[var(--color-text)]">{formatCurrency(item.unitPrice * item.quantity, currency, language)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-extrabold text-[var(--color-text)]">
+                <span>{isEn ? 'Estimated product total' : 'إجمالي المنتجات التقديري'}</span>
+                <span className="tabular-nums">{formatCurrency(latestOrder ? latestOrder.totalAmount : grandTotal, latestOrder ? latestOrder.currency : currency, language)}</span>
               </div>
+              <PrimaryCtaButton variant="emerald" size="lg" aria-expanded={showOrders} aria-controls="store-order-history" className="w-full min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]" onClick={() => { if (showOrders) { setShowOrders(false); setShowCartPanel(false); setStoreFlowStep('catalog'); } else { setShowOrders(true); window.setTimeout(() => document.querySelector('[data-testid="store-order-history"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); } }}>
+                <span>{showOrders ? (isEn ? 'Keep shopping' : 'كمّل تسوق') : (isEn ? 'See your demo orders' : 'شوف طلباتك التجريبية')}</span>
+              </PrimaryCtaButton>
+              {!showOrders && (
+                <button type="button" onClick={() => { setShowCartPanel(false); setStoreFlowStep('catalog'); }} className="min-h-11 w-full rounded-xl text-xs font-bold text-[var(--color-muted)] hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">
+                  {isEn ? 'Keep shopping' : 'كمّل تسوق'}
+                </button>
+              )}
             </div>
           ) : cart.length === 0 ? (
             <div className="space-y-3">
@@ -2214,16 +2029,14 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
             <div
               id="store-checkout-screen"
               data-testid="demo-checkout-screen"
-              className="grid grid-cols-1 lg:grid-cols-[1.15fr_1.25fr] gap-4 items-start"
+              className="grid grid-cols-1 lg:grid-cols-[1.2fr_.8fr] gap-5 items-start"
             >
               {/* Column 1: Cart lines, kept separate by size/option */}
               <div className="space-y-3.5">
-                <div className="rounded-2xl border border-amber-200/80 dark:border-[#1E3646] bg-amber-50/55 dark:bg-[#142430] p-3.5 space-y-2.5">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                      🛍️ {isEn ? '1. Review your cart' : '١. راجع السلة'}
-                    </h4>
-                    <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#101D26] text-amber-900 dark:text-[#FDBA74] text-[10px] font-extrabold tabular-nums">
+                    <h4 className="text-sm font-extrabold text-[var(--color-text)]">{isEn ? 'Items' : 'المنتجات'}</h4>
+                    <span className="text-[11px] font-bold tabular-nums text-[var(--color-muted)]">
                       {cartEnriched.reduce((a, b) => a + b.quantity, 0)}{' '}
                       {isEn ? 'items' : 'منتجات'}
                     </span>
@@ -2231,39 +2044,36 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
                   {unavailableCartItems.length > 0 && (
                     <div role="alert" className="rounded-xl border border-rose-300/80 bg-rose-50 dark:bg-[#2A1720] dark:border-rose-900/60 p-3 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] font-bold text-rose-800 dark:text-rose-200">{isEn ? 'Something in your cart is no longer available.' : 'في حاجة في سلتك مبقتش متاحة دلوقتي.'}</p>
-                      <button type="button" onClick={() => unavailableCartItems.forEach((item) => onRemoveFromCart(item.productId, item.selectedVariant))} className="min-h-11 px-3 rounded-lg bg-rose-700 text-white text-[10px] font-extrabold">{isEn ? 'Remove unavailable' : 'احذف غير المتاح'}</button>
+                      <p className="text-xs font-bold text-rose-800 dark:text-rose-200">{isEn ? 'Something in your cart is no longer available.' : 'في حاجة في سلتك مبقتش متاحة دلوقتي.'}</p>
+                      <button type="button" onClick={() => unavailableCartItems.forEach((item) => onRemoveFromCart(item.productId, item.selectedVariant))} className="min-h-11 px-3 rounded-lg bg-rose-700 text-white text-[11px] font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{isEn ? 'Remove unavailable' : 'احذف غير المتاح'}</button>
                     </div>
                   )}
                   <div className="space-y-2">
                     {cartEnriched.map((ci) => (
                       <div
                         key={`${ci.productId}-${ci.selectedVariant || 'default'}`}
-                        className="rounded-xl border border-amber-200/70 dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs"
+                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--color-border)]/70 py-3 first:border-t-0"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-[#142430] flex items-center justify-center text-lg shrink-0">
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1 basis-[190px]">
+                          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-control-muted)] text-lg">
                             {ci.product.emoji}
                           </span>
                           <div className="min-w-0">
-                            <div className="text-xs font-extrabold text-[var(--color-text)] truncate">
+                            <div className="text-xs font-extrabold leading-5 text-[var(--color-text)] break-words">
                               {isEn ? ci.product.nameEn : ci.product.name}
                             </div>
-                            {ci.selectedVariant && <div className="text-[10px] font-bold text-[var(--color-muted)]">{isEn ? 'Size / option' : 'المقاس / الاختيار'}: {ci.selectedVariant}</div>}
-                            <div className="text-[11px] font-bold text-orange-800 dark:text-[#FDBA74] tabular-nums">
-                              {formatCurrency(ci.unitPrice, currency, language)} × {ci.quantity} ={' '}
-                              <strong>{formatCurrency(ci.lineTotal, currency, language)}</strong>
-                            </div>
+                            {ci.selectedVariant && <div className="text-[11px] font-bold leading-4 text-[var(--color-muted)] break-words">{isEn ? 'Size / option' : 'المقاس / الاختيار'}: {ci.selectedVariant}</div>}
+                            <div className="text-[11px] font-bold leading-4 tabular-nums text-[var(--color-muted)] break-words">{formatCurrency(ci.unitPrice, currency, language)} × {ci.quantity} = <span className="text-[var(--color-text)]">{formatCurrency(ci.lineTotal, currency, language)}</span></div>
                           </div>
                         </div>
 
                         {cart.length > 0 && (
-                          <div className="flex items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-1 ms-auto">
                             <button
                               type="button"
                               aria-label={isEn ? `Decrease quantity of ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}` : `إنقاص كمية ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}`}
                               onClick={() => onUpdateCartQuantity(ci.productId, -1, ci.selectedVariant)}
-                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-amber-50 dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               −
                             </button>
@@ -2274,7 +2084,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                               type="button"
                               aria-label={isEn ? `Increase quantity of ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}` : `زيادة كمية ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}`}
                               onClick={() => onUpdateCartQuantity(ci.productId, 1, ci.selectedVariant)}
-                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-amber-50 dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               +
                             </button>
@@ -2283,7 +2093,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                               aria-label={isEn ? `Remove ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''} from cart` : `احذف ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''} من السلة`}
                               title={isEn ? 'Remove from cart' : 'احذف من السلة'}
                               onClick={() => onRemoveFromCart(ci.productId, ci.selectedVariant)}
-                              className="w-11 h-11 rounded-xl border border-rose-200 dark:border-[#1E3646] bg-rose-50 dark:bg-[#142430] text-sm text-rose-800 dark:text-[#FDA4AF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+                              className="w-11 h-11 rounded-xl text-sm text-[var(--color-muted)] hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               🗑️
                             </button>
@@ -2297,28 +2107,22 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               </div>
 
               {/* Column 2: Safe one-tap demo checkout — no payment details are collected. */}
-              <div className="rounded-2xl border-2 border-orange-200/95 dark:border-[#1E3646] bg-orange-50/55 dark:bg-[#142430] p-4 space-y-3.5 shadow-2xs">
-                <h4 className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
-                  🧪 {isEn ? '2. Try completing the order' : '٢. جرّب إتمام الطلب'}
-                </h4>
+              <div className="space-y-3 rounded-[20px] bg-[var(--color-control-muted)]/60 dark:bg-[#142430] p-4">
+                <h4 className="text-sm font-extrabold text-[var(--color-text)]">{isEn ? 'Summary' : 'الملخص'}</h4>
 
                 <p
                   id="demo-checkout-safety-note"
                   role="note"
-                  className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm font-extrabold leading-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200"
+                  className="text-xs font-bold leading-5 text-[var(--color-muted)]"
                 >
                   {isEn
-                    ? 'This is only a simulation: no address or payment details needed, no money charged, and no delivery booked.'
-                    : 'دي محاكاة بس: مش محتاجين عنوان ولا بيانات دفع، ومفيش مبلغ هيتخصم، ولا توصيل هيتحجز.'}
+                    ? 'Demo: no money was charged and no courier is coming. No address or payment details needed.'
+                    : 'تجريبي: مفيش مبلغ اتخصم ولا مندوب هيتحرك، ومش محتاجين عنوان ولا بيانات دفع.'}
                 </p>
 
-                <div className="rounded-xl bg-white/90 dark:bg-[#101D26] border border-orange-200/80 dark:border-[#1E3646] p-3 space-y-1.5 text-sm">
-                  <div className="flex items-center justify-between gap-3 text-[var(--color-muted)] font-bold">
-                    <span>{isEn ? 'Payment and delivery:' : 'الدفع والتوصيل:'}</span>
-                    <span>{isEn ? 'Not included in this demo' : 'مش محسوبين في التجربة'}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 text-sm font-extrabold text-[var(--color-text)] pt-1.5 border-t border-orange-100 dark:border-[#1E3646]">
-                    <span>{isEn ? 'Estimated product total:' : 'إجمالي المنتجات التقديري:'}</span>
+                <div className="space-y-1.5 border-t border-[var(--color-border)]/70 pt-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-extrabold text-[var(--color-text)]">
+                    <span>{isEn ? 'Estimated product total' : 'إجمالي المنتجات التقديري'}</span>
                     <span className="tabular-nums text-base">
                       {formatCurrency(grandTotal, currency, language)}
                     </span>
@@ -2339,8 +2143,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                       ? '⏳ Finishing the demo…'
                       : '⏳ بنخلّص التجربة…'
                     : isEn
-                      ? '🧪 Complete the demo in one tap'
-                      : '🧪 إتمام التجربة بضغطة واحدة'}
+                      ? 'Complete the demo in one tap'
+                      : 'إتمام التجربة بضغطة واحدة'}
                 </PrimaryCtaButton>
               </div>
             </div>
@@ -2350,13 +2154,70 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
 
 
+      {allowDemoData && confirmedServiceBooking && serviceBookings.length > 0 && (
+        <section data-testid="service-booking-history" className="rounded-[22px] border border-[var(--color-border)] dark:border-[#29404C] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-[var(--color-text)]">{isEn ? 'Your service booking requests' : 'طلبات حجز الخدمات'}</h3>
+              <p className="mt-1 text-xs text-[var(--color-muted)]">{isEn ? 'Saved in this family preview workspace · demo only' : 'محفوظة في مساحة الأسرة التجريبية · ليست حجوزات فعلية'}</p>
+            </div>
+            <span className="text-[11px] font-bold text-[var(--color-muted)]">{serviceBookings.length}</span>
+          </div>
+          <div className="space-y-2">
+            {serviceBookings.slice(0, 3).map((booking) => (
+              <div key={booking.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--color-border)]/70 py-2.5 first:border-t-0">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-black text-[var(--color-text)]">{booking.serviceName}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{booking.providerName} · {booking.beneficiary}</p>
+                  <p className="mt-1 text-xs font-bold text-teal-800 dark:text-teal-200" dir="ltr">{booking.date} · {booking.time} · {booking.id}</p>
+                </div>
+                <p className="text-xs font-black text-[var(--color-text)] shrink-0">{formatCurrency(booking.price, booking.currency)}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {allowDemoData && showOrders && (
+        <section id="store-order-history" data-testid="store-order-history" className="rounded-[22px] border border-[var(--color-border)] dark:border-[#35404B] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-[var(--color-text)]">{isEn ? 'Your demo orders' : 'طلباتك التجريبية'}</h3>
+              <p className="mt-1 text-xs text-[var(--color-muted)]">{isEn ? 'Saved here for the demo only · no payment, no delivery' : 'محفوظة هنا للتجربة بس · مفيش دفع ولا توصيل حقيقي'}</p>
+            </div>
+            <span className="text-[11px] font-bold text-[var(--color-muted)]">{orders.length}</span>
+          </div>
+          {orders.length === 0 ? (
+            <p className="border-t border-[var(--color-border)]/70 py-3 text-xs font-semibold leading-5 text-[var(--color-muted)]">
+              {isEn ? 'No demo orders yet. Finish a demo checkout from your cart and it will appear here — no payment, no delivery.' : 'لسه مفيش طلبات تجريبية. كمّل إتمام تجربة من سلتك وهيظهر هنا — من غير دفع ولا توصيل حقيقي.'}
+            </p>
+          ) : (
+          <div className="space-y-2">
+            {orders.map((order) => (
+              <div key={order.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--color-border)]/70 py-2.5 first:border-t-0">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-black text-[var(--color-text)]" dir="ltr">#{order.id}</p>
+                  </div>
+                  <p className="mt-0.5 break-words text-xs leading-5 text-[var(--color-muted)]">{order.items.map((item) => `${item.name}${item.variant ? ` (${item.variant})` : ''} × ${item.quantity}`).join(' · ')} · {Number.isNaN(new Date(order.createdAt).getTime()) ? order.createdAt : new Date(order.createdAt).toLocaleDateString(isEn ? 'en-US' : 'ar-SA')}</p>
+                </div>
+                <div className="text-end shrink-0">
+                  <p className="text-xs font-black text-[var(--color-text)]">{formatCurrency(order.totalAmount, order.currency)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          )}
+        </section>
+      )}
+
       {/* =====================================================================
-          SMART PRODUCT COMPARISON MATRIX (Side-by-Side Specs, Price & Rating)
+          PRODUCT COMPARISON MATRIX (preview samples, side-by-side specs & price)
           ===================================================================== */}
-      {fallbackFlowStep === 'catalog' && showComparePanel && (
+      {fallbackFlowStep === 'catalog' && !selectedServiceForBooking && !confirmedServiceBooking && showComparePanel && (
         <div
           id="store-smart-comparison-panel"
-          className="rounded-2xl sm:rounded-3xl border border-[#0d9488]/40 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 space-y-3 soft-card-surface shadow-md animate-page-enter"
+          className="rounded-2xl sm:rounded-[22px] border border-[#0d9488]/40 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 space-y-3 soft-card-surface shadow-md animate-page-enter"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--color-border)] dark:border-[#1E3646]">
             <div className="flex items-center gap-2">
@@ -2366,13 +2227,15 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <div>
                 <h3 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
                   {isEn
-                    ? `Smart Product Comparison (${comparedItems.length}/3 Selected)`
-                    : `جدول المقارنة الذكية للمنتجات والخدمات (${comparedItems.length}/3)`}
+                    ? `Product & service comparison (${comparedItems.length}/3 selected)`
+                    : `مقارنة المنتجات والخدمات (${comparedItems.length}/3)`}
                 </h3>
-                <p className="text-[10.5px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                  {isEn
-                    ? 'Compare price and fulfillment details; demo ratings are not verified.'
-                    : 'قارن السعر وتفاصيل التنفيذ؛ تقييمات النموذج غير موثقة.'}
+                <p className="text-xs font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                  {isDemoCatalog
+                    ? (isEn
+                      ? 'Compare price and fulfillment details for preview samples; prices are illustrative and demo ratings are not verified.'
+                      : 'قارن السعر وتفاصيل التنفيذ لأمثلة المعاينة؛ الأسعار توضيحية وتقييمات النموذج غير موثقة.')
+                    : (isEn ? 'Compare price, rating and fulfillment details side by side.' : 'قارن السعر والتقييم وتفاصيل التنفيذ جنب بعض.')}
                 </p>
               </div>
             </div>
@@ -2383,15 +2246,17 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 onClick={() =>
                   setCompareIds(activeCatalogSource.slice(0, 3).map((item) => item.id))
                 }
-                className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-[#0d9488]/40 bg-teal-50/80 dark:bg-[#142430] text-[#0d9488] dark:text-[#A5F3FC] cursor-pointer"
+                title={isEn ? 'First three samples in catalog order — not a ranking' : 'أول ثلاثة أمثلة بترتيب الكتالوج — ليست ترتيب أفضلية'}
+                aria-label={isEn ? 'Compare first 3 preview samples' : 'قارن أول ٣ أمثلة معاينة'}
+                className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-[#0d9488]/40 bg-teal-50/80 dark:bg-[#142430] text-[#0f766e] dark:text-[#A5F3FC] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
               >
-                {isEn ? '✨ Compare Top 3 Picks' : '✨ قارن أفضل ٣ اختيارات'}
+                {isEn ? 'Compare first 3 preview samples' : 'قارن أول ٣ أمثلة معاينة'}
               </button>
               {comparedItems.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setCompareIds([])}
-                  className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-muted)] cursor-pointer"
+                  className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-muted)] cursor-pointer"
                 >
                   {isEn ? 'Clear All' : 'مسح الكل'}
                 </button>
@@ -2400,7 +2265,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 type="button"
                 onClick={() => setShowComparePanel(false)}
                 aria-label={isEn ? 'Close comparison panel' : 'إغلاق جدول المقارنة'}
-                className="w-7 h-7 rounded-xl text-base font-black leading-none bg-[#0d9488] text-white flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-11 h-11 rounded-xl text-base font-black leading-none bg-[#0d9488] text-white flex items-center justify-center shrink-0 cursor-pointer"
               >
                 ×
               </button>
@@ -2430,13 +2295,14 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0d9488]/15 text-[#0d9488] dark:text-[#A5F3FC]">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#0d9488]/15 text-[#0f766e] dark:text-[#A5F3FC]">
                           {cItem.emoji} {locText(cItem.categoryLabel, language)}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleToggleCompareItem(cItem)}
-                          className="text-[11px] font-extrabold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                          aria-label={isEn ? `Remove ${cTitle} from comparison` : `إزالة ${cTitle} من المقارنة`}
+                          className="min-h-11 px-2 -my-2 inline-flex items-center text-[11px] font-extrabold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                         >
                           {isEn ? 'Remove ✕' : 'إزالة ✕'}
                         </button>
@@ -2468,17 +2334,19 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                           <span className="font-bold text-[var(--color-muted)]">
                             {isEn ? 'Location / Scope:' : 'النطاق والتوصيل:'}
                           </span>
-                          <span className="font-extrabold text-[var(--color-text)] truncate max-w-[140px]">
+                          <span className="min-w-0 break-words text-end font-extrabold text-[var(--color-text)]">
                             📍 {locText(cItem.city, language)}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-1">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 py-1">
                           <span className="font-bold text-[var(--color-muted)]">
                             {isEn ? 'Fulfillment:' : 'التنفيذ والتوصيل:'}
                           </span>
-                          <span className="font-extrabold text-emerald-700 dark:text-[#A5F3FC]">
+                          <span className="min-w-0 break-words text-end font-extrabold text-emerald-700 dark:text-[#A5F3FC]">
                             🚚{' '}
-                            {cItem.deliveryEstimateAr
+                            {isDemoCatalog
+                              ? (isEn ? 'Sample only — no real delivery' : 'توضيحي — مفيش توصيل فعلي')
+                              : cItem.deliveryEstimateAr
                               ? isEn
                                 ? cItem.deliveryEstimateEn
                                 : cItem.deliveryEstimateAr
@@ -2494,14 +2362,14 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                       <button
                         type="button"
                         onClick={() => cItem.kind === 'service' ? beginServiceBooking(cItem) : onAddToCart(cItem, cItem.variants?.[0])}
-                        className="flex-1 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#0d9488] hover:bg-[#0f766e] text-white transition-all cursor-pointer"
+                        className="flex-1 min-h-11 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#0d9488] hover:bg-[#0f766e] text-white transition-all cursor-pointer"
                       >
                         {cItem.kind === 'service' ? <>📅 {isEn ? 'Try booking' : 'جرّب الحجز'}</> : <>🛒 {isEn ? 'Add to Cart' : 'أضف للسلة'}</>}
                       </button>
                       <button
                         type="button"
                         onClick={() => onInspectCommercialItem(cItem)}
-                        className="min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] cursor-pointer"
+                        className="min-h-11 px-2.5 py-1.5 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] cursor-pointer"
                       >
                         {isEn ? 'Details' : 'تفاصيل'}
                       </button>
@@ -2514,6 +2382,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         </div>
       )}
 
+      {fallbackFlowStep === 'catalog' && !selectedServiceForBooking && !confirmedServiceBooking && (
+        <>
       {/* =====================================================================
           STORE CATALOG CONTENT:
           1) DEDICATED FULL-PAGE CATEGORY VIEW (Multi-Column Grid) when a category title/button is clicked
@@ -2523,11 +2393,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         <div data-testid="store-view-mode-switch" className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-2.5">
           <div>
             <p className="text-xs font-black text-[var(--color-text)]">{isEn ? 'How would you like to browse?' : 'طريقة عرض المنتجات'}</p>
-            <p className="mt-0.5 text-[10px] font-semibold text-[var(--color-muted)]">{isEn ? 'Switch between category discovery and a full catalog.' : 'اختار بين التصفح حسب الأقسام أو مشاهدة الكتالوج بالكامل.'}</p>
+            <p className="mt-0.5 text-xs font-semibold text-[var(--color-muted)]">{isEn ? 'Switch between category discovery and a full catalog.' : 'اختار بين التصفح حسب الأقسام أو مشاهدة الكتالوج بالكامل.'}</p>
           </div>
           <div className="flex shrink-0 gap-1 rounded-xl bg-[var(--color-control-muted)] dark:bg-[#142430] p-1">
-            <button type="button" onClick={() => setCatalogDisplayMode('categories')} aria-pressed={catalogDisplayMode === 'categories'} className={`min-h-10 rounded-lg px-3 text-[10px] font-extrabold ${catalogDisplayMode === 'categories' ? 'bg-teal-700 text-white shadow-sm' : 'text-[var(--color-muted)]'}`}>{isEn ? 'Categories' : 'الأقسام'}</button>
-            <button type="button" onClick={() => setCatalogDisplayMode('grid')} aria-pressed={catalogDisplayMode === 'grid'} className={`min-h-10 rounded-lg px-3 text-[10px] font-extrabold ${catalogDisplayMode === 'grid' ? 'bg-teal-700 text-white shadow-sm' : 'text-[var(--color-muted)]'}`}>{isEn ? 'All items' : 'كل المنتجات'}</button>
+            <button type="button" onClick={() => setCatalogDisplayMode('categories')} aria-pressed={catalogDisplayMode === 'categories'} className={`min-h-11 rounded-lg px-3 text-[11px] font-extrabold ${catalogDisplayMode === 'categories' ? 'bg-teal-700 text-white shadow-sm' : 'text-[var(--color-muted)]'}`}>{isEn ? 'Categories' : 'الأقسام'}</button>
+            <button type="button" onClick={() => setCatalogDisplayMode('grid')} aria-pressed={catalogDisplayMode === 'grid'} className={`min-h-11 rounded-lg px-3 text-[11px] font-extrabold ${catalogDisplayMode === 'grid' ? 'bg-teal-700 text-white shadow-sm' : 'text-[var(--color-muted)]'}`}>{isEn ? 'All items' : 'كل المنتجات'}</button>
           </div>
         </div>
       )}
@@ -2540,7 +2410,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           >
             <div aria-hidden="true" className="pointer-events-none absolute -top-16 -end-12 h-44 w-44 rounded-full bg-teal-300/20 blur-3xl" />
             <div className="relative max-w-2xl space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 dark:border-teal-800 bg-white/80 dark:bg-white/5 px-3 py-1 text-[10px] font-black text-teal-800 dark:text-teal-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 dark:border-teal-800 bg-white/80 dark:bg-white/5 px-3 py-1 text-[11px] font-black text-teal-800 dark:text-teal-200">
                 <span aria-hidden="true">✦</span> {isEn ? 'NEKBAAR MARKETPLACE' : 'متجر نكبر'}
               </span>
               <div className="flex items-start gap-3">
@@ -2557,9 +2427,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <span className="rounded-full bg-white/85 dark:bg-white/5 border border-teal-100 dark:border-[#29404C] px-3 py-1.5 text-[10px] font-bold text-slate-700 dark:text-slate-200">📦 {isEn ? 'Family products' : 'منتجات الأسرة'}</span>
-                <span className="rounded-full bg-white/85 dark:bg-white/5 border border-teal-100 dark:border-[#29404C] px-3 py-1.5 text-[10px] font-bold text-slate-700 dark:text-slate-200">📅 {isEn ? 'Bookings & services' : 'خدمات وحجوزات'}</span>
-                <span className="rounded-full bg-white/85 dark:bg-white/5 border border-teal-100 dark:border-[#29404C] px-3 py-1.5 text-[10px] font-bold text-slate-700 dark:text-slate-200">📍 {displayCity}</span>
+                <span className="rounded-full bg-white/85 dark:bg-white/5 border border-teal-100 dark:border-[#29404C] px-3 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">📦 {isEn ? 'Family products' : 'منتجات الأسرة'}</span>
+                <span className="rounded-full bg-white/85 dark:bg-white/5 border border-teal-100 dark:border-[#29404C] px-3 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">📅 {isEn ? 'Bookings & services' : 'خدمات وحجوزات'}</span>
+                <span className="rounded-full bg-white/85 dark:bg-white/5 border border-teal-100 dark:border-[#29404C] px-3 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">📍 {displayCity}</span>
               </div>
               <button
                 type="button"
@@ -2598,7 +2468,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           className="space-y-4 animate-page-enter"
         >
           {/* Full-Page Category Header Banner with Back Button & Unsplash Stock Thumbnail */}
-          <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 soft-card-surface shadow-sm">
+          <div className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 soft-card-surface shadow-sm">
             <div className="flex items-start sm:items-center gap-3.5">
               <div className="relative w-16 h-16 rounded-2xl bg-[#142430] border border-[#1E3646] overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
                 <img
@@ -2619,7 +2489,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#142430] text-[#A5F3FC] border border-[#1E3646]">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#142430] text-[#A5F3FC] border border-[#1E3646]">
                     {isEn ? activeCategorySpec.badgeEn : activeCategorySpec.badgeAr}
                   </span>
                   <span className="text-[11px] font-bold text-[var(--color-muted)]">
@@ -2639,7 +2509,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               type="button"
               data-testid="back-to-store-categories-btn"
               onClick={() => setActiveCategoryPageId(null)}
-              className="min-h-[40px] px-4 py-2 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] hover:border-[#FF8C61] text-[var(--color-text)] text-xs font-extrabold flex items-center gap-2 shrink-0 active:scale-95 transition-all"
+              className="min-h-11 px-4 py-2 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] hover:border-[#FF8C61] text-[var(--color-text)] text-xs font-extrabold flex items-center gap-2 shrink-0 active:scale-95 transition-all"
             >
               <span>{isEn ? '←' : '→'}</span>
               <span>{isEn ? 'Back to All Categories' : 'العودة لجميع أقسام المتجر'}</span>
@@ -2678,7 +2548,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <div
                 key={sec.id}
                 data-testid={`store-category-row-${sec.id}`}
-                className="rounded-2xl sm:rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3 sm:p-4 space-y-2.5 soft-card-surface shadow-sm"
+                className="rounded-2xl sm:rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3 sm:p-4 space-y-2.5 soft-card-surface shadow-sm"
               >
                 {/* Clickable Category Row Header / Button with Unsplash Thumbnail & Gradient Overlay */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--color-border)]/60 dark:border-[#1E3646]">
@@ -2710,11 +2580,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] group-hover:text-[#FF8C61] transition-colors truncate">
                           {isEn ? sec.titleEn : sec.titleAr}
                         </h3>
-                        <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-extrabold bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#A5F3FC] border border-[var(--color-border)] dark:border-[#1E3646] tabular-nums shrink-0">
+                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#A5F3FC] border border-[var(--color-border)] dark:border-[#1E3646] tabular-nums shrink-0">
                           {rowItems.length}
                         </span>
                       </div>
-                      <p className="text-[10px] font-semibold text-[var(--color-muted)] line-clamp-1">
+                      <p className="text-xs font-semibold text-[var(--color-muted)] line-clamp-1">
                         {isEn ? sec.subtitleEn : sec.subtitleAr}
                       </p>
                     </div>
@@ -2724,7 +2594,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     type="button"
                     data-testid={`store-category-viewall-btn-${sec.id}`}
                     onClick={() => openCategoryFullPage(sec.id)}
-                    className="min-h-[30px] px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] hover:bg-[#0d9488] hover:text-white hover:border-[#0d9488] text-[var(--color-text)] dark:text-[#A5F3FC] text-[10.5px] font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition-all"
+                    className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] hover:bg-[#0d9488] hover:text-white hover:border-[#0d9488] text-[var(--color-text)] dark:text-[#A5F3FC] text-[11px] font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition-all"
                   >
                     <span>{isEn ? 'View All' : 'عرض الكل'}</span>
                     <span>{isEn ? '→' : '←'}</span>
@@ -2754,6 +2624,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           🧪 {isEn ? 'Safe one-tap simulation · No payment details' : 'محاكاة آمنة بضغطة واحدة · من غير بيانات دفع'}
         </span>
       </div>
+        </>
+      )}
     </section>
   );
 };

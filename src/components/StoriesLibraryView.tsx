@@ -157,7 +157,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
     try {
       const childMeta = kids.find((kid) => kid.id === generatorChildId);
       if (!childMeta) {
-        onShowToast?.(isEn ? 'Add a child profile before creating a personalized story.' : 'أضف ملف طفل أولاً قبل تأليف حدوتة مخصصة.');
+        onShowToast?.(isEn ? 'Add a child profile first to make a story with their name.' : 'ضيفوا ملف طفل الأول عشان نعمل حدوتة باسمه.');
         return;
       }
       const childName = locText(childMeta.name, lang);
@@ -187,11 +187,11 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
 
       onShowToast?.(
         isEn
-          ? `✨ Generated and saved a new bedtime story for ${childName}!`
-          : `✨ تم تأليف وحفظ حدوتة جديدة لـ ${childName}!`
+          ? `✨ Saved a new bedtime story for ${childName}!`
+          : `✨ اتعملت واتحفظت حدوتة جديدة لـ ${childName}!`
       );
     } catch {
-      onShowToast?.(isEn ? 'Could not save the story. Please try again.' : 'تعذر حفظ الحدوتة. حاول مرة تانية.');
+      onShowToast?.(isEn ? 'We could not save the story. Please try again.' : 'معرفناش نحفظ الحدوتة. جرّبوا مرة تانية.');
     } finally {
       setIsGenerating(false);
     }
@@ -202,7 +202,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       id="stories-library-view"
       data-testid="stories-library-view"
       dir={isEn ? 'ltr' : 'rtl'}
-      className="rounded-3xl border border-amber-500/35 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0F1B24] p-4 sm:p-5 space-y-5 shadow-xs"
+      className="rounded-[22px] border border-amber-500/35 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0F1B24] p-4 sm:p-5 space-y-5 shadow-xs"
     >
       {/* Library Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60 dark:border-[#1E3646]">
@@ -233,9 +233,9 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       <section
         data-testid="story-visual-video-coming-soon"
         aria-labelledby="story-visual-video-heading"
-        className="relative isolate overflow-hidden rounded-3xl border border-violet-300/50 bg-gradient-to-br from-[#211B45] via-[#34316B] to-[#176E78] p-4 text-white shadow-[0_16px_38px_-24px_rgba(49,46,129,0.7)] sm:p-5"
+        className="relative isolate overflow-hidden rounded-[22px] border border-teal-300/50 bg-gradient-to-br from-[#0F2E33] via-[#134E4A] to-[#176E78] p-4 text-white shadow-[0_16px_38px_-24px_rgba(13,148,136,0.55)] sm:p-5"
       >
-        <div aria-hidden="true" className="pointer-events-none absolute -left-10 -top-12 h-36 w-36 rounded-full bg-fuchsia-300/20 blur-2xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -left-10 -top-12 h-36 w-36 rounded-full bg-orange-300/20 blur-2xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 right-8 h-40 w-40 rounded-full bg-cyan-300/20 blur-2xl" />
         <div className="relative flex items-start gap-3">
           <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/20 bg-white/10 shadow-inner">
@@ -244,16 +244,16 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap items-center gap-2">
               <h3 id="story-visual-video-heading" className="text-sm font-black sm:text-base">
-                {isEn ? 'Create a Visual Story' : 'اصنع حدوتة بصرية'}
+                {isEn ? 'A visual story idea' : 'فكرة حدوتة بصرية'}
               </h3>
-              <span className="rounded-full border border-amber-200/40 bg-amber-300/20 px-2.5 py-1 text-[10px] font-black text-amber-100">
-                {isEn ? 'Coming soon' : 'قريباً'}
+              <span className="rounded-full border border-amber-200/40 bg-amber-300/20 px-2.5 py-1 text-[11px] font-black text-amber-100">
+                {isEn ? 'Not available yet' : 'لسه مش متاحة'}
               </span>
             </div>
             <p className="max-w-xl text-xs leading-6 text-white/80">
               {isEn
-                ? 'Your child will become the hero of a personalized animated video, featuring their name and photo.'
-                : 'خلّي طفلك بطل فيديو قصصي متحرك، يظهر فيه باسمه وصورته داخل مغامرة من خياله.'}
+                ? 'A preview of an idea: your child as the hero of an animated story with their name and photo. This is not available yet.'
+                : 'دي معاينة لفكرة: طفلك بطل فيديو قصصي باسمه وصورته. الفكرة لسه مش متاحة.'}
             </p>
           </div>
         </div>
@@ -271,19 +271,19 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                 {kids.find((kid) => kid.id === generatorChildId)?.emoji || '🧒'}
               </span>
             )}
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-tl-lg bg-white text-violet-800">
+            <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-tl-lg bg-white text-teal-800">
               <Sparkles size={13} aria-hidden="true" />
             </span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold text-white/65">{isEn ? 'The future hero' : 'بطل الحكاية'}</p>
+            <p className="text-[12px] font-bold text-white">{isEn ? 'The future hero' : 'بطل الحكاية'}</p>
             <p className="truncate text-sm font-black">
               {kids.find((kid) => kid.id === generatorChildId)
                 ? locText(kids.find((kid) => kid.id === generatorChildId)!.name, lang)
                 : isEn ? 'Your child' : 'طفلك'}
             </p>
-            <p className="mt-0.5 text-[10px] leading-5 text-white/65">
-              {isEn ? 'Personalized with their photo and name' : 'حدوتة مخصصة بصورته واسمه'}
+            <p className="mt-0.5 text-[12px] leading-5 text-white">
+              {isEn ? 'With their photo and name' : 'بصورته واسمه'}
             </p>
           </div>
           <Video size={25} className="shrink-0 text-cyan-100/90" aria-hidden="true" />
@@ -297,7 +297,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
           className="relative mt-3 flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-black text-white/65"
         >
           <Video size={15} aria-hidden="true" />
-          {isEn ? 'Visual story video · Coming soon' : 'اصنع فيديو الحكاية · قريباً'}
+          {isEn ? 'Visual story video · Not available yet' : 'فيديو الحكاية · لسه مش متاح'}
         </button>
       </section>
 
@@ -307,16 +307,16 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
           <span className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
             ✨{' '}
             {isEn
-              ? 'Create a Personalized Bedtime Story'
-              : 'تأليف حدوتة جديدة حسب المرحلة العمرية والقيمة التربوية'}
+              ? 'Make a bedtime story for your child'
+              : 'اعملوا حدوتة قبل النوم لطفلكم'}
           </span>
         </div>
 
         {/* Select Target Child for Generation */}
         {kids.length === 0 ? (
           <div className="rounded-xl border border-dashed border-amber-500/40 bg-amber-50/50 dark:bg-[#142430] p-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-semibold text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? 'Add a child profile to personalize stories and link each story to the right child.' : 'أضف ملف طفل علشان نخصص الحواديت ونربط كل حدوتة بملف الطفل الصحيح.'}</p>
-            {onOpenChildren && <button type="button" onClick={onOpenChildren} className="min-h-[40px] rounded-xl bg-[#0d9488] px-4 py-2 text-xs font-black text-white">{isEn ? 'Open child profiles' : 'فتح ملفات الأطفال'}</button>}
+            <p className="text-xs font-semibold text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? 'Add a child profile so each story is saved with the right child.' : 'ضيفوا ملف طفل عشان كل حدوتة تتحفظ مع الطفل الصح.'}</p>
+            {onOpenChildren && <button type="button" onClick={onOpenChildren} className="min-h-11 rounded-xl bg-[#0d9488] px-4 py-2 text-xs font-black text-white">{isEn ? 'Open child profiles' : 'افتحوا ملفات الأطفال'}</button>}
           </div>
         ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -343,7 +343,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                   <div className="min-w-0">
                     <div className="text-xs font-black truncate">{childName}</div>
                     <div
-                      className={`text-[10px] font-bold truncate ${
+                      className={`text-[11px] font-bold truncate ${
                         active ? 'text-teal-100' : 'text-[var(--color-muted)] dark:text-[#94A3B8]'
                       }`}
                     >
@@ -374,7 +374,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                   ? 'e.g. A friendly star visiting our home in Dammam...'
                   : 'مثال: نجمة المساء التي زارت غرفة أطفالنا...'
               }
-              className="w-full min-h-[42px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
+              className="w-full min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
             />
           </div>
 
@@ -386,7 +386,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               data-testid="stories-library-moral-select"
               value={selectedMoralIdx}
               onChange={(e) => setSelectedMoralIdx(Number(e.target.value))}
-              className="w-full min-h-[42px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3 py-2 text-xs font-bold text-[var(--color-text)] dark:text-[#F8FAFC]"
+              className="w-full min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3 py-2 text-xs font-bold text-[var(--color-text)] dark:text-[#F8FAFC]"
             >
               {MORAL_OPTIONS.map((m, idx) => (
                 <option key={m.en} value={idx}>
@@ -402,17 +402,17 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               data-testid="stories-library-generate-btn"
               disabled={isGenerating || kids.length === 0}
               onClick={handleGenerateStory}
-              className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-[#FF8C61] hover:bg-[#e86a3d] disabled:opacity-60 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="w-full min-h-11 px-4 py-2 rounded-xl bg-[#FF8C61] hover:bg-[#e86a3d] disabled:opacity-60 text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-xs font-black shadow-xs transition-all cursor-pointer"
             >
               {isGenerating
                 ? isEn
-                  ? 'Generating...'
-                  : 'جاري التأليف...'
+                  ? 'Making your story...'
+                  : 'بنعمل الحدوتة...'
                 : kids.length === 0
-                ? isEn ? 'Add a child profile first' : 'أضف ملف طفل أولاً'
+                ? isEn ? 'Add a child profile first' : 'ضيفوا ملف طفل الأول'
                 : isEn
-                ? '✨ Create Bedtime Story'
-                : '✨ تأليف حدوتة جديدة'}
+                ? '✨ Make a bedtime story'
+                : '✨ اعملوا حدوتة جديدة'}
             </button>
           </div>
         </div>
@@ -426,7 +426,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               type="button"
               data-testid="stories-filter-all"
               onClick={() => setSelectedChildFilter('all')}
-              className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+              className={`min-h-11 px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
                 selectedChildFilter === 'all'
                   ? 'bg-[#0d9488] text-white border-[#0d9488]'
                   : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -446,7 +446,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                   type="button"
                   data-testid={`stories-filter-child-${c.id}`}
                   onClick={() => setSelectedChildFilter(c.id)}
-                  className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                  className={`min-h-11 px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#0d9488] text-white border-[#0d9488]'
                       : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -483,7 +483,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10.5px] font-black tabular-nums">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-black tabular-nums">
                       {story.sequenceCode}
                     </span>
                     <span className="text-[11px] font-extrabold text-[#0d9488] dark:text-[#2DD4BF]">
@@ -539,7 +539,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                       featuredStory.childId
                     )
                   }
-                  className="min-h-[34px] px-3 py-1 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-[11px] font-extrabold cursor-pointer"
+                  className="min-h-11 px-3 py-1 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-[11px] font-extrabold cursor-pointer"
                 >
                   + {isEn ? 'Add to Evening Routine' : 'جدولة في روتين المساء'}
                 </button>
@@ -550,14 +550,14 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               {isEn ? featuredStory.storyBodyEn : featuredStory.storyBodyAr}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-500/20">
-              <p className="text-[10px] text-[var(--color-muted)] dark:text-[#94A3B8]">
+              <p className="text-[12px] text-[var(--color-muted)] dark:text-[#94A3B8]">
                 {isEn ? 'Listen using your device voice' : 'اسمع الحدوتة بصوت جهازك'}
               </p>
               <button
                 type="button"
                 data-testid="story-reader-audio-toggle"
                 onClick={handleReadStory}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-extrabold inline-flex items-center gap-2"
+                className="min-h-11 px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-xs font-extrabold inline-flex items-center gap-2"
               >
                 <span aria-hidden="true">{isReadingStory ? '⏹' : '🔊'}</span>
                 {isReadingStory ? (isEn ? 'Stop listening' : 'إيقاف الاستماع') : (isEn ? 'Listen to story' : 'اسمع الحدوتة')}

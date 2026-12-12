@@ -6,6 +6,7 @@ import {
   type RecommendationProfile,
 } from '../domain/contentRecommendationEngine';
 import { clearDynamicContentCatalogCache, fetchDynamicContentCatalog } from '../services/dynamicContentService';
+import { safeHttpsUrl } from '../services/safeHttpsUrl';
 import { supabaseClient } from '../services/supabaseService';
 
 interface HomeDynamicContentSectionProps {
@@ -13,16 +14,6 @@ interface HomeDynamicContentSectionProps {
   language: LanguageCode;
   recentRecords?: RecommendationProfile['recentRecords'];
 }
-
-/** روابط المحتوى القادمة من القاعدة تُعرض فقط لو HTTPS سليمة. */
-const safeHttpsUrl = (url?: string | null): string | undefined => {
-  if (!url) return undefined;
-  try {
-    return new URL(url).protocol === 'https:' ? url : undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 const contentTypeLabel = (type: string, isEn: boolean): string => {
   const labels: Record<string, [string, string]> = {
@@ -162,7 +153,7 @@ export const HomeDynamicContentSection: React.FC<HomeDynamicContentSectionProps>
       dir={isEn ? 'ltr' : 'rtl'}
       className="relative overflow-hidden rounded-3xl border border-teal-500/15 bg-gradient-to-br from-white via-white to-slate-50/80 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.28)] dark:border-[#1E3646] dark:from-[#101D26] dark:via-[#101D26] dark:to-[#142430] sm:p-5"
     >
-      <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="home-dynamic-content-title" className="text-sm font-black text-[var(--color-text)] dark:text-white">
             {isEn ? 'Picked for your child' : 'محتوى مختار لطفلك'}
@@ -173,33 +164,38 @@ export const HomeDynamicContentSection: React.FC<HomeDynamicContentSectionProps>
               : 'أفكار مناسبة للعمر، ومرتبطة بالاهتمامات والهوايات والأنشطة المسجلة.'}
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-teal-500/15 bg-teal-500/10 px-3 py-1.5 text-[10px] font-extrabold text-teal-800 dark:text-teal-200">
+        <span className="max-w-full break-words rounded-full border border-teal-500/15 leading-snug bg-teal-500/10 px-3 py-1.5 text-[11px] font-extrabold text-teal-800 dark:text-teal-200">
           {child.name} · {signals.ageMonths === null ? (isEn ? 'Age not set' : 'العمر غير محدد') : signals.ageMonths < 24 ? (isEn ? '0–2 years' : '0–2 سنة') : signals.ageMonths < 48 ? (isEn ? '2–4 years' : '2–4 سنوات') : signals.ageMonths < 72 ? (isEn ? '4–6 years' : '4–6 سنوات') : (isEn ? '6+ years' : '6+ سنوات')}
         </span>
       </div>
 
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="text-xs font-black text-[var(--color-text)] dark:text-white">
           {isEn ? 'A few ideas for today' : 'أفكار صغيرة لليوم'}
         </h3>
-        <span className="text-[9px] font-bold text-[var(--color-muted)]">{isEn ? 'Changes with the child profile' : 'بتتغير مع بيانات الطفل'}</span>
+        <span className="text-[11px] font-bold text-[var(--color-muted)]">{isEn ? 'Changes with the child profile' : 'بتتغير مع بيانات الطفل'}</span>
       </div>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {personalIdeas.map((idea) => (
           <article key={idea.id} className="flex min-w-0 gap-3 rounded-2xl border border-teal-900/5 bg-white/85 p-3 shadow-sm dark:border-[#29404D] dark:bg-[#142430]">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/10 text-xl" aria-hidden="true">{idea.icon}</div>
             <div className="min-w-0">
-              <p className="text-[9px] font-extrabold text-teal-700 dark:text-teal-300">{idea.label}</p>
+              <p className="text-[11px] font-extrabold text-teal-700 dark:text-teal-300">{idea.label}</p>
               <h4 className="mt-0.5 text-xs font-black leading-snug text-[var(--color-text)] dark:text-white">{idea.title}</h4>
               <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-muted)] dark:text-[#C1CFD7]">{idea.body}</p>
-              <span className="mt-2 inline-flex rounded-lg bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600 dark:bg-[#0B131A] dark:text-slate-300">{idea.tag}</span>
+              <span className="mt-2 inline-flex rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600 dark:bg-[#0B131A] dark:text-slate-300">{idea.tag}</span>
             </div>
           </article>
         ))}
       </div>
-      {!loaded && <p className="mt-3 text-[10px] font-semibold text-[var(--color-muted)]" aria-live="polite">{isEn ? 'Loading more reviewed ideas…' : 'بنحمّل أفكار إضافية من مكتبة المحتوى…'}</p>}
+      {!loaded && <p className="mt-3 text-[11px] font-semibold text-[var(--color-muted)]" aria-live="polite">{isEn ? 'Loading more reviewed ideas…' : 'بنحمّل أفكار إضافية من مكتبة المحتوى…'}</p>}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {loaded && recommendations.length === 0 && (
+        <p className="mt-3 rounded-2xl border border-dashed border-teal-500/25 bg-teal-500/5 px-3.5 py-3 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#C1CFD7]">
+          {isEn ? 'Nothing extra to add here right now. The small ideas above are a good place to start.' : 'مفيش محتوى إضافي هنا دلوقتي. الأفكار الصغيرة اللي فوق بداية كويسة.'}
+        </p>
+      )}
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {recommendations.map(({ item }) => {
           const title = isEn ? item.title_en || item.title_ar : item.title_ar || item.title_en;
           const summary = isEn ? item.summary_en || item.body_en : item.summary_ar || item.body_ar;
@@ -225,11 +221,11 @@ export const HomeDynamicContentSection: React.FC<HomeDynamicContentSectionProps>
               ) : null}
               <div className="space-y-2.5 p-3.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-extrabold text-teal-800 dark:text-teal-200">
+                  <span className="rounded-full bg-teal-500/10 px-2.5 py-1 text-[11px] font-extrabold text-teal-800 dark:text-teal-200">
                     {contentTypeLabel(item.content_type, isEn)}
                   </span>
                   {item.safety_level === 'sensitive' && (
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 dark:bg-[#0B131A] dark:text-slate-300">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-[#0B131A] dark:text-slate-300">
                       {isEn ? 'Members' : 'للأعضاء'}
                     </span>
                   )}
@@ -245,17 +241,17 @@ export const HomeDynamicContentSection: React.FC<HomeDynamicContentSectionProps>
                 {tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {tags.map((tag) => (
-                      <span key={tag} className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 dark:bg-[#0B131A] dark:text-slate-300">
+                      <span key={tag} className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600 dark:bg-[#0B131A] dark:text-slate-300">
                         {tag}
                       </span>
                     ))}
                   </div>
                 )}
                 {item.source_name && (
-                  <p className="border-t border-slate-100 pt-2 text-[10px] font-semibold text-[var(--color-muted)] dark:border-[#29404D]">
+                  <p className="border-t border-slate-100 pt-2 text-[11px] font-semibold text-[var(--color-muted)] dark:border-[#29404D]">
                     {isEn ? 'Source: ' : 'المصدر: '}{item.source_name}
                     {safeSourceUrl && (
-                      <a href={safeSourceUrl} target="_blank" rel="noreferrer" className="ms-1 font-black text-teal-700 underline dark:text-teal-300">
+                      <a href={safeSourceUrl} target="_blank" rel="noreferrer" className="ms-1 inline-flex min-h-11 items-center px-1 font-black text-teal-700 underline dark:text-teal-300">
                         {isEn ? 'Reference' : 'المرجع'}
                       </a>
                     )}

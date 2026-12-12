@@ -1,5 +1,6 @@
 import React, { useState, useId } from 'react';
 import { AvatarAccessoryTheme } from '../domain/assetManifest3D';
+import { NekbaarAgentAvatar } from './NekbaarAgentAvatar';
 
 export type ThreeDIconId =
   | 'home'
@@ -39,137 +40,21 @@ interface AiRobotHeadIconProps {
 }
 
 /**
- * Minimalist Robot Head Icon combined with subtle sparkling elements for the Dynamic AI Assistant FAB
- * and AI Agent navigation items.
+ * أيقونة مساعد نكبر — الشخصية الجديدة نفسها في كل مكان
+ * (التنقل، القائمة الجانبية/المودالز، وأي ThreeDIcon id="assistant").
+ * الاسم القديم باقي للتوافق مع الاستدعاءات الحالية بس.
  */
 export const AiRobotHeadIcon: React.FC<AiRobotHeadIconProps> = ({
   size = 28,
   className = '',
   onDarkSurface = false,
-}) => {
-  const reactId = useId().replace(/:/g, '');
-  const uid = `ai-robot-${size}-${reactId}`;
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={`inline-block shrink-0 select-none ${className}`}
-      aria-hidden="true"
-      data-ai-robot-icon="true"
-    >
-      <defs>
-        <linearGradient id={`${uid}-coral`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FF9E7A" />
-          <stop offset="55%" stopColor="#FF8C61" />
-          <stop offset="100%" stopColor="#E86A3D" />
-        </linearGradient>
-        <linearGradient id={`${uid}-visor`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#1E293B" />
-          <stop offset="100%" stopColor="#0F172A" />
-        </linearGradient>
-      </defs>
-
-      {/* Soft-Filled Rounded Tile Base */}
-      {!onDarkSurface && (
-        <rect
-          x="3"
-          y="3"
-          width="42"
-          height="42"
-          rx="13"
-          fill="#FFF0EA"
-          stroke="#FFD6C4"
-          strokeWidth="1.2"
-        />
-      )}
-
-      {/* Subtle Sparkling Elements (4-Point Stars) */}
-      <path
-        d="M10 9.5L11.1 12.2L13.8 13.3L11.1 14.4L10 17.1L8.9 14.4L6.2 13.3L8.9 12.2L10 9.5Z"
-        fill={onDarkSurface ? '#FFF7ED' : '#FF8C61'}
-      />
-      <path
-        d="M38.5 8L39.3 10.1L41.4 10.9L39.3 11.7L38.5 13.8L37.7 11.7L35.6 10.9L37.7 10.1L38.5 8Z"
-        fill={onDarkSurface ? '#FDE68A' : '#FB923C'}
-      />
-      <circle
-        cx="39"
-        cy="35"
-        r="1.8"
-        fill={onDarkSurface ? '#FDE68A' : '#FF8C61'}
-      />
-
-      {/* Minimalist Robot Antenna */}
-      <path
-        d="M24 10V15"
-        stroke={onDarkSurface ? '#FFFFFF' : `url(#${uid}-coral)`}
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="24"
-        cy="8.5"
-        r="2.6"
-        fill={onDarkSurface ? '#FDE68A' : `url(#${uid}-coral)`}
-      />
-
-      {/* Side Ear Nodes */}
-      <rect
-        x="7.5"
-        y="22"
-        width="3.5"
-        height="9"
-        rx="1.75"
-        fill={onDarkSurface ? '#FED7AA' : '#FFB08F'}
-      />
-      <rect
-        x="37"
-        y="22"
-        width="3.5"
-        height="9"
-        rx="1.75"
-        fill={onDarkSurface ? '#FED7AA' : '#FFB08F'}
-      />
-
-      {/* Minimalist Rounded Robot Head Shell */}
-      <rect
-        x="10.5"
-        y="15"
-        width="27"
-        height="23"
-        rx="8.5"
-        fill={onDarkSurface ? '#FFFFFF' : `url(#${uid}-coral)`}
-      />
-
-      {/* Inner Visor Screen */}
-      <rect
-        x="14.5"
-        y="19.5"
-        width="19"
-        height="11.5"
-        rx="5"
-        fill={`url(#${uid}-visor)`}
-      />
-
-      {/* Friendly Glowing Robot Eyes */}
-      <circle cx="20" cy="25.2" r="2.2" fill="#5EEAD4" />
-      <circle cx="28" cy="25.2" r="2.2" fill="#5EEAD4" />
-      <circle cx="19.4" cy="24.5" r="0.7" fill="#FFFFFF" />
-      <circle cx="27.4" cy="24.5" r="0.7" fill="#FFFFFF" />
-
-      {/* Gentle Smile Line */}
-      <path
-        d="M21 34.2C22.2 35.3 25.8 35.3 27 34.2"
-        stroke={onDarkSurface ? '#E86A3D' : '#FFFFFF'}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-};
+}) => (
+  <NekbaarAgentAvatar
+    size={size}
+    className={className}
+    halo={!onDarkSurface}
+  />
+);
 
 /**
  * Standardized Soft-Filled Icon System for Nekbar Super App.
@@ -796,10 +681,10 @@ export const ThreeDInteractiveScene: React.FC<ThreeDInteractiveSceneProps> = ({
           </div>
           <div className="text-end">
             <div className="text-xs font-extrabold text-[var(--color-text)]">
-              {title || 'مركز الصحة وعلم النفس التربوي ثلاثي الأبعاد'}
+              {title || 'الصحة ومتابعة النمو'}
             </div>
             <div className="text-[11px] text-[var(--color-muted)]">
-              {subtitle || 'محتوى علمي مطمئن ومراجع من مختصين'}
+              {subtitle || 'متابعة بسيطة، والمحتوى للتوعية بس'}
             </div>
           </div>
         </div>
@@ -814,10 +699,10 @@ export const ThreeDInteractiveScene: React.FC<ThreeDInteractiveSceneProps> = ({
           </div>
           <div className="text-end">
             <div className="text-xs font-extrabold text-[var(--color-text)]">
-              {title || 'منصة تسوق الأسرة ثلاثية الأبعاد'}
+              {title || 'متجر الأسرة — معاينة'}
             </div>
             <div className="text-[11px] text-[var(--color-muted)]">
-              {subtitle || 'ألعاب منتسوري، ملابس قطنية، وخدمات موثوقة'}
+              {subtitle || 'أمثلة للمعاينة، والشراء لسه مش مفعّل'}
             </div>
           </div>
         </div>

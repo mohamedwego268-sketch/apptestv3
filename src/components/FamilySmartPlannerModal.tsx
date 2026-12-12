@@ -619,11 +619,11 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
           <div className="flex items-center gap-2 shrink-0">
             {/* Live Quick Stats Pill */}
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-extrabold">
-              <span className="text-[#0d9488] dark:text-[#38BDF8]">
+              <span className="text-[#0f766e] dark:text-[#38BDF8]">
                 {isEn ? `${events.length} Family Events` : `${events.length} مناسبات مسجلة`}
               </span>
               <span className="opacity-30">|</span>
-              <span className="text-[#FF8C61]">
+              <span className="text-[#c2410c] dark:text-[#FDBA74]">
                 {isEn
                   ? `${completedTasksCount}/${tasks.length} Tasks Done`
                   : `${completedTasksCount} من ${tasks.length} مهام مكتملة`}
@@ -635,7 +635,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
               type="button"
               onClick={onClose}
               aria-label={isEn ? 'Close Family Planner' : 'إغلاق مفكرة العيلة'}
-              className="w-9 h-9 rounded-xl text-lg font-black leading-none border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#FF8C61] hover:text-[#FF8C61] transition-all duration-300 ease-in-out flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-11 h-11 min-w-11 min-h-11 rounded-xl text-lg font-black leading-none border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#c2410c] hover:text-[#c2410c] dark:hover:text-[#FDBA74] transition-all duration-300 ease-in-out flex items-center justify-center shrink-0 cursor-pointer"
             >
               ×
             </button>
@@ -655,9 +655,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
               key={tab.id}
               type="button"
               onClick={() => setMobileSectionTab(tab.id)}
-              className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-extrabold transition-all duration-300 ease-in-out ${
+              aria-pressed={mobileSectionTab === tab.id}
+              className={`flex-1 min-h-11 py-2 px-2.5 rounded-xl text-xs font-extrabold transition-all duration-300 ease-in-out ${
                 mobileSectionTab === tab.id
-                  ? 'bg-[#0d9488] text-white shadow-2xs'
+                  ? 'bg-[#0f766e] text-white shadow-2xs'
                   : 'bg-[#F8FAFC] dark:bg-[#142430] text-[#475569] dark:text-[#CBD5E1]'
               }`}
             >
@@ -677,26 +678,26 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                   <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600 dark:text-slate-300">{isEn ? "Prepare practical ideas for the coming days, then add the approved plan directly to family tasks." : "جهّز أفكاراً عملية للأيام الجاية، وراجعها قبل إضافتها مباشرة لقائمة مهام الأسرة."}</p>
                 </div>
               </div>
-              <span className="rounded-full border border-teal-600/20 bg-white/80 px-3 py-1 text-[10px] font-black text-teal-800 dark:bg-white/10 dark:text-teal-200">{isEn ? "Plan & do" : "خطط ونفّذ"}</span>
+              <span className="rounded-full border border-teal-600/20 bg-white/80 px-3 py-1 text-[11px] font-black text-teal-800 dark:bg-white/10 dark:text-teal-200">{isEn ? "Plan & do" : "خطط ونفّذ"}</span>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <label className="flex min-w-0 flex-col gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">{isEn ? "Plan for" : "الخطة لمين؟"}
-                <select value={planChildId ?? ""} onChange={(event) => { setPlanChildId(event.target.value ? Number(event.target.value) : null); setIsPlanReady(false); setIsPlanAdded(false); }} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-teal-500 dark:border-[#29404D] dark:bg-[#142430] dark:text-white">
+                <select value={planChildId ?? ""} onChange={(event) => { setPlanChildId(event.target.value ? Number(event.target.value) : null); setIsPlanReady(false); setIsPlanAdded(false); }} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 focus:border-teal-700 dark:border-[#29404D] dark:bg-[#142430] dark:text-white">
                   <option value="">{isEn ? "Whole family" : "الأسرة كلها"}</option>
                   {kids.map((kid) => <option key={kid.id} value={kid.id}>{kid.name}</option>)}
                 </select>
               </label>
               <div className="flex flex-col gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">{isEn ? "Plan length" : "مدة الخطة"}
-                <div className="flex h-11 rounded-xl border border-slate-200 bg-white p-1 dark:border-[#29404D] dark:bg-[#142430]">
-                  {[3, 7].map((days) => <button key={days} type="button" onClick={() => { setPlanDuration(days as 3 | 7); setIsPlanReady(false); setIsPlanAdded(false); }} className={"min-w-[76px] rounded-lg px-3 text-xs font-black transition " + (planDuration === days ? "bg-teal-600 text-white shadow-sm" : "text-slate-600 dark:text-slate-300")}>{isEn ? days + " days" : days + " أيام"}</button>)}
+                <div className="flex min-h-11 rounded-xl border border-slate-200 bg-white dark:border-[#29404D] dark:bg-[#142430]">
+                  {[3, 7].map((days) => <button key={days} type="button" onClick={() => { setPlanDuration(days as 3 | 7); setIsPlanReady(false); setIsPlanAdded(false); }} aria-pressed={planDuration === days} className={"min-h-11 min-w-[76px] rounded-lg px-3 text-xs font-black transition " + (planDuration === days ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 dark:text-slate-300")}>{isEn ? days + " days" : days + " أيام"}</button>)}
                 </div>
               </div>
               <div className="flex flex-col justify-end"><button type="button" onClick={() => { setIsPlanReady(true); setIsPlanAdded(false); }} className="h-11 rounded-xl bg-[#087F73] px-4 text-xs font-black text-white shadow-sm transition hover:bg-[#066D63]">{isEn ? "Prepare my plan" : "جهّز الخطة"}</button></div>
             </div>
             {isPlanReady && <div className="mt-4 space-y-3" data-testid="family-ai-plan-preview">
-              <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-black text-slate-900 dark:text-white">{isEn ? "Your upcoming family plan" : "خطة الأيام القادمة"}</h4><p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{isEn ? "Review the activities before adding them." : "راجع الأنشطة قبل إضافتها لقائمة المهام."}</p></div><span className="rounded-full bg-white/80 px-3 py-1 text-[10px] font-black text-teal-800 dark:bg-white/10 dark:text-teal-200">{suggestedPlan.reduce((total, day) => total + day.activities.length, 0)} {isEn ? "activities" : "نشاط"}</span></div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{suggestedPlan.map((day) => <article key={day.date} className="rounded-2xl border border-white/80 bg-white/85 p-3 shadow-sm dark:border-white/10 dark:bg-[#142430]/90"><div className="mb-2 flex items-center justify-between gap-2"><h5 className="text-xs font-black text-slate-800 dark:text-white">{day.label}</h5><span className="text-[10px] font-bold text-teal-700 dark:text-teal-300">{day.date}</span></div><div className="space-y-2">{day.activities.map((activity) => <div key={activity.time + activity.category} className="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-500/10 text-lg">{activity.emoji}</span><div className="min-w-0 flex-1"><p className="text-[11px] font-black leading-5 text-slate-800 dark:text-white">{activity.title}</p><p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">{activity.note}</p><p className="mt-1 text-[10px] font-bold text-teal-700 dark:text-teal-300">{activity.time} · {activity.category}</p></div></div>)}</div></article>)}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-teal-900/10 pt-3 dark:border-white/10"><p className="text-[10px] leading-5 text-slate-600 dark:text-slate-300">{isEn ? "Tasks are scheduled on their actual dates and linked to the selected child." : "كل نشاط هيتسجل في تاريخه الفعلي ويرتبط بالطفل المختار."}</p><button type="button" disabled={isPlanAdded} onClick={addSuggestedPlanToTasks} className="min-h-11 rounded-xl bg-[#087F73] px-4 py-2 text-xs font-black text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50">{isPlanAdded ? (isEn ? "Added to family tasks ✓" : "اتضافت لمهام الأسرة ✓") : (isEn ? "Add plan to task list" : "أضف الخطة لقائمة المهام")}</button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-black text-slate-900 dark:text-white">{isEn ? "Your upcoming family plan" : "خطة الأيام القادمة"}</h4><p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">{isEn ? "Review the activities before adding them." : "راجع الأنشطة قبل إضافتها لقائمة المهام."}</p></div><span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-black text-teal-800 dark:bg-white/10 dark:text-teal-200">{suggestedPlan.reduce((total, day) => total + day.activities.length, 0)} {isEn ? "activities" : "نشاط"}</span></div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{suggestedPlan.map((day) => <article key={day.date} className="rounded-2xl border border-white/80 bg-white/85 p-3 shadow-sm dark:border-white/10 dark:bg-[#142430]/90"><div className="mb-2 flex items-center justify-between gap-2"><h5 className="text-xs font-black text-slate-800 dark:text-white">{day.label}</h5><span className="text-[11px] font-bold text-teal-700 dark:text-teal-300">{day.date}</span></div><div className="space-y-2">{day.activities.map((activity) => <div key={activity.time + activity.category} className="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-500/10 text-lg">{activity.emoji}</span><div className="min-w-0 flex-1"><p className="text-[11px] font-black leading-5 text-slate-800 dark:text-white">{activity.title}</p><p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">{activity.note}</p><p className="mt-1 text-[11px] font-bold text-teal-700 dark:text-teal-300">{activity.time} · {activity.category}</p></div></div>)}</div></article>)}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-teal-900/10 pt-3 dark:border-white/10"><p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">{isEn ? "Tasks are scheduled on their actual dates and linked to the selected child." : "كل نشاط هيتسجل في تاريخه الفعلي ويرتبط بالطفل المختار."}</p><button type="button" disabled={isPlanAdded} onClick={addSuggestedPlanToTasks} className="min-h-11 rounded-xl bg-[#087F73] px-4 py-2 text-xs font-black text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50">{isPlanAdded ? (isEn ? "Added to family tasks ✓" : "اتضافت لمهام الأسرة ✓") : (isEn ? "Add plan to task list" : "أضف الخطة لقائمة المهام")}</button></div>
             </div>}
           </section>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -710,7 +711,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
               <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-4 sm:p-5 shadow-xs space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0d9488] dark:text-[#38BDF8]">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0f766e] dark:text-[#38BDF8]">
                       <SoftFilledIcon id="calendar" size={15} />
                       <span>
                         {isEn
@@ -729,9 +730,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       <button
                         type="button"
                         onClick={() => setCalendarViewMode('monthly')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all duration-300 ease-in-out cursor-pointer ${
+                        aria-pressed={calendarViewMode === 'monthly'}
+                        className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all duration-300 ease-in-out cursor-pointer ${
                           calendarViewMode === 'monthly'
-                            ? 'bg-[#0d9488] text-white shadow-2xs'
+                            ? 'bg-[#0f766e] text-white shadow-2xs'
                             : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0B131A] dark:hover:text-white'
                         }`}
                       >
@@ -740,9 +742,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       <button
                         type="button"
                         onClick={() => setCalendarViewMode('weekly')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all duration-300 ease-in-out cursor-pointer ${
+                        aria-pressed={calendarViewMode === 'weekly'}
+                        className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all duration-300 ease-in-out cursor-pointer ${
                           calendarViewMode === 'weekly'
-                            ? 'bg-[#0d9488] text-white shadow-2xs'
+                            ? 'bg-[#0f766e] text-white shadow-2xs'
                             : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0B131A] dark:hover:text-white'
                         }`}
                       >
@@ -754,14 +757,14 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       type="button"
                       onClick={() => handleStepCalendar(-1)}
                       aria-label={isEn ? 'Previous period' : 'الفترة السابقة'}
-                      className="w-8 h-8 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] font-black hover:border-[#0d9488] transition-all cursor-pointer"
+                      className="w-11 h-11 min-w-11 min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] font-black hover:border-[#0d9488] transition-all cursor-pointer"
                     >
                       {isEn ? '‹' : '›'}
                     </button>
                     <button
                       type="button"
                       onClick={handleJumpToToday}
-                      className="px-2.5 h-8 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-extrabold text-[#0d9488] dark:text-[#38BDF8] hover:border-[#0d9488] transition-all cursor-pointer"
+                      className="px-3 min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-extrabold text-[#0f766e] dark:text-[#38BDF8] hover:border-[#0d9488] transition-all cursor-pointer"
                     >
                       {isEn ? 'Today' : 'اليوم'}
                     </button>
@@ -769,7 +772,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       type="button"
                       onClick={() => handleStepCalendar(1)}
                       aria-label={isEn ? 'Next period' : 'الفترة التالية'}
-                      className="w-8 h-8 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] font-black hover:border-[#0d9488] transition-all cursor-pointer"
+                      className="w-11 h-11 min-w-11 min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] font-black hover:border-[#0d9488] transition-all cursor-pointer"
                     >
                       {isEn ? '›' : '‹'}
                     </button>
@@ -802,6 +805,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         key={cell.iso}
                         type="button"
                         onClick={() => setSelectedDateIso(cell.iso)}
+                        aria-pressed={isSelected}
+                        aria-label={cell.iso}
                         className={`min-h-[58px] sm:min-h-[68px] p-1.5 rounded-2xl border text-start flex flex-col justify-between transition-all duration-300 ease-in-out cursor-pointer ${
                           isSelected
                             ? 'border-[#0d9488] dark:border-[#38BDF8] bg-[#0d9488]/12 dark:bg-[#38BDF8]/15 shadow-xs scale-[1.02]'
@@ -809,23 +814,23 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             ? 'border-[#FF8C61] bg-[#FF8C61]/10 dark:bg-[#FF8C61]/15'
                             : cell.inCurrentMonth
                             ? 'border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] hover:border-[#0d9488]/50'
-                            : 'border-transparent bg-[#F8FAFC]/50 dark:bg-[#101D26]/50 opacity-45'
+                            : 'border-transparent bg-[#F8FAFC]/50 dark:bg-[#101D26]/50 opacity-70'
                         }`}
                       >
                         <div className="w-full flex items-center justify-between">
                           <span
                             className={`text-xs font-black tabular-nums ${
                               isSelected
-                                ? 'text-[#0d9488] dark:text-[#38BDF8]'
+                                ? 'text-[#0f766e] dark:text-[#38BDF8]'
                                 : isToday
-                                ? 'text-[#FF8C61]'
+                                ? 'text-[#c2410c] dark:text-[#FDBA74]'
                                 : 'text-[#0B131A] dark:text-[#F8FAFC]'
                             }`}
                           >
                             {cell.dayNumber}
                           </span>
                           {isToday && (
-                            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#FF8C61] text-white">
+                            <span className="text-[11px] font-extrabold leading-4 px-2 py-0.5 rounded-full bg-[#FF8C61] text-[#431407]">
                               {isEn ? 'Now' : 'اليوم'}
                             </span>
                           )}
@@ -841,7 +846,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                                     ? `${privCount} family event(s)`
                                     : `${privCount} مناسبة عائلية خاصة`
                                 }
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#0d9488]/20 dark:bg-[#38BDF8]/25 text-[#0f766e] dark:text-[#7DD3FC] text-[9px] font-black leading-none"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#0d9488]/20 dark:bg-[#38BDF8]/25 text-[#0f766e] dark:text-[#7DD3FC] text-[11px] font-black leading-4"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#0d9488] dark:bg-[#38BDF8]" />
                                 {privCount}
@@ -854,7 +859,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                                     ? `${pubCount} public/school event(s)`
                                     : `${pubCount} مناسبة عامة/مدرسية`
                                 }
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#FF8C61]/20 text-[#c2410c] dark:text-[#FDBA74] text-[9px] font-black leading-none"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#FF8C61]/20 text-[#c2410c] dark:text-[#FDBA74] text-[11px] font-black leading-4"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#FF8C61]" />
                                 {pubCount}
@@ -915,7 +920,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         setIsEventFormOpen(false);
                         setEditingEventId(undefined);
                       }}
-                      className="text-xs font-extrabold text-[#475569] dark:text-[#CBD5E1] hover:text-[#FF8C61] cursor-pointer"
+                      className="inline-flex min-h-11 items-center px-2 text-xs font-extrabold text-[#475569] dark:text-[#CBD5E1] hover:text-[#c2410c] dark:hover:text-[#FDBA74] cursor-pointer"
                     >
                       {isEn ? 'Cancel' : 'إلغاء'}
                     </button>
@@ -931,7 +936,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           setEventTitle(isEn ? preset.labelEn : preset.labelAr);
                           setEventType(preset.type);
                         }}
-                        className="px-2.5 py-1 rounded-xl text-[11px] font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
+                        className="min-h-11 px-3 py-1 rounded-xl text-[11px] font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
                       >
                         + {isEn ? preset.labelEn : preset.labelAr}
                       </button>
@@ -940,12 +945,13 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
+                      <label htmlFor="planner-event-title" className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
                         {isEn ? 'Event Title' : 'اسم المناسبة أو الموعد'}
                       </label>
                       <input
                         type="text"
                         required
+                        id="planner-event-title"
                         value={eventTitle}
                         onChange={(e) => setEventTitle(e.target.value)}
                         placeholder={
@@ -953,32 +959,34 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             ? 'e.g. Hamza 6m Vaccination, Laila Nursery Day, Youssef Football Match'
                             : 'مثال: تطعيم حمزة (٦ شهور)، نشاط حضانة ليلى، مباراة كرة قدم يوسف...'
                         }
-                        className="w-full h-10 px-3.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488]"
+                        className="w-full h-11 px-3.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC] focus:border-[#0f766e]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
+                      <label htmlFor="planner-event-date" className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
                         {isEn ? 'Date' : 'التاريخ'}
                       </label>
                       <input
                         type="date"
                         required
+                        id="planner-event-date"
                         value={eventDate}
                         onChange={(e) => setEventDate(e.target.value)}
-                        className="w-full h-10 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
+                      <label htmlFor="planner-event-time" className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
                         {isEn ? 'Time' : 'الوقت'}
                       </label>
                       <input
                         type="time"
+                        id="planner-event-time"
                         value={eventTime}
                         onChange={(e) => setEventTime(e.target.value)}
-                        className="w-full h-10 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       />
                     </div>
 
@@ -987,9 +995,11 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         {isEn ? 'Occasion Type' : 'نوع المناسبة'}
                       </label>
                       <select
+                        id="planner-event-type"
+                        aria-label={isEn ? 'Occasion Type' : 'نوع المناسبة'}
                         value={eventType}
                         onChange={(e) => setEventType(e.target.value)}
-                        className="w-full h-10 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       >
                         <option value="مناسبة عائلية">مناسبة عائلية خاصة</option>
                         <option value="موعد طبي">موعد طبي / تطعيم</option>
@@ -1004,9 +1014,11 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         {isEn ? 'Related Child (Optional)' : 'مرتبط بطفل (اختياري)'}
                       </label>
                       <select
+                        id="planner-event-child"
+                        aria-label={isEn ? 'Related Child (Optional)' : 'مرتبط بطفل (اختياري)'}
                         value={eventChildId}
                         onChange={(e) => setEventChildId(e.target.value)}
-                        className="w-full h-10 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       >
                         <option value="">{isEn ? 'All Family' : 'كل العيلة'}</option>
                         {kids.map((k) => (
@@ -1023,6 +1035,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       </label>
                       <input
                         type="text"
+                        id="planner-event-note"
+                        aria-label={isEn ? 'Reminder Notes' : 'ملاحظات أو تجهيزات مطلوبة'}
                         value={eventNote}
                         onChange={(e) => setEventNote(e.target.value)}
                         placeholder={
@@ -1030,7 +1044,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             ? 'Add any details for Mom & Dad...'
                             : 'مثال: نحضر دفتر التطعيمات أو نجهز هدية عيد الميلاد...'
                         }
-                        className="w-full h-10 px-3.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-3.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       />
                     </div>
                   </div>
@@ -1089,9 +1103,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         key={f.id}
                         type="button"
                         onClick={() => setEventSourceFilter(f.id)}
-                        className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer ${
+                        aria-pressed={eventSourceFilter === f.id}
+                        className={`min-h-11 px-3 py-1 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer ${
                           eventSourceFilter === f.id
-                            ? 'bg-[#0d9488] text-white'
+                            ? 'bg-[#0f766e] text-white'
                             : 'text-[#475569] dark:text-[#CBD5E1]'
                         }`}
                       >
@@ -1115,7 +1130,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       key={cat.id}
                       type="button"
                       onClick={() => setEventCategoryFilter(cat.id)}
-                      className={`px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold border transition-all cursor-pointer ${
+                      aria-pressed={eventCategoryFilter === cat.id}
+                      className={`min-h-11 px-3 py-1 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer ${
                         eventCategoryFilter === cat.id
                           ? 'border-[#0d9488] bg-[#0d9488]/15 dark:bg-[#38BDF8]/20 text-[#0f766e] dark:text-[#7DD3FC]'
                           : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#475569] dark:text-[#CBD5E1]'
@@ -1138,14 +1154,14 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         >
                           <div className="space-y-1 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-lg bg-[#0d9488]/15 dark:bg-[#38BDF8]/20 text-[#0f766e] dark:text-[#7DD3FC] text-[10px] font-black">
+                              <span className="px-2 py-0.5 rounded-lg bg-[#0d9488]/15 dark:bg-[#38BDF8]/20 text-[#0f766e] dark:text-[#7DD3FC] text-[11px] font-black">
                                 {ev.type || (isEn ? 'Family Event' : 'موعد عائلي')}
                               </span>
                               <span className="text-[11px] font-extrabold text-[#475569] dark:text-[#CBD5E1] tabular-nums">
                                 📅 {ev.date} {ev.time ? `· ⏰ ${ev.time}` : ''}
                               </span>
                               {kid && (
-                                <span className="px-2 py-0.5 rounded-lg bg-[#FF8C61]/15 text-[#c2410c] dark:text-[#FDBA74] text-[10px] font-extrabold">
+                                <span className="px-2 py-0.5 rounded-lg bg-[#FF8C61]/15 text-[#c2410c] dark:text-[#FDBA74] text-[11px] font-extrabold">
                                   {kid.name}
                                 </span>
                               )}
@@ -1164,14 +1180,14 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             <button
                               type="button"
                               onClick={() => openEditEventForm(ev)}
-                              className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
+                              className="min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
                             >
                               {isEn ? 'Edit' : 'تعديل'}
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteEvent(ev.id)}
-                              className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border border-red-200 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 transition-all cursor-pointer"
+                              className="min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-red-200 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 transition-all cursor-pointer"
                             >
                               {isEn ? 'Delete' : 'حذف'}
                             </button>
@@ -1192,7 +1208,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       >
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="px-2 py-0.5 rounded-lg bg-[#FF8C61]/20 text-[#c2410c] dark:text-[#FDBA74] text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-lg bg-[#FF8C61]/20 text-[#c2410c] dark:text-[#FDBA74] text-[11px] font-black">
                               {isEn ? pub.badgeEn : pub.badgeAr}
                             </span>
                             <span className="text-[11px] font-extrabold text-[#475569] dark:text-[#CBD5E1] tabular-nums">
@@ -1216,7 +1232,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                               pub.date
                             )
                           }
-                          className="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-[#0d9488]/40 bg-white dark:bg-[#101D26] text-[#0d9488] dark:text-[#38BDF8] hover:bg-[#0d9488] hover:text-white transition-all cursor-pointer shrink-0"
+                          className="min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-[#0d9488]/40 bg-white dark:bg-[#101D26] text-[#0f766e] dark:text-[#38BDF8] hover:bg-[#0f766e] hover:text-white transition-all cursor-pointer shrink-0"
                         >
                           {isEn ? '+ Copy to Family' : '+ أضف لتقويمنا'}
                         </button>
@@ -1237,7 +1253,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                 {/* To-Do Header & Completion Progress */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF8C61]">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#c2410c] dark:text-[#FDBA74]">
                       <SoftFilledIcon id="routine" size={15} />
                       <span>
                         {isEn
@@ -1253,17 +1269,17 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                   </div>
 
                   <div className="text-end shrink-0">
-                    <div className="text-xs font-black text-[#0d9488] dark:text-[#38BDF8] tabular-nums">
+                    <div className="text-xs font-black text-[#0f766e] dark:text-[#38BDF8] tabular-nums">
                       {completionPct}%
                     </div>
-                    <div className="text-[10px] font-bold text-[#475569] dark:text-[#CBD5E1]">
+                    <div className="text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1]">
                       {completedTasksCount}/{tasks.length} {isEn ? 'Done' : 'مكتمل'}
                     </div>
                   </div>
                 </div>
 
                 {/* Progress Bar */}
-                <div className="w-full h-2.5 rounded-full bg-[#F8FAFC] dark:bg-[#142430] overflow-hidden border border-[var(--color-border)] dark:border-[#1E3646]">
+                <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPct} aria-label={isEn ? 'Tasks completed' : 'نسبة إنجاز المهام'} className="w-full h-2.5 rounded-full bg-[#F8FAFC] dark:bg-[#142430] overflow-hidden border border-[var(--color-border)] dark:border-[#1E3646]">
                   <div
                     style={{ width: `${completionPct}%` }}
                     className="h-full rounded-full bg-gradient-to-r from-[#0d9488] to-[#FF8C61] transition-all duration-500 ease-out"
@@ -1287,7 +1303,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             preset.time
                           )
                         }
-                        className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 ease-in-out cursor-pointer"
+                        className="min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 ease-in-out cursor-pointer"
                       >
                         + {isEn ? preset.labelEn : preset.labelAr}
                       </button>
@@ -1301,7 +1317,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                   className="p-3.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] space-y-3"
                 >
                   <div>
-                    <label className="block text-[11px] font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
+                    <label htmlFor="smart-planner-todo-input" className="block text-[11px] font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
                       {editingTaskId
                         ? isEn
                           ? 'Update Family Task'
@@ -1321,31 +1337,35 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           ? 'e.g. Buy school supplies, Dentist appointment, Swimming practice...'
                           : 'مثال: شراء مستلزمات المدرسة، موعد دكتور الأسنان، تمرين السباحة...'
                       }
-                      className="w-full h-10 px-3.5 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488]"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC] focus:border-[#0f766e]"
                     />
                   </div>
 
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[10px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
+                      <label className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
                         {isEn ? 'Time' : 'الموعد'}
                       </label>
                       <input
                         type="time"
+                        id="planner-task-time"
+                        aria-label={isEn ? 'Task time' : 'موعد المهمة'}
                         value={taskInputTime}
                         onChange={(e) => setTaskInputTime(e.target.value)}
-                        className="w-full h-9 px-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
+                      <label className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
                         {isEn ? 'Assigned To' : 'مين هينفذها؟'}
                       </label>
                       <select
+                        id="planner-task-owner"
+                        aria-label={isEn ? 'Assigned To' : 'مين هينفذها؟'}
                         value={taskInputOwner}
                         onChange={(e) => setTaskInputOwner(e.target.value)}
-                        className="w-full h-9 px-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       >
                         <option value="بابا أحمد">بابا أحمد</option>
                         <option value="ماما مريم">ماما مريم</option>
@@ -1354,13 +1374,15 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
+                      <label className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
                         {isEn ? 'Child' : 'للطفل'}
                       </label>
                       <select
+                        id="planner-task-child"
+                        aria-label={isEn ? 'Child' : 'للطفل'}
                         value={taskInputKidId}
                         onChange={(e) => setTaskInputKidId(e.target.value)}
-                        className="w-full h-9 px-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
+                        className="w-full h-11 px-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       >
                         <option value="">{isEn ? 'All' : 'الكل'}</option>
                         {kids.map((k) => (
@@ -1380,15 +1402,15 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           setEditingTaskId(undefined);
                           setTaskInputName('');
                         }}
-                        className="text-xs font-extrabold text-[#475569] dark:text-[#CBD5E1] hover:text-[#FF8C61] cursor-pointer"
+                        className="inline-flex min-h-11 items-center px-2 text-xs font-extrabold text-[#475569] dark:text-[#CBD5E1] hover:text-[#c2410c] dark:hover:text-[#FDBA74] cursor-pointer"
                       >
                         {isEn ? 'Cancel Edit' : 'إلغاء التعديل'}
                       </button>
                     ) : (
                       <span className="text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1]">
                         {isEn
-                          ? 'Synced instantly with Daily Routine'
-                          : 'بتتزامن تلقائيًا مع روتين العيلة اليومي'}
+                          ? 'Added to your Daily Routine too'
+                          : 'بتتضاف لروتين العيلة اليومي كمان'}
                       </span>
                     )}
 
@@ -1430,9 +1452,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           key={tab.id}
                           type="button"
                           onClick={() => setTodoFilter(tab.id)}
-                          className={`px-3 py-1 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer ${
+                          aria-pressed={todoFilter === tab.id}
+                          className={`min-h-11 px-3 py-1 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer ${
                             todoFilter === tab.id
-                              ? 'bg-[#0d9488] text-white'
+                              ? 'bg-[#0f766e] text-white'
                               : 'text-[#475569] dark:text-[#CBD5E1]'
                           }`}
                         >
@@ -1441,7 +1464,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       ))}
                     </div>
 
-                    <span className="text-[10px] font-extrabold text-[#475569] dark:text-[#94A3B8]">
+                    <span className="text-[11px] font-extrabold text-[#475569] dark:text-[#94A3B8]">
                       {isEn ? 'Tap owner badge to delegate ⇄' : 'اضغط على اسم المسؤول للتفويض السريع ⇄'}
                     </span>
                   </div>
@@ -1460,9 +1483,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         key={delTab.id}
                         type="button"
                         onClick={() => setTaskOwnerFilter(delTab.id)}
-                        className={`px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold border transition-all cursor-pointer ${
+                        aria-pressed={taskOwnerFilter === delTab.id}
+                        className={`min-h-11 px-3 py-1 rounded-xl text-[11px] font-extrabold border transition-all cursor-pointer ${
                           taskOwnerFilter === delTab.id
-                            ? 'border-[#FF8C61] bg-[#FF8C61] text-white shadow-2xs'
+                            ? 'border-[#FF8C61] bg-[#FF8C61] text-[#431407] shadow-2xs'
                             : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-[#475569] dark:text-[#CBD5E1]'
                         }`}
                       >
@@ -1501,25 +1525,29 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           }`}
                         >
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                            <input
-                              type="checkbox"
-                              checked={task.done}
-                              onChange={(e) => onToggleTask(task.id, e.target.checked, task.scheduledDate)}
-                              aria-label={task.name}
-                              className="mt-1 w-4 h-4 rounded-md accent-[#0d9488] cursor-pointer shrink-0"
-                            />
+                            <label className="-ms-2 grid min-h-11 min-w-11 shrink-0 cursor-pointer place-items-center">
+                              <input
+                                type="checkbox"
+                                checked={task.done}
+                                onChange={(e) => onToggleTask(task.id, e.target.checked, task.scheduledDate)}
+                                aria-label={task.name}
+                                className="h-5 w-5 rounded-md accent-[#0f766e] cursor-pointer shrink-0"
+                              />
+                            </label>
                             <div className="min-w-0 flex-1 space-y-1">
-                              <div
+                              <button
+                                type="button"
+                                aria-pressed={task.done}
                                 onClick={() => onToggleTask(task.id, !task.done, task.scheduledDate)}
-                                className={`text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                                className={`flex min-h-11 w-full items-center text-start text-xs sm:text-sm font-black transition-all cursor-pointer ${
                                   task.done
                                     ? 'line-through text-[#64748B] dark:text-[#94A3B8]'
                                     : 'text-[#0B131A] dark:text-[#F8FAFC]'
                                 }`}
                               >
                                 {task.name}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+                              </button>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
                                 {task.time && (
                                   <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#101D26] text-[#475569] dark:text-[#CBD5E1] tabular-nums">
                                     ⏰ {task.time}
@@ -1538,7 +1566,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                                       ? 'Tap to delegate between Dad Ahmad, Mom Maryam & Shared'
                                       : 'اضغط لتفويض المهمة بين بابا أحمد، ماما مريم، أو مشترك'
                                   }
-                                  className={`px-2 py-0.5 rounded-md border transition-all cursor-pointer inline-flex items-center gap-1 ${
+                                  aria-label={isEn ? `Delegate task: ${task.name}` : `تفويض المهمة: ${task.name}`}
+                                  className={`min-h-11 px-2.5 py-0.5 rounded-md border transition-all cursor-pointer inline-flex items-center gap-1 ${
                                     (task.owner || '').includes('ماما')
                                       ? 'border-[#FF8C61]/40 bg-[#FF8C61]/15 text-[#c2410c] dark:text-[#FDBA74]'
                                       : (task.owner || '').includes('مشترك')
@@ -1575,7 +1604,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                               type="button"
                               onClick={() => handleStartEditTask(task)}
                               aria-label={isEn ? 'Edit task' : 'تعديل المهمة'}
-                              className="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
+                              className="min-h-11 min-w-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
                             >
                               {isEn ? 'Edit' : 'تعديل'}
                             </button>
@@ -1583,7 +1612,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                               type="button"
                               onClick={() => onDeleteTask(task.id)}
                               aria-label={isEn ? 'Delete task' : 'حذف المهمة'}
-                              className="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-red-200 dark:border-red-900/40 bg-red-50/70 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 transition-all cursor-pointer"
+                              className="min-h-11 min-w-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-red-200 dark:border-red-900/40 bg-red-50/70 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 transition-all cursor-pointer"
                             >
                               ✕
                             </button>

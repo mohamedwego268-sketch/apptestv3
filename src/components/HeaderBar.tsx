@@ -4,7 +4,7 @@ import {
   LanguageCode,
   ParentThemeRole,
 } from '../domain/familySpaceCore';
-import { SoftFilledIcon } from './DesignSystem';
+import { NEKBAAR_FOCUS_RING, SoftFilledIcon } from './DesignSystem';
 
 export interface HeaderBarProfileSpec {
   role: ParentThemeRole;
@@ -66,9 +66,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           type="button"
           onClick={() => onNavigate('home')}
           aria-label={isEn ? 'Nekbaar — Home' : 'نكبر — الرئيسية'}
-          className="flex min-w-0 w-full items-center gap-2 text-start group focus:outline-none cursor-pointer"
+          className={`flex min-h-11 min-w-0 w-full items-center gap-2 rounded-[14px] text-start group cursor-pointer ${NEKBAAR_FOCUS_RING}`}
         >
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform shrink-0">
+          <div className="w-9 h-9 rounded-[14px] bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform shrink-0">
             <svg
               width="16"
               height="16"
@@ -95,7 +95,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <span className="block font-extrabold text-[13px] tracking-tight text-[var(--color-text)] dark:text-[#F8FAFC] truncate">
               {isEn ? 'Nekbaar' : 'نكبر'}
             </span>
-            <span className="mt-0.5 block max-w-full whitespace-normal break-words text-[9px] font-bold leading-[1.35] text-[#0d9488] dark:text-[#2DD4BF]">
+            <span className="mt-0.5 block max-w-full whitespace-normal break-words text-[11px] font-bold leading-[1.35] text-[#0f766e] dark:text-[#2DD4BF]">
               {isEn ? 'Growing together with love' : 'مساحة تجمعنا.. وبحبهم نكبر'}
             </span>
           </div>
@@ -118,7 +118,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 ? 'Notifications'
                 : 'الإشعارات'
             }
-            className={`relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-xl border flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
+            aria-current={activePage === 'notifications' ? 'page' : undefined}
+            className={`relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[14px] border flex items-center justify-center transition-all active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING} ${
               activePage === 'notifications'
                 ? 'border-[#0d9488] bg-[#0d9488]/12'
                 : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] hover:border-[#0d9488]'
@@ -127,8 +128,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <SoftFilledIcon id="notifications" size={16} />
             {unreadNotifCount > 0 && (
               <span
+                aria-hidden="true"
                 data-testid="header-notifications-badge"
-                className="absolute -top-1 -end-1 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF8C61] text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums shadow-2xs"
+                className="absolute -top-1 -end-1 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c75025] text-white text-[11px] leading-none font-extrabold flex items-center justify-center tabular-nums shadow-2xs"
               >
                 {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
               </span>
@@ -142,7 +144,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             type="button"
             onClick={onOpenProfileDrawer}
             aria-label={isEn ? 'Open navigation menu' : 'فتح القائمة الجانبية'}
-            className="nekbaar-header-menu-btn relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] shadow-2xs transition-all hover:border-[#0d9488] active:scale-95 dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC]"
+            className={`nekbaar-header-menu-btn relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-[14px] ${NEKBAAR_FOCUS_RING} border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] shadow-2xs transition-all hover:border-[#0d9488] active:scale-95 dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC]`}
           >
             <span className="flex flex-col items-center justify-center gap-[3px] w-3.5" aria-hidden="true">
               <span

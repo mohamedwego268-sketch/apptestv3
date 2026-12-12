@@ -29,7 +29,7 @@ const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const statusText = (status: MediaAsset['approval_status'], en: boolean) => ({
   draft: en ? 'Draft' : 'مسودة',
   pending_review: en ? 'Pending review' : 'بانتظار المراجعة',
-  approved: en ? 'Approved' : 'معتمد',
+  approved: en ? 'Reviewed' : 'تمت مراجعته',
   rejected: en ? 'Rejected' : 'مرفوض',
   archived: en ? 'Archived' : 'مؤرشف',
 }[status]);
@@ -59,7 +59,7 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
       .select('id,asset_code,title,description,category,storage_path,poster_path,approval_status,file_size_bytes,created_at,owner_type')
       .order('created_at', { ascending: false })
       .limit(40);
-    if (error) setMessage(error.message);
+    if (error) setMessage(en ? 'Videos could not be loaded right now. Please try again later.' : 'مش قادرين نحمّل الفيديوهات دلوقتي. حاولوا تاني بعد شوية.');
     else setAssets((data || []) as MediaAsset[]);
     setLoading(false);
   }, []);
@@ -69,11 +69,11 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
   const uploadVideo = async () => {
     if (!supabaseClient || !file || title.trim().length < 2) return;
     if (ownerType === 'partner' && !partnerId) {
-      setMessage(en ? 'This partner account is not linked to an active partner record.' : 'حساب الشريك غير مرتبط بمنشأة نشطة.');
+      setMessage(en ? 'This partner account is not linked to an active partner record.' : 'حساب الشريك لسه مش مربوط بجهة شريكة.');
       return;
     }
     if (!['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'].includes(file.type)) {
-      setMessage(en ? 'Choose an MP4, WebM or MOV video.' : 'اختار فيديو MP4 أو WebM أو MOV.');
+      setMessage(en ? 'Choose an MP4, WebM or MOV video.' : 'اختاروا فيديو MP4 أو WebM أو MOV.');
       return;
     }
     if (file.size > MAX_VIDEO_BYTES) {
@@ -129,14 +129,14 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
       setFile(null);
       const fileInput = document.getElementById('nekbaar-video-file') as HTMLInputElement | null;
       if (fileInput) fileInput.value = '';
-      setMessage(en ? 'Video uploaded and sent for review.' : 'تم رفع الفيديو وإرساله للمراجعة.');
+      setMessage(en ? 'Video uploaded and sent for review.' : 'الفيديو اترفع واتبعث للمراجعة.');
       await loadAssets();
     } catch (error) {
       if (assetId && supabaseClient) {
         if (storagePath) await supabaseClient.storage.from('nekbaar-media').remove([storagePath]);
         await supabaseClient.from('media_assets').delete().eq('id', assetId);
       }
-      setMessage(error instanceof Error ? error.message : (en ? 'Upload failed.' : 'فشل رفع الفيديو.'));
+      setMessage(en ? 'The video could not be uploaded. Please check the file and try again.' : 'الفيديو ما اترفعش. راجعوا الملف وحاولوا تاني.');
     } finally {
       setBusy(false);
     }
@@ -153,13 +153,13 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
         approval_status: approved ? 'approved' : 'rejected',
         approved_by: approved ? userResult.user?.id || null : null,
         approved_at: approved ? new Date().toISOString() : null,
-        review_note: approved ? null : (en ? 'Rejected by platform review.' : 'تم رفض المحتوى من مراجعة المنصة.'),
+        review_note: approved ? null : (en ? 'Not accepted after review.' : 'المحتوى مش هيظهر بعد المراجعة.'),
         updated_at: new Date().toISOString(),
       })
       .eq('id', asset.id);
-    if (error) setMessage(error.message);
+    if (error) setMessage(en ? 'The review status could not be updated. Please try again.' : 'حالة المراجعة ما اتحدّثتش. حاولوا تاني.');
     else {
-      setMessage(en ? 'Review status updated.' : 'تم تحديث حالة المراجعة.');
+      setMessage(en ? 'Review status updated.' : 'حالة المراجعة اتحدّثت.');
       await loadAssets();
     }
     setReviewingId(null);
@@ -173,11 +173,11 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
     <section className="mt-5 space-y-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-sm dark:border-[#1E3646] dark:bg-[#101D26]" dir={en ? 'ltr' : 'rtl'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="text-[10px] font-black tracking-widest text-teal-700 dark:text-teal-300">NEKBAAR MEDIA</span>
+          <span className="text-[11px] font-black tracking-widest text-teal-700 dark:text-teal-300">NEKBAAR MEDIA</span>
           <h3 className="mt-1 text-base font-black leading-7 text-[var(--color-text)]">{en ? 'Internal video library' : 'مكتبة الفيديوهات الداخلية'}</h3>
-          <p className="mt-1 text-xs leading-6 text-[var(--color-muted)]">{en ? 'Upload video files to Nekbaar storage. Partner videos stay hidden until approved.' : 'ارفع ملفات الفيديو على تخزين نكبر مباشرة. فيديوهات الشركاء لا تظهر للأسر إلا بعد اعتماد الإدارة.'}</p>
+          <p className="mt-1 text-xs leading-6 text-[var(--color-muted)]">{en ? 'Upload video files to Nekbaar. Partner videos stay hidden until they are reviewed.' : 'ارفعوا ملفات الفيديو على نكبر. فيديوهات الشركاء مش هتظهر للأسر غير بعد مراجعة الإدارة.'}</p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-teal-50 px-3 py-1.5 text-[10px] font-extrabold text-teal-800 dark:bg-[#142430] dark:text-teal-200"><ShieldCheck size={13}/>{en ? 'Private storage' : 'تخزين خاص'}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-teal-50 px-3 py-1.5 text-[11px] font-extrabold text-teal-800 dark:bg-[#142430] dark:text-teal-200"><ShieldCheck size={13}/>{en ? 'Reviewed before showing' : 'مراجعة قبل الظهور'}</span>
       </div>
 
       {allowUpload && (
@@ -193,7 +193,7 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
               <option value="health">{en ? 'Health & nutrition' : 'الصحة والتغذية'}</option>
               <option value="learning">{en ? 'Learning & play' : 'التعلّم واللعب'}</option>
               <option value="services">{en ? 'Partner services' : 'خدمات الشركاء'}</option>
-              <option value="promotions">{en ? 'Partner promotions' : 'عروض الشركاء'}</option>
+              <option value="promotions">{en ? 'Partner updates' : 'جديد الشركاء'}</option>
             </select>
           </label>
           <label className="block text-xs font-extrabold text-[var(--color-text)]">
@@ -204,7 +204,7 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
             {busy ? <LoaderCircle className="animate-spin" size={17}/> : <UploadCloud size={17}/>}
             {busy ? (en ? 'Uploading…' : 'جاري الرفع…') : (en ? 'Upload and send for review' : 'رفع الفيديو وإرساله للمراجعة')}
           </button>
-          <p className="text-[10px] leading-5 text-[var(--color-muted)]">{en ? 'The file is stored inside Nekbaar. No YouTube, Vimeo or external embed links are accepted.' : 'الملف بيتخزن داخل نكبر. لا نقبل روابط YouTube أو Vimeo أو مشغلات خارجية.'}</p>
+          <p className="text-[11px] leading-5 text-[var(--color-muted)]">{en ? 'The file is stored on Nekbaar. External video links are not accepted here.' : 'الملف بيتخزن على نكبر، ومش بنقبل روابط فيديو خارجية هنا.'}</p>
         </div>
       )}
 
@@ -213,7 +213,7 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-black text-[var(--color-text)]">{en ? 'Uploaded videos' : 'الفيديوهات المرفوعة'}</h4>
-          <button type="button" onClick={() => void loadAssets()} disabled={loading} className="min-h-[40px] rounded-xl border border-[var(--color-border)] px-3 text-xs font-bold text-[var(--color-text)]">{en ? 'Refresh' : 'تحديث'}</button>
+          <button type="button" onClick={() => void loadAssets()} disabled={loading} className="min-h-[44px] rounded-xl border border-[var(--color-border)] px-3 text-xs font-bold text-[var(--color-text)]">{en ? 'Refresh' : 'تحديث'}</button>
         </div>
         {loading ? <div className="flex items-center gap-2 py-5 text-xs text-[var(--color-muted)]"><LoaderCircle className="animate-spin" size={16}/>{en ? 'Loading media…' : 'جاري تحميل الوسائط…'}</div> : assets.length ? (
           <div className="grid gap-3 md:grid-cols-2">
@@ -223,14 +223,14 @@ export const MediaUploadPanel: React.FC<MediaUploadPanelProps> = ({
                 <div className="mt-3 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h5 className="break-words text-sm font-extrabold leading-6 text-[var(--color-text)]">{asset.title}</h5>
-                    <p className="mt-1 text-[10px] text-[var(--color-muted)]">{asset.asset_code} · {formatSize(asset.file_size_bytes)}</p>
+                    <p className="mt-1 text-[11px] text-[var(--color-muted)]">{asset.asset_code} · {formatSize(asset.file_size_bytes)}</p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-slate-200 px-2 py-1 text-[9px] font-extrabold text-slate-700 dark:bg-[#1E3646] dark:text-slate-100">{statusText(asset.approval_status, en)}</span>
+                  <span className="shrink-0 rounded-full bg-slate-200 px-2 py-1 text-[11px] font-extrabold text-slate-700 dark:bg-[#1E3646] dark:text-slate-100">{statusText(asset.approval_status, en)}</span>
                 </div>
                 {allowModeration && asset.approval_status === 'pending_review' && (
                   <div className="mt-3 flex gap-2">
-                    <button type="button" disabled={reviewingId === asset.id} onClick={() => void reviewAsset(asset, true)} className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white disabled:opacity-50"><CheckCircle2 size={15}/>{en ? 'Approve' : 'اعتماد'}</button>
-                    <button type="button" disabled={reviewingId === asset.id} onClick={() => void reviewAsset(asset, false)} className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-xl bg-rose-100 px-3 text-xs font-extrabold text-rose-800 disabled:opacity-50 dark:bg-rose-950/40 dark:text-rose-200"><XCircle size={15}/>{en ? 'Reject' : 'رفض'}</button>
+                    <button type="button" disabled={reviewingId === asset.id} onClick={() => void reviewAsset(asset, true)} className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-extrabold text-white disabled:opacity-50"><CheckCircle2 size={15}/>{en ? 'Accept for showing' : 'قبول للظهور'}</button>
+                    <button type="button" disabled={reviewingId === asset.id} onClick={() => void reviewAsset(asset, false)} className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-xl bg-rose-100 px-3 text-xs font-extrabold text-rose-800 disabled:opacity-50 dark:bg-rose-950/40 dark:text-rose-200"><XCircle size={15}/>{en ? 'Do not show' : 'عدم الظهور'}</button>
                   </div>
                 )}
               </article>

@@ -24,12 +24,12 @@ const CHILD_MOODS: Array<{
   responseEn: string;
 }> = [
   { id: 'happy', emoji: '😊', labelAr: 'مبسوط', labelEn: 'Happy', responseAr: 'شاركوه فرحته واسألوه: إيه أكتر حاجة حلوة حصلت النهارده؟', responseEn: 'Share the moment and ask: What was the best part of your day?' },
-  { id: 'calm', emoji: '😌', labelAr: 'هادئ', labelEn: 'Calm', responseAr: 'استغلوا الهدوء في تواصل بسيط أو نشاط يحبه، من غير تحويل اللحظة لاختبار.', responseEn: 'Use the calm moment for connection or a favorite activity, without turning it into a test.' },
+  { id: 'calm', emoji: '😌', labelAr: 'هادي', labelEn: 'Calm', responseAr: 'استغلوا الهدوء في تواصل بسيط أو نشاط بيحبه، من غير ما اللحظة تتحول لاختبار.', responseEn: 'Use the calm moment for connection or a favorite activity, without turning it into a test.' },
   { id: 'sad', emoji: '😢', labelAr: 'زعلان', labelEn: 'Sad', responseAr: 'اسمعوه من غير استعجال للحلول. قولوا: أنا جنبك، تحب تحكي ولا نقعد سوا شوية؟', responseEn: 'Listen without rushing to fix it. Say: I’m here. Would you like to talk or sit together?' },
-  { id: 'angry', emoji: '😠', labelAr: 'متضايق أو غضبان', labelEn: 'Angry', responseAr: 'حافظوا على الأمان والهدوء، وسمّوا الشعور مع تثبيت الحدود: من حقك تغضب، ومش مسموح نؤذي حد.', responseEn: 'Keep everyone safe and calm. Name the feeling while holding the limit: You can feel angry; hurting someone is not okay.' },
-  { id: 'worried', emoji: '😟', labelAr: 'قلقان', labelEn: 'Worried', responseAr: 'اسألوه عن أكثر شيء مقلقه، ووضحوا الخطوة القادمة ببساطة. ما تقللوش من خوفه.', responseEn: 'Ask what worries them most and explain the next step simply. Do not dismiss the fear.' },
-  { id: 'tired', emoji: '😴', labelAr: 'مرهق', labelEn: 'Tired', responseAr: 'خففوا المطالب والاختيارات، وراجعوا احتياجه للراحة والطعام والهدوء حسب روتينه.', responseEn: 'Reduce demands and choices. Check whether rest, food or quiet time would help.' },
-  { id: 'overwhelmed', emoji: '🥺', labelAr: 'حاسس إن كل حاجة كتير', labelEn: 'Overwhelmed', responseAr: 'قسّموا الموقف لخطوة واحدة صغيرة، وابقوا قريبين منه. مش لازم يحل كل حاجة دلوقتي.', responseEn: 'Break the moment into one small step and stay close. They do not need to solve everything now.' },
+  { id: 'angry', emoji: '😠', labelAr: 'متضايق أو غضبان', labelEn: 'Angry', responseAr: 'حافظوا على الأمان والهدوء، وسمّوا الشعور مع تثبيت الحدود: من حقك تزعل، ومش مسموح نؤذي حد.', responseEn: 'Keep everyone safe and calm. Name the feeling while holding the limit: You can feel angry; hurting someone is not okay.' },
+  { id: 'worried', emoji: '😟', labelAr: 'قلقان', labelEn: 'Worried', responseAr: 'اسألوه إيه أكتر حاجة مقلقاه، ووضّحوا الخطوة الجاية ببساطة. ما تقللوش من خوفه.', responseEn: 'Ask what worries them most and explain the next step simply. Do not dismiss the fear.' },
+  { id: 'tired', emoji: '😴', labelAr: 'تعبان', labelEn: 'Tired', responseAr: 'خفّفوا المطالب والاختيارات، وشوفوا محتاج راحة ولا أكل ولا هدوء حسب روتينه.', responseEn: 'Reduce demands and choices. Check whether rest, food or quiet time would help.' },
+  { id: 'overwhelmed', emoji: '🥺', labelAr: 'حاسس إن كل حاجة كتير', labelEn: 'Overwhelmed', responseAr: 'قسّموا الموقف لخطوة واحدة صغيرة، وخليكم قريبين منه. مش لازم يحل كل حاجة دلوقتي.', responseEn: 'Break the moment into one small step and stay close. They do not need to solve everything now.' },
 ];
 
 const PARENTING_SCENARIOS = [
@@ -38,27 +38,27 @@ const PARENTING_SCENARIOS = [
     emoji: '🌋',
     titleAr: 'نوبة غضب أو انفعال',
     titleEn: 'Big feelings or a meltdown',
-    stepsAr: ['تأكدوا أن المكان آمن، وقللوا الكلام والمثيرات وقت الانفعال.', 'سمّوا الشعور بهدوء، من غير سخرية أو تهديد.', 'بعد الهدوء، اتفقوا على طريقة آمنة للتعبير في المرة القادمة.'],
+    stepsAr: ['اتأكدوا إن المكان آمن، وقلّلوا الكلام والمثيرات وقت الانفعال.', 'سمّوا الشعور بهدوء، من غير سخرية أو تهديد.', 'بعد ما يهدى، اتفقوا على طريقة آمنة يعبّر بيها المرة الجاية.'],
     stepsEn: ['Make the space safe and reduce words and stimulation during the peak.', 'Name the feeling calmly; avoid ridicule or threats.', 'After things settle, agree on a safer way to express the feeling next time.'],
     phraseAr: '«أنا شايف إنك متضايق. أنا جنبك، وهنحل الموضوع لما نهدى.»',
     phraseEn: '“I can see you’re upset. I’m here, and we’ll work it out when we’re calmer.”',
-    avoidAr: 'تجنبوا الصراخ، الإهانة، المقارنة، أو إجبار الطفل على الاعتذار وهو ما زال منفعلاً.',
+    avoidAr: 'بلاش صراخ أو إهانة أو مقارنة، وماتجبروش الطفل يعتذر وهو لسه منفعل.',
     avoidEn: 'Avoid shouting, shaming, comparisons or forcing an apology while the child is still overwhelmed.',
-    seekAr: 'اطلبوا رأي مختص إذا كانت النوبات شديدة أو متكررة جدًا أو تؤثر بوضوح على الحياة اليومية أو السلامة.',
+    seekAr: 'اسألوا مختص لو النوبات شديدة أو بتتكرر كتير أو مأثرة بوضوح على اليوم أو الأمان.',
     seekEn: 'Seek professional guidance if episodes are very intense or frequent, or significantly affect daily life or safety.',
   },
   {
     id: 'screen-change',
     emoji: '📱',
-    titleAr: 'صعوبة إيقاف الشاشة',
+    titleAr: 'صعوبة قفل الشاشة',
     titleEn: 'Screen-time transitions',
-    stepsAr: ['اتفقوا على وقت واضح قبل بدء المشاهدة.', 'استخدموا تنبيهًا قبل النهاية بخمس دقائق، ثم اختيارين مقبولين للنشاط التالي.', 'نفذوا الاتفاق بهدوء وثبات، وراجعوا القاعدة لاحقًا إذا لم تكن مناسبة.'],
+    stepsAr: ['اتفقوا على وقت واضح قبل ما تبدأ المشاهدة.', 'نبّهوه قبل النهاية بخمس دقايق، وبعدها اعرضوا اختيارين للنشاط اللي بعده.', 'نفّذوا الاتفاق بهدوء وثبات، وراجعوا القاعدة بعدين لو مش مناسبة.'],
     stepsEn: ['Agree on a clear limit before screen time begins.', 'Give a five-minute warning, then offer two acceptable next activities.', 'Follow through calmly and revisit the rule later if it is not workable.'],
     phraseAr: '«فاضل خمس دقايق. بعد ما نخلص، تختار نرسم ولا نلعب بالمكعبات؟»',
     phraseEn: '“Five minutes left. When we finish, would you like to draw or play with blocks?”',
-    avoidAr: 'تجنبوا التهديدات المفاجئة أو استخدام الشاشة كمكافأة وعقاب لكل موقف.',
+    avoidAr: 'بلاش تهديدات مفاجئة، وبلاش الشاشة تبقى مكافأة وعقاب في كل موقف.',
     avoidEn: 'Avoid sudden threats or making screens the reward or punishment for every situation.',
-    seekAr: 'لو استخدام الشاشة يسبب صراعًا يوميًا مستمرًا أو يؤثر على النوم أو الدراسة أو العلاقات، ناقشوا خطة مناسبة مع مختص.',
+    seekAr: 'لو الشاشة عاملة صراع كل يوم أو مأثرة على النوم أو الدراسة أو العلاقات، ناقشوا خطة مناسبة مع مختص.',
     seekEn: 'If screen use causes persistent daily conflict or affects sleep, learning or relationships, discuss a plan with a professional.',
   },
   {
@@ -66,13 +66,13 @@ const PARENTING_SCENARIOS = [
     emoji: '🎒',
     titleAr: 'قلق الحضانة أو المدرسة',
     titleEn: 'Nursery or school worries',
-    stepsAr: ['اسمعوا القلق من غير تقليل أو وعود غير مضمونة.', 'حضّروا الطفل لخطوات اليوم بروتين بسيط ومتوقع.', 'تواصلوا مع المعلم لفهم ما يحدث خلال اليوم والاتفاق على متابعة.'],
+    stepsAr: ['اسمعوا القلق من غير تقليل أو وعود غير مضمونة.', 'حضّروا الطفل لخطوات اليوم بروتين بسيط ومتوقّع.', 'اتكلموا مع المعلم عشان تفهموا بيحصل إيه في اليوم وتتفقوا على متابعة.'],
     stepsEn: ['Listen without dismissing the worry or making promises you cannot guarantee.', 'Prepare the child with a simple, predictable routine.', 'Talk with the teacher to understand the day and agree on follow-up.'],
     phraseAr: '«واضح إن الموضوع مقلقك. خلينا نفكر سوا إيه اللي ممكن يساعدك أول ما توصل.»',
     phraseEn: '“I can see this feels worrying. Let’s think together about what might help when you arrive.”',
-    avoidAr: 'تجنبوا وصف الطفل بالضعف أو تهديده بتركه، ولا تطيلوا الوداع بطريقة تزيد التوتر.',
+    avoidAr: 'بلاش نوصف الطفل إنه ضعيف أو نهدده إننا هنسيبه، وبلاش وداع طويل يزوّد التوتر.',
     avoidEn: 'Avoid calling the child weak, threatening to leave, or prolonging goodbye in a way that increases stress.',
-    seekAr: 'استشيروا مختصًا إذا استمر القلق أو صاحبه رفض شديد أو أعراض جسدية أو تراجع واضح في الأداء.',
+    seekAr: 'اسألوا مختص لو القلق استمر أو معاه رفض شديد أو أعراض جسدية أو تراجع واضح.',
     seekEn: 'Consult a professional if anxiety persists or comes with severe refusal, physical symptoms or a clear decline in functioning.',
   },
   {
@@ -80,13 +80,13 @@ const PARENTING_SCENARIOS = [
     emoji: '🤝',
     titleAr: 'خلاف بين الإخوة',
     titleEn: 'Sibling conflict',
-    stepsAr: ['أوقفوا الأذى أولًا وافصلوا الأطفال بهدوء إذا لزم.', 'اسمعوا كل طفل على حدة، من غير تحديد مذنب مسبقًا.', 'ساعدوهم على اقتراح حل أو إصلاح الضرر بعد الهدوء.'],
+    stepsAr: ['وقفوا الأذى الأول وافصلوا الأطفال بهدوء لو لزم.', 'اسمعوا كل طفل لوحده، من غير ما نحدد مين الغلطان من الأول.', 'ساعدوهم يقترحوا حل أو يصلّحوا اللي حصل بعد ما يهدوا.'],
     stepsEn: ['Stop any harm first and calmly separate the children if needed.', 'Hear each child separately without deciding who is guilty in advance.', 'Help them suggest a solution or repair harm once calm.'],
     phraseAr: '«هسمع كل واحد فيكم. نقدر نختلف، لكن من غير ضرب أو إهانة.»',
     phraseEn: '“I’ll listen to each of you. We can disagree, but no hitting or insulting.”',
-    avoidAr: 'تجنبوا المقارنة أو تثبيت أدوار مثل المشاغب والمظلوم بشكل دائم.',
+    avoidAr: 'بلاش مقارنة أو ألقاب ثابتة زي المشاغب والمظلوم.',
     avoidEn: 'Avoid comparisons or permanently labeling one child as the troublemaker and another as the victim.',
-    seekAr: 'اطلبوا مساعدة متخصصة إذا تكرر الأذى أو وُجد خوف أو تهديد أو فرق كبير في القوة بين الأطفال.',
+    seekAr: 'اطلبوا مساعدة متخصصة لو الأذى اتكرر أو فيه خوف أو تهديد أو فرق كبير في القوة بين الأطفال.',
     seekEn: 'Seek specialist support if harm repeats or there is fear, intimidation or a major power imbalance.',
   },
   {
@@ -94,13 +94,13 @@ const PARENTING_SCENARIOS = [
     emoji: '🌙',
     titleAr: 'مقاومة النوم',
     titleEn: 'Bedtime resistance',
-    stepsAr: ['راجعوا الجوع أو العطش أو الانزعاج أو تغير الروتين قبل افتراض العناد.', 'ثبتوا تسلسلًا قصيرًا ومريحًا قبل النوم.', 'قدموا اختيارين صغيرين داخل موعد النوم المتفق عليه.'],
+    stepsAr: ['راجعوا الجوع أو العطش أو أي انزعاج أو تغيير في الروتين قبل ما نفترض إنه عناد.', 'ثبّتوا ترتيب قصير ومريح قبل النوم.', 'اعرضوا اختيارين صغيرين جوه معاد النوم المتفق عليه.'],
     stepsEn: ['Check for hunger, thirst, discomfort or routine changes before assuming defiance.', 'Keep a short, calming and predictable bedtime sequence.', 'Offer two small choices within the agreed bedtime.'],
     phraseAr: '«تحب نقرأ قصة قصيرة ولا نختار نشاط هادي تحبه قبل النوم؟»',
     phraseEn: '“Would you like a short story or a quiet activity you enjoy before bed?”',
-    avoidAr: 'تجنبوا تحويل النوم لمعركة أو تهديد الطفل بالعقاب.',
+    avoidAr: 'بلاش النوم يتحول لمعركة أو تهديد بالعقاب.',
     avoidEn: 'Avoid turning bedtime into a battle or threatening punishment.',
-    seekAr: 'استشيروا طبيب الأطفال إذا كانت هناك صعوبات نوم مستمرة أو شخير شديد أو تأثير ملحوظ على نشاط الطفل.',
+    seekAr: 'اسألوا طبيب الأطفال لو صعوبات النوم مستمرة أو فيه شخير شديد أو تأثير واضح على نشاط الطفل.',
     seekEn: 'Talk with a pediatric clinician about persistent sleep difficulty, significant snoring or noticeable effects on daytime functioning.',
   },
   {
@@ -108,13 +108,13 @@ const PARENTING_SCENARIOS = [
     emoji: '📚',
     titleAr: 'إحباط من المذاكرة أو التعلم',
     titleEn: 'Learning frustration',
-    stepsAr: ['اكتشفوا هل المهمة صعبة أو طويلة أو غير واضحة.', 'قسموها لخطوة صغيرة مع استراحة قصيرة عند الحاجة.', 'امدحوا المحاولة والاستراتيجية، وليس الدرجة فقط.'],
+    stepsAr: ['شوفوا المهمة صعبة ولا طويلة ولا مش واضحة.', 'قسّموها لخطوة صغيرة مع استراحة قصيرة لو احتاج.', 'امدحوا المحاولة والطريقة، مش الدرجة بس.'],
     stepsEn: ['Find out whether the task is too hard, too long or unclear.', 'Break it into a small step and add a short break when needed.', 'Praise effort and strategy, not only the score.'],
     phraseAr: '«مش لازم نخلص كله مرة واحدة. نبدأ بأول سؤال سوا؟»',
     phraseEn: '“We don’t have to finish it all at once. Shall we start with the first question together?”',
-    avoidAr: 'تجنبوا المقارنة بإخوة أو زملاء أو وصف الطفل بالكسل.',
+    avoidAr: 'بلاش مقارنة بإخواته أو زمايله، وبلاش نوصفه إنه كسلان.',
     avoidEn: 'Avoid comparing the child with siblings or classmates or calling them lazy.',
-    seekAr: 'لو الصعوبة مستمرة رغم الدعم، تحدثوا مع المدرسة أو مختص تعلم لفهم الاحتياج بدل افتراض السبب.',
+    seekAr: 'لو الصعوبة مستمرة رغم الدعم، اتكلموا مع المدرسة أو مختص تعلّم عشان نفهم الاحتياج بدل ما نخمّن السبب.',
     seekEn: 'If difficulty persists despite support, speak with the school or a learning specialist to understand the need rather than guessing the cause.',
   },
 ] as const;
@@ -316,7 +316,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
       } else {
         setMoodSaveError(isEn
           ? 'This check-in was not saved. Please make sure the child profile is saved to the family account, then try again.'
-          : 'لم يتم حفظ المتابعة. تأكدوا من حفظ ملف الطفل في حساب الأسرة ثم حاولوا مرة أخرى.');
+          : 'المتابعة ما اتحفظتش. اتأكدوا إن ملف الطفل محفوظ في حساب الأسرة، وبعدها حاولوا تاني.');
       }
     } catch {
       setMoodSaveError(isEn
@@ -333,7 +333,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           1. EMOTIONAL SUPPORT FOR PARENTS (MOTHERS & FATHERS) + HOUSEHOLD CHECK-IN
           ===================================================================== */}
       <section
-        className="rounded-3xl border border-rose-300/35 bg-gradient-to-br from-rose-50/80 via-white to-teal-50/60 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-rose-900/40 dark:from-[#241B26] dark:via-[#101D26] dark:to-[#142430]"
+        className="rounded-[22px] border border-rose-300/35 bg-gradient-to-br from-rose-50/80 via-white to-teal-50/60 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-rose-900/40 dark:from-[#241B26] dark:via-[#101D26] dark:to-[#142430]"
         data-testid="household-wellbeing-checkin"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -345,8 +345,8 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">
                 {isEn
-                  ? 'Emotional support for mothers and fathers, plus shared responsibility check-ins — separate from each child’s record.'
-                  : 'مساندة نفسية للأم والأب، ومتابعة لطاقة البيت وتوزيع المسؤوليات — وده منفصل تمامًا عن سجل كل طفل.'}
+                  ? 'Gentle support for mothers and fathers, plus shared responsibility check-ins — separate from each child’s record.'
+                  : 'مساندة لطيفة للأم والأب، ومتابعة لطاقة البيت وتوزيع المسؤوليات — وده منفصل تمامًا عن سجل كل طفل.'}
               </p>
             </div>
           </div>
@@ -360,7 +360,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                 setSelectedParentRole('mother');
                 setSelectedParentCardIdx(0);
               }}
-              className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+              className={`min-h-11 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
                 selectedParentRole === 'mother'
                   ? 'bg-rose-600 text-white shadow-xs'
                   : 'text-[var(--color-text)] dark:text-[#CBD5E1]'
@@ -376,7 +376,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                 setSelectedParentRole('father');
                 setSelectedParentCardIdx(0);
               }}
-              className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+              className={`min-h-11 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
                 selectedParentRole === 'father'
                   ? 'bg-teal-700 text-white shadow-xs'
                   : 'text-[var(--color-text)] dark:text-[#CBD5E1]'
@@ -402,7 +402,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                   type="button"
                   data-testid={`parent-support-card-tab-${idx}`}
                   onClick={() => setSelectedParentCardIdx(idx)}
-                  className={`min-h-[32px] rounded-lg px-2.5 py-1 text-[11px] font-extrabold border transition-all cursor-pointer ${
+                  className={`min-h-11 rounded-lg px-2.5 py-1 text-[11px] font-extrabold border transition-all cursor-pointer ${
                     idx === selectedParentCardIdx
                       ? 'border-rose-500 bg-rose-500/15 text-rose-900 dark:text-rose-100'
                       : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-muted)]'
@@ -435,14 +435,14 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               }
               className="min-h-[44px] rounded-xl bg-rose-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-800 transition-colors cursor-pointer"
             >
-              + {isEn ? 'Schedule parent recharge in routine' : 'أضف وقت راحة الوالدين للروتين'}
+              + {isEn ? 'Schedule parent recharge in routine' : 'ضيفوا وقت راحة ليكم للروتين'}
             </button>
           </div>
         </div>
 
         <section data-testid="parent-reset-practice" className="rounded-2xl border border-orange-300/50 bg-gradient-to-br from-orange-50/90 via-white to-rose-50/60 p-3.5 space-y-3 dark:border-orange-900/50 dark:from-[#2A211D] dark:via-[#142430] dark:to-[#241B26]">
           <div className="flex items-start justify-between gap-2">
-            <div><p className="text-[10px] font-black tracking-wide text-orange-800 dark:text-orange-200">{isEn ? 'A MOMENT FOR YOU' : 'دقيقة ليك كأب أو أم'}</p><h4 className="mt-1 text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'What would help me right now?' : 'إيه اللي ممكن يساعدني دلوقتي؟'}</h4><p className="mt-1 text-[10px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Choose honestly. This is a private reflection on this screen, not a diagnosis or a saved record.' : 'اختاروا بصدق ومن غير لوم. دي مساحة تفكير على الشاشة فقط، مش تشخيص ولا سجل محفوظ.'}</p></div>
+            <div><p className="text-[12px] font-black tracking-wide text-orange-800 dark:text-orange-200">{isEn ? 'A MOMENT FOR YOU' : 'دقيقة ليكم كأب أو أم'}</p><h4 className="mt-1 text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'What would help you right now?' : 'إيه اللي ممكن يساعدكم دلوقتي؟'}</h4><p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Choose honestly. This is a private reflection on this screen, not a diagnosis or a saved record.' : 'اختاروا بصدق ومن غير لوم. دي مساحة تفكير على الشاشة فقط، مش تشخيص ولا سجل محفوظ.'}</p></div>
             <span className="text-2xl">🧡</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -451,16 +451,16 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               ['listening','👂',isEn ? 'To be heard' : 'حد يسمعني'],
               ['shared_load','🤝',isEn ? 'Shared load' : 'تقسيم الحمل'],
               ['reassurance','🌱',isEn ? 'Reassurance' : 'طمأنة'],
-            ] as const).map(([id,emoji,label]) => <button key={id} type="button" aria-pressed={parentNeed === id} onClick={() => {setParentNeed(id);setParentResetStep(0);}} className={`min-h-11 rounded-xl border px-2 py-2 text-[10px] font-extrabold transition ${parentNeed === id ? 'border-orange-500 bg-orange-100 text-orange-950 dark:bg-orange-900/40 dark:text-orange-100' : 'border-[var(--color-border)] bg-white/80 text-[var(--color-text)] dark:border-[#29404D] dark:bg-[#0B131A]/70'}`}>{emoji} {label}</button>)}
+            ] as const).map(([id,emoji,label]) => <button key={id} type="button" aria-pressed={parentNeed === id} onClick={() => {setParentNeed(id);setParentResetStep(0);}} className={`min-h-11 rounded-xl border px-2 py-2 text-[12px] font-extrabold transition ${parentNeed === id ? 'border-orange-500 bg-orange-100 text-orange-950 dark:bg-orange-900/40 dark:text-orange-100' : 'border-[var(--color-border)] bg-white/80 text-[var(--color-text)] dark:border-[#29404D] dark:bg-[#0B131A]/70'}`}>{emoji} {label}</button>)}
           </div>
           <div className="rounded-xl bg-white/85 p-3 dark:bg-[#0B131A]/70">
             <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{isEn ? parentNeedContent.promptEn : parentNeedContent.promptAr}</p>
-            <div className="mt-3 flex items-center justify-between gap-2"><p className="text-[10px] font-black text-orange-800 dark:text-orange-200">{isEn ? 'A 3-step reset' : 'وقفة من ٣ خطوات'}</p><span className="text-[9px] text-[var(--color-muted)]">{parentResetStep + 1}/3</span></div>
+            <div className="mt-3 flex items-center justify-between gap-2"><p className="text-[12px] font-black text-orange-800 dark:text-orange-200">{isEn ? 'A 3-step reset' : 'وقفة من ٣ خطوات'}</p><span className="text-[12px] text-[var(--color-muted)]">{parentResetStep + 1}/3</span></div>
             <div className="mt-2 grid grid-cols-3 gap-1.5">
-              {(isEn ? ['Pause safely','Name the need','Choose one step'] : ['قف بأمان','سمّي احتياجك','اختار خطوة']).map((label,index) => <button key={label} type="button" aria-pressed={parentResetStep === index} onClick={() => setParentResetStep(index)} className={`min-h-10 rounded-lg px-1.5 py-2 text-[9px] font-extrabold ${parentResetStep === index ? 'bg-orange-600 text-white' : parentResetStep > index ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100' : 'bg-orange-50 text-orange-900 dark:bg-orange-950/30 dark:text-orange-100'}`}>{index+1}. {label}</button>)}
+              {(isEn ? ['Pause safely','Name the need','Choose one step'] : ['قفوا بأمان','سمّوا احتياجكم','اختاروا خطوة']).map((label,index) => <button key={label} type="button" aria-pressed={parentResetStep === index} onClick={() => setParentResetStep(index)} className={`min-h-11 rounded-lg px-1.5 py-2 text-[12px] font-extrabold ${parentResetStep === index ? 'bg-orange-600 text-white' : parentResetStep > index ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100' : 'bg-orange-50 text-orange-900 dark:bg-orange-950/30 dark:text-orange-100'}`}>{index+1}. {label}</button>)}
             </div>
-            <p className="mt-2 text-[10px] leading-relaxed text-[var(--color-muted)]">{parentResetStep === 0 ? (isEn ? 'If the child is with you, first make sure they are in a safe place with a trusted adult before stepping away.' : 'لو الطفل معاكم، اتأكدوا الأول إنه في مكان آمن ومع شخص كبير موثوق قبل ما تبعدوا.') : parentResetStep === 1 ? (isEn ? 'Name the need without judging yourself: rest, listening, help or reassurance.' : 'سمّوا الاحتياج من غير حكم على نفسكم: راحة، استماع، مساعدة أو طمأنة.') : (isEn ? 'Ask for one specific, realistic action. Small support is still support.' : 'اطلبوا مساعدة واحدة محددة وواقعية. المساندة الصغيرة برضه مساندة.')}</p>
-            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setParentResetStep((step) => (step + 1) % 3)} className="min-h-10 rounded-xl bg-orange-700 px-3 py-2 text-[10px] font-extrabold text-white">{isEn ? 'Next step' : 'الخطوة التالية'}</button><button type="button" onClick={() => onAddRoutineTask?.(isEn ? parentNeedContent.taskEn : parentNeedContent.taskAr,'08:00 م',null)} className="min-h-10 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-[10px] font-extrabold text-orange-900 dark:text-orange-100">+ {isEn ? 'Add to family routine' : 'أضف للروتين الأسري'}</button></div>
+            <p className="mt-2 text-[12px] leading-relaxed text-[var(--color-muted)]">{parentResetStep === 0 ? (isEn ? 'If the child is with you, first make sure they are in a safe place with a trusted adult before stepping away.' : 'لو الطفل معاكم، اتأكدوا الأول إنه في مكان آمن ومع شخص كبير موثوق قبل ما تبعدوا.') : parentResetStep === 1 ? (isEn ? 'Name the need without judging yourself: rest, listening, help or reassurance.' : 'سمّوا الاحتياج من غير حكم على نفسكم: راحة، استماع، مساعدة أو طمأنة.') : (isEn ? 'Ask for one specific, realistic action. Small support is still support.' : 'اطلبوا مساعدة واحدة محددة وواقعية. المساندة الصغيرة برضه مساندة.')}</p>
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setParentResetStep((step) => (step + 1) % 3)} className="min-h-11 rounded-xl bg-orange-700 px-3 py-2 text-[12px] font-extrabold text-white">{isEn ? 'Next step' : 'الخطوة اللي بعدها'}</button><button type="button" onClick={() => onAddRoutineTask?.(isEn ? parentNeedContent.taskEn : parentNeedContent.taskAr,'08:00 م',null)} className="min-h-11 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-[12px] font-extrabold text-orange-900 dark:text-orange-100">+ {isEn ? 'Add to family routine' : 'ضيفوا لروتين الأسرة'}</button></div>
           </div>
         </section>
 
@@ -471,7 +471,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'A small map for a calmer home' : 'خريطة صغيرة لبيت أهدى'}</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? 'Notice the load, talk together, then choose one realistic step.' : 'لاحظوا الحمل، اتكلموا سوا، وبعدها اختاروا خطوة واقعية واحدة.'}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? 'Notice the load, talk together, then choose one realistic step.' : 'لاحظوا الحمل، اتكلموا سوا، وبعدها اختاروا خطوة واقعية واحدة.'}</p>
             </div>
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-500/10 text-xl">⚖️</span>
           </div>
@@ -484,12 +484,12 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               <React.Fragment key={step.n}>
                 <div className="min-w-0 rounded-xl border border-white/80 bg-white/80 px-1.5 py-2 text-center shadow-sm dark:border-white/10 dark:bg-white/5">
                   <span className="mx-auto grid h-7 w-7 place-items-center rounded-full bg-rose-500/10 text-sm">{step.icon}</span>
-                  <p className="mt-1 text-[9px] font-black leading-relaxed text-[var(--color-text)] dark:text-white">{isEn ? step.en : step.ar}</p>
+                  <p className="mt-1 text-[12px] font-black leading-relaxed text-[var(--color-text)] dark:text-white">{isEn ? step.en : step.ar}</p>
                 </div>
               </React.Fragment>
             ))}
           </div>
-          <p className="mt-2 text-[9px] text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'A private reflection on this screen only — not saved or sent.' : 'مساحة تفكير خاصة على الشاشة دي فقط — الاختيارات مش محفوظة ولا مُرسلة.'}</p>
+          <p className="mt-2 text-[12px] text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'A private reflection on this screen only — not saved or sent.' : 'مساحة تفكير خاصة على الشاشة دي فقط — الاختيارات مش محفوظة ولا مُرسلة.'}</p>
         </div>
 
         <div className="space-y-2">
@@ -522,17 +522,17 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{householdGuidance}</p>
           <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{coordinationGuidance}</p>
           <button type="button" onClick={() => onAddRoutineTask?.(isEn ? '10-minute parent check-in and task sharing' : 'جلسة تنسيق وراحة للأب والأم لمدة ١٠ دقائق', '08:30 م', null)} className="min-h-[44px] rounded-xl bg-teal-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-teal-800">
-            + {isEn ? 'Add a family check-in to the routine' : 'أضف جلسة تنسيق للأسرة للروتين'}
+            + {isEn ? 'Add a family check-in to the routine' : 'ضيفوا وقت تنسيق للأسرة للروتين'}
           </button>
         </div>
-        <p className="text-[10px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'This is a supportive reflection, not a mental-health assessment or diagnosis. Household answers stay in this screen and are not saved.' : 'دي مساحة مساندة للتفكير، مش تقييم أو تشخيص نفسي. اختيارات البيت هنا لا تُحفظ ولا تُرسل.'}</p>
+        <p className="text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'This is a supportive reflection, not a mental-health assessment or diagnosis. Household answers stay in this screen and are not saved.' : 'دي مساحة مساندة للتفكير، مش تقييم أو تشخيص نفسي. اختيارات البيت هنا لا تُحفظ ولا تُرسل.'}</p>
       </section>
 
       {/* =====================================================================
           2. CHILDREN'S EMOTIONAL WELLBEING BY AGE & DEVELOPMENTAL STAGE
           ===================================================================== */}
       <section
-        className="rounded-3xl border border-sky-300/35 bg-gradient-to-br from-sky-50/75 via-white to-cyan-50/40 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-sky-900/40 dark:from-[#172D3A] dark:via-[#101F2B] dark:to-[#101D26]"
+        className="rounded-[22px] border border-sky-300/35 bg-gradient-to-br from-sky-50/75 via-white to-cyan-50/40 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-sky-900/40 dark:from-[#172D3A] dark:via-[#101F2B] dark:to-[#101D26]"
         data-testid="child-emotional-checkin"
       >
         <div className="flex items-start gap-3">
@@ -559,8 +559,8 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             {activeKid && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">{locText(activeKid.name, language)} · {ageLabel || (isEn ? 'Age not recorded' : 'لسه مسجلتوش عمره')}</p>
-                  <span className="text-[10px] font-bold text-[var(--color-muted)]">{isEn ? 'Private child record' : 'بيتسجل في ملف الطفل'}</span>
+                  <p className="text-xs font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">{locText(activeKid.name, language)} · {ageLabel || (isEn ? 'Age not recorded' : 'لسه ما سجلتوش عمره')}</p>
+                  <span className="text-[11px] font-bold text-[var(--color-muted)]">{isEn ? 'Saved in this child’s profile' : 'بيتسجل في ملف الطفل'}</span>
                 </div>
 
                 <div
@@ -580,26 +580,26 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
 
                 {activeMood && (
                   <div data-testid="child-co-regulation-practice" className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-50/80 via-white to-sky-50/70 p-3 dark:from-[#132B35] dark:via-[#101D26] dark:to-[#172D3A]">
-                    <div className="flex items-start justify-between gap-2"><div><p className="text-[10px] font-black text-cyan-900 dark:text-cyan-200">{isEn ? 'CALMING HELP FOR EVERY AGE' : 'إزاي نساعد الطفل يهدأ حسب سنه'}</p><h4 className="mt-1 text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'How can I help my child right now?' : 'أساعد طفلي إزاي دلوقتي؟'}</h4></div><span className="text-xl">🫶</span></div>
+                    <div className="flex items-start justify-between gap-2"><div><p className="text-[12px] font-black text-cyan-900 dark:text-cyan-200">{isEn ? 'CALMING HELP FOR EVERY AGE' : 'إزاي نساعد الطفل يهدأ حسب سنه'}</p><h4 className="mt-1 text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'How can I help my child right now?' : 'أساعد طفلي إزاي دلوقتي؟'}</h4></div><span className="text-xl">🫶</span></div>
                     <div className="mt-3 grid grid-cols-3 gap-1.5">
-                      {childRegulationPlan.map((step,index) => <button key={step} type="button" aria-pressed={childSupportStep === index} onClick={() => setChildSupportStep(index)} className={`min-h-[54px] rounded-xl border px-2 py-2 text-start text-[9px] font-extrabold leading-relaxed ${childSupportStep === index ? 'border-cyan-600 bg-cyan-100 text-cyan-950 dark:bg-cyan-900/40 dark:text-cyan-100' : 'border-cyan-200/70 bg-white/80 text-[var(--color-text)] dark:border-cyan-900/60 dark:bg-[#0B131A]/60 dark:text-slate-200'}`}>{index+1}. {isEn ? ['Notice','Connect','Support'][index] : ['لاحظ','اتواصل','اسند'][index]}</button>)}
+                      {childRegulationPlan.map((step,index) => <button key={step} type="button" aria-pressed={childSupportStep === index} onClick={() => setChildSupportStep(index)} className={`min-h-[54px] rounded-xl border px-2 py-2 text-start text-[12px] font-extrabold leading-relaxed ${childSupportStep === index ? 'border-cyan-600 bg-cyan-100 text-cyan-950 dark:bg-cyan-900/40 dark:text-cyan-100' : 'border-cyan-200/70 bg-white/80 text-[var(--color-text)] dark:border-cyan-900/60 dark:bg-[#0B131A]/60 dark:text-slate-200'}`}>{index+1}. {isEn ? ['Notice','Connect','Support'][index] : ['لاحظ','اتواصل','اسند'][index]}</button>)}
                     </div>
                     <p className="mt-2 rounded-xl bg-white/85 p-3 text-[11px] font-bold leading-relaxed text-[var(--color-text)] dark:bg-[#0B131A]/70 dark:text-[#E2E8F0]">{childRegulationPlan[childSupportStep]}</p>
-                    <button type="button" onClick={() => onAddRoutineTask?.(isEn ? '10-minute calm connection and co-regulation with child' : '١٠ دقائق تواصل وتهدئة مشتركة مع الطفل', '05:30 م', activeKid?.id ?? null)} className="mt-2 min-h-[42px] rounded-xl bg-cyan-800 px-3 py-2 text-[10px] font-extrabold text-white hover:bg-cyan-900">+ {isEn ? 'Add a calm connection moment' : 'ضيفوا وقت هادي مع طفلكم للروتين'}</button>
-                    <p className="mt-2 text-[9px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Follow the child’s cues and safety needs. Never force touch, eye contact, breathing exercises or talking.' : 'خدوا بالكم من إشارات طفلكم وراحته. ما تجبروهوش على الحضن أو النظر في العين أو التنفس بطريقة معينة أو الكلام.'}</p>
+                    <button type="button" onClick={() => onAddRoutineTask?.(isEn ? '10-minute calm connection and co-regulation with child' : '١٠ دقائق تواصل وتهدئة مشتركة مع الطفل', '05:30 م', activeKid?.id ?? null)} className="mt-2 min-h-11 rounded-xl bg-cyan-800 px-3 py-2 text-[12px] font-extrabold text-white hover:bg-cyan-900">+ {isEn ? 'Add a calm connection moment' : 'ضيفوا وقت هادي مع طفلكم للروتين'}</button>
+                    <p className="mt-2 text-[12px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Follow the child’s cues and safety needs. Never force touch, eye contact, breathing exercises or talking.' : 'خدوا بالكم من إشارات طفلكم وراحته. ما تجبروهوش على الحضن أو النظر في العين أو التنفس بطريقة معينة أو الكلام.'}</p>
                   </div>
                 )}
                 {activeMood && (
                   <div data-testid="child-emotion-path" className="rounded-2xl border border-sky-500/20 bg-gradient-to-r from-sky-50/90 via-white to-cyan-50/80 p-3 dark:from-[#172D3A] dark:via-[#101D26] dark:to-[#102B36]">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-black text-sky-950 dark:text-sky-100">{isEn ? 'From feeling to connection' : 'نفهم إحساسه ونقرب منه'}</p>
-                      <span className="rounded-full bg-sky-600/10 px-2 py-1 text-[10px] font-black text-sky-800 dark:text-sky-200">{activeMood.emoji} {isEn ? activeMood.labelEn : activeMood.labelAr}</span>
+                      <span className="rounded-full bg-sky-600/10 px-2 py-1 text-[11px] font-black text-sky-800 dark:text-sky-200">{activeMood.emoji} {isEn ? activeMood.labelEn : activeMood.labelAr}</span>
                     </div>
                     <div className="mt-3 grid grid-cols-4 gap-1.5">
                       {(isEn ? ['Notice', 'Name', 'Listen', 'Support'] : ['لاحظ', 'سمّي', 'اسمع', 'اسند']).map((label, index) => (
                         <div key={label} className="min-w-0 text-center">
                           <span className="mx-auto grid h-8 w-8 place-items-center rounded-full border border-sky-500/20 bg-white text-xs font-black text-sky-800 shadow-sm dark:bg-[#0B131A] dark:text-sky-200">{index + 1}</span>
-                          <p className="mt-1 text-[9px] font-extrabold text-sky-950 dark:text-sky-100">{label}</p>
+                          <p className="mt-1 text-[12px] font-extrabold text-sky-950 dark:text-sky-100">{label}</p>
                         </div>
                       ))}
                     </div>
@@ -648,16 +648,16 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             )}
           </>
         ) : (
-          <p className="rounded-xl bg-white/70 dark:bg-[#0B131A]/60 p-3 text-xs font-bold text-[var(--color-muted)]">{isEn ? 'Add a child profile to start an individual emotional check-in.' : 'أضيفوا ملف طفل لبدء تسجيل مشاعره بشكل مستقل.'}</p>
+          <p className="rounded-xl bg-white/70 dark:bg-[#0B131A]/60 p-3 text-xs font-bold text-[var(--color-muted)]">{isEn ? 'Add a child profile to start an individual emotional check-in.' : 'ضيفوا ملف طفل عشان تبدأوا تسجيل مشاعره لوحده.'}</p>
         )}
-        <p className="text-[10px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'A feelings log is not a diagnosis. If distress lasts, feels severe, or affects safety and daily life, seek help from a qualified professional.' : 'تسجيل المشاعر مش تشخيص. لو طفلك متضايق لفترة طويلة، أو الضيق مأثر على حياته أو أمانه، اطلبوا مساعدة من مختص.'}</p>
+        <p className="text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'A feelings log is not a diagnosis. If distress lasts, feels severe, or affects safety and daily life, seek help from a qualified professional.' : 'تسجيل المشاعر مش تشخيص. لو طفلكم متضايق لفترة طويلة، أو الضيق مأثر على حياته أو أمانه، اطلبوا مساعدة من مختص.'}</p>
       </section>
 
       {/* =====================================================================
           3. POSITIVE PARENTING GUIDANCE & PRACTICAL DAILY ADVICE
           ===================================================================== */}
       <section
-        className="rounded-3xl border border-teal-300/35 bg-gradient-to-br from-teal-50/75 via-white to-emerald-50/40 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-teal-900/40 dark:from-[#122A2B] dark:via-[#101D26] dark:to-[#142430]"
+        className="rounded-[22px] border border-teal-300/35 bg-gradient-to-br from-teal-50/75 via-white to-emerald-50/40 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-teal-900/40 dark:from-[#122A2B] dark:via-[#101D26] dark:to-[#142430]"
         data-testid="positive-parenting-daily-guidance"
       >
         <div className="flex items-start gap-3">
@@ -702,7 +702,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             {isEn ? activePositiveAdvice.adviceEn : activePositiveAdvice.adviceAr}
           </p>
           <div className="rounded-xl bg-teal-500/10 p-3">
-            <p className="text-[10px] font-black text-teal-800 dark:text-teal-200">
+            <p className="text-[12px] font-black text-teal-800 dark:text-teal-200">
               {isEn ? 'Suggested phrase' : 'ممكن تقولوا له'}
             </p>
             <p className="mt-1 text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
@@ -720,7 +720,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             }
             className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-teal-800 transition-colors cursor-pointer"
           >
-            + {isEn ? 'Add practice to daily routine' : 'أضف هذا التطبيق لروتين اليوم'}
+            + {isEn ? 'Add practice to daily routine' : 'ضيفوا الخطوة دي لروتين اليوم'}
           </button>
         </div>
       </section>
@@ -729,7 +729,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           4. HANDLING COMMON PARENTING SITUATIONS (WITH STAGE & INTEREST ADAPTATION)
           ===================================================================== */}
       <section
-        className="rounded-3xl border border-amber-300/35 bg-gradient-to-br from-amber-50/75 via-white to-orange-50/35 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-amber-900/40 dark:from-[#29251D] dark:via-[#1D1B18] dark:to-[#101D26]"
+        className="rounded-[22px] border border-amber-300/35 bg-gradient-to-br from-amber-50/75 via-white to-orange-50/35 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-amber-900/40 dark:from-[#29251D] dark:via-[#1D1B18] dark:to-[#101D26]"
         data-testid="parenting-situation-guide"
       >
         <div className="flex items-start gap-3">
@@ -768,15 +768,15 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             </div>
           </div>
           <div className="rounded-lg bg-amber-500/10 p-3">
-            <p className="text-[10px] font-black text-amber-800 dark:text-amber-200">{isEn ? 'A phrase you can use' : 'جملة ممكن تقولوها'}</p>
+            <p className="text-[12px] font-black text-amber-800 dark:text-amber-200">{isEn ? 'A phrase you can use' : 'جملة ممكن تقولوها'}</p>
             <p className="mt-1 text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">{isEn ? scenario.phraseEn : scenario.phraseAr}</p>
           </div>
           <div>
-            <p className="text-[10px] font-black text-rose-700 dark:text-rose-300">{isEn ? 'Try to avoid' : 'حاولوا تتجنبوا'}</p>
+            <p className="text-[12px] font-black text-rose-700 dark:text-rose-300">{isEn ? 'Try to avoid' : 'حاولوا تتجنبوا'}</p>
             <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? scenario.avoidEn : scenario.avoidAr}</p>
           </div>
           <div>
-            <p className="text-[10px] font-black text-teal-800 dark:text-teal-200">{isEn ? 'When to seek extra support' : 'إمتى نطلب دعم متخصص؟'}</p>
+            <p className="text-[12px] font-black text-teal-800 dark:text-teal-200">{isEn ? 'When to seek extra support' : 'إمتى نطلب دعم متخصص؟'}</p>
             <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? scenario.seekEn : scenario.seekAr}</p>
           </div>
           <button
@@ -790,7 +790,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             }
             className="min-h-[44px] rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-amber-800 transition-colors cursor-pointer"
           >
-            + {isEn ? 'Add preventive step to routine' : 'أضف خطوة وقائية للروتين'}
+            + {isEn ? 'Add preventive step to routine' : 'ضيفوا خطوة وقائية للروتين'}
           </button>
         </div>
       </section>
@@ -799,11 +799,11 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           5. FAMILY COMMUNICATION & BONDING RITUALS
           ===================================================================== */}
       <section
-        className="rounded-3xl border border-indigo-300/35 bg-gradient-to-br from-indigo-50/75 via-white to-sky-50/40 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-indigo-900/40 dark:from-[#1B1F38] dark:via-[#101D26] dark:to-[#142430]"
+        className="rounded-[22px] border border-sky-300/35 bg-gradient-to-br from-sky-50/75 via-white to-sky-50/40 p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.32)] space-y-4 dark:border-sky-900/40 dark:from-[#122A33] dark:via-[#101D26] dark:to-[#142430]"
         data-testid="family-bonding-communication-hub"
       >
         <div className="flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-500/12 text-2xl">🤝</span>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-500/12 text-2xl">🤝</span>
           <div className="min-w-0">
             <h3 className="text-sm font-black text-[var(--color-text)] dark:text-white">
               {isEn ? 'Family Time Together' : 'وقت حلو يجمع الأسرة'}
@@ -824,9 +824,9 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               data-testid={`family-bonding-mode-${ritual.id}`}
               aria-pressed={selectedBondingMode === ritual.id}
               onClick={() => setSelectedBondingMode(ritual.id)}
-              className={`min-h-[54px] rounded-2xl border px-3 py-2 text-start text-xs font-extrabold shadow-xs transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 cursor-pointer ${
+              className={`min-h-[54px] rounded-2xl border px-3 py-2 text-start text-xs font-extrabold shadow-xs transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 cursor-pointer ${
                 selectedBondingMode === ritual.id
-                  ? 'border-indigo-600 bg-indigo-500/15 text-indigo-900 dark:text-indigo-100'
+                  ? 'border-sky-700 bg-sky-500/15 text-sky-900 dark:text-sky-100'
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'
               }`}
             >
@@ -836,15 +836,15 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           ))}
         </div>
 
-        <div className="rounded-2xl border border-indigo-500/20 bg-white/85 p-3.5 shadow-sm space-y-3 dark:border-[#29404D] dark:bg-[#0B131A]/70">
+        <div className="rounded-2xl border border-sky-500/20 bg-white/85 p-3.5 shadow-sm space-y-3 dark:border-[#29404D] dark:bg-[#0B131A]/70">
           <h4 className="text-sm font-black text-[var(--color-text)] dark:text-white">
             {isEn ? activeBondingRitual.titleEn : activeBondingRitual.titleAr}
           </h4>
           <p className="text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">
             {isEn ? activeBondingRitual.descriptionEn : activeBondingRitual.descriptionAr}
           </p>
-          <div className="rounded-xl bg-indigo-500/10 p-3">
-            <p className="text-[10px] font-black text-indigo-800 dark:text-indigo-200">
+          <div className="rounded-xl bg-sky-500/10 p-3">
+            <p className="text-[12px] font-black text-sky-800 dark:text-sky-200">
               {isEn ? 'Start with these words' : 'ابدأوا الحوار بالجملة دي'}
             </p>
             <p className="mt-1 text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
@@ -860,7 +860,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                 activeKid?.id ?? null
               )
             }
-            className="min-h-[44px] rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-indigo-800 transition-colors cursor-pointer"
+            className="min-h-[44px] rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-sky-800 transition-colors cursor-pointer"
           >
             + {isEn ? 'Add family time to routine' : 'ضيفوا وقتكم الحلو لروتين الأسرة'}
           </button>

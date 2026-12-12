@@ -26,7 +26,7 @@ export const InternalVideoFeed: React.FC<InternalVideoFeedProps> = ({ language =
     let active = true;
     const load = async () => {
       if (!supabaseClient) {
-        if (active) { setError(en ? 'Media service is unavailable.' : 'خدمة الوسائط غير متاحة حاليًا.'); setLoading(false); }
+        if (active) { setError(en ? 'Media is not available right now.' : 'الميديا مش متاحة دلوقتي.'); setLoading(false); }
         return;
       }
       setLoading(true);
@@ -55,12 +55,12 @@ export const InternalVideoFeed: React.FC<InternalVideoFeedProps> = ({ language =
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#06151D] via-[#08232D]/90 to-[#0B2530]/65" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="max-w-md">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[9px] font-black text-teal-100"><Film size={12}/>{en ? 'FAMILY VIDEO SPACE' : 'مساحة فيديوهات الأسرة'}</span>
-          <p className="mt-2 text-sm font-black">{en ? 'Your next family watch is waiting here' : 'لحظات المشاهدة العائلية هتلاقوها هنا'}</p>
-          <p className="mt-1 text-[10px] leading-5 text-white/75">{en ? 'New approved videos will appear automatically. Explore the library in the meantime.' : 'الفيديوهات الجديدة هتظهر تلقائيًا بعد اعتمادها. تقدروا تستكشفوا مكتبة الوسائط دلوقتي.'}</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-black text-teal-100"><Film size={12}/>{en ? 'FAMILY VIDEO SPACE' : 'مساحة فيديوهات الأسرة'}</span>
+          <p className="mt-2 text-sm font-black">{en ? 'No videos here yet' : 'لسه مفيش فيديوهات هنا'}</p>
+          <p className="mt-1 text-[11px] leading-5 text-white/75">{en ? 'Have a look through the media library in the meantime.' : 'شوفوا مكتبة الميديا على ما الفيديوهات تتوفر هنا.'}</p>
         </div>
         <button type="button" onClick={onOpenLibrary} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-300 px-4 py-2 text-xs font-black text-[#06242A] transition hover:bg-teal-200">
-          <Play size={14}/>{en ? 'Open media library' : 'افتح مكتبة الوسائط'} {en ? <ArrowUpRight size={14}/> : <ArrowUpLeft size={14}/>}
+          <Play size={14}/>{en ? 'Open the media library' : 'افتحوا مكتبة الميديا'} {en ? <ArrowUpRight size={14}/> : <ArrowUpLeft size={14}/>}
         </button>
       </div>
     </div>
@@ -73,8 +73,8 @@ export const InternalVideoFeed: React.FC<InternalVideoFeedProps> = ({ language =
           <InternalVideoPlayer storagePath={item.storage_path} posterPath={item.poster_path} title={item.title} language={language}/>
           <div className="px-1 pb-1 pt-3">
             <h3 className="break-words text-sm font-extrabold leading-6 text-white">{item.title}</h3>
-            {item.description && <p className="mt-1 break-words text-[10px] leading-5 text-white/65">{item.description}</p>}
-            <span className="mt-2 inline-block rounded-full bg-white/10 px-2 py-1 text-[9px] font-bold text-teal-100">{item.category}</span>
+            {item.description && <p className="mt-1 break-words text-[11px] leading-5 text-white/65">{item.description}</p>}
+            <span className="mt-2 inline-block rounded-full bg-white/10 px-2 py-1 text-[11px] font-bold text-teal-100">{item.category}</span>
           </div>
         </article>
       ))}

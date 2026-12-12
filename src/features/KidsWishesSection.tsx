@@ -59,7 +59,7 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
       >
         <div className="image-card-glass-panel rounded-xl p-3 flex-1 flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5 text-start">
-            <span className="image-card-badge px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums">
+            <span className="image-card-badge px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums">
               {state.wishes.length} {isEn ? 'Saved Wishes' : 'أمنيات مسجلة'}
             </span>
             <h2 className="image-card-title text-sm sm:text-base font-extrabold leading-snug">
@@ -83,7 +83,8 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
         <button
           type="button"
           onClick={() => setWishKidTab('all')}
-          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out whitespace-nowrap cursor-pointer ${
+          aria-pressed={wishKidTab === 'all'}
+          className={`min-h-11 px-3.5 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out whitespace-nowrap cursor-pointer ${
             wishKidTab === 'all'
               ? 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] shadow-xs'
               : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -96,7 +97,8 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
             key={k.id}
             type="button"
             onClick={() => setWishKidTab(String(k.id))}
-            className={`min-h-[38px] px-3.5 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+            aria-pressed={wishKidTab === String(k.id)}
+            className={`min-h-11 px-3.5 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
               wishKidTab === String(k.id)
                 ? 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] shadow-xs'
                 : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -155,7 +157,7 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
                     </span>
                   }
                   bodyContent={
-                    <div className="w-full h-2.5 rounded-full bg-white dark:bg-[#142430] overflow-hidden border border-pink-100 dark:border-[#1E3646]">
+                    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog} aria-label={isEn ? `Wish progress: ${locText(w.name, lang)}` : `تقدم الأمنية: ${locText(w.name, lang)}`} className="w-full h-2.5 rounded-full bg-white dark:bg-[#142430] overflow-hidden border border-pink-100 dark:border-[#1E3646]">
                       <div
                         className="h-full rounded-full transition-all duration-300 ease-in-out"
                         style={{
@@ -170,14 +172,16 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => onUpdateWishProgress(w.id, 15)}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+                        aria-label={`${isEn ? 'Add 15% progress to' : 'إضافة 15% لتقدم'} ${locText(w.name, lang)}`}
+                        className="min-h-11 px-2.5 py-1 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
                       >
                         +15%
                       </button>
                       <button
                         type="button"
                         onClick={() => onToggleWishReserve(w.id)}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+                        aria-pressed={w.reserved}
+                        className="min-h-11 px-2.5 py-1 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
                       >
                         {w.reserved
                           ? isEn
@@ -194,7 +198,8 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenEditWish(w)}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+                        aria-label={`${isEn ? 'Edit wish' : 'تعديل الأمنية'} ${locText(w.name, lang)}`}
+                        className="min-h-11 px-2.5 py-1 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
                       >
                         {isEn ? 'Edit' : 'تعديل'}
                       </button>
@@ -202,7 +207,7 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
                         type="button"
                         onClick={() => onDeleteWish(w.id)}
                         aria-label={`${isEn ? 'Delete wish' : 'حذف الأمنية'} ${locText(w.name, lang)}`}
-                        className="min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+                        className="min-h-11 min-w-11 px-2.5 py-1 rounded-xl text-xs font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
                       >
                         ×
                       </button>
@@ -248,7 +253,8 @@ export const KidsWishesSection: React.FC<KidsWishesSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onQuickAddWish(idea.title, idea.egp, idea.sar, idea.emoji)}
-                      className="min-h-[34px] px-3 py-1 rounded-xl text-xs font-extrabold bg-[#FF8C61] hover:bg-[#e86a3d] text-white whitespace-nowrap transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+                      aria-label={`${isEn ? 'Add gift idea' : 'إضافة فكرة الهدية'}: ${locText(idea.title, lang)}`}
+                      className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold bg-[#FF8C61] hover:bg-[#e86a3d] text-[#431407] whitespace-nowrap transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
                     >
                       {isEn ? '+ Add' : '+ أضف'}
                     </button>

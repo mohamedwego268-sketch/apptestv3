@@ -256,7 +256,7 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
       <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] border border-white/15 bg-[#F8FCFB] p-4 text-slate-900 shadow-2xl dark:bg-[#10212A] dark:text-white sm:rounded-[2rem] sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <span className="text-[10px] font-black tracking-widest text-teal-700 dark:text-teal-300">{isEn ? 'PARENT + CHILD MODE' : 'وقت حلو مع طفلك'}</span>
+            <span className="text-[11px] font-black tracking-widest text-teal-700 dark:text-teal-300">{isEn ? 'PARENT + CHILD MODE' : 'وقت حلو مع طفلك'}</span>
             <h2 id="nekbaar-guided-activity-title" className="mt-1 text-lg font-black">{activity.title}</h2>
           </div>
           <button type="button" onClick={() => setSoundEnabled((value) => !value)} aria-pressed={soundEnabled} aria-label={isEn ? 'Toggle sound effects' : 'تشغيل أو إيقاف صوت التفاعل'} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition ${soundEnabled ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-white'}`}><span aria-hidden="true">{soundEnabled ? '🔊' : '🔈'}</span></button>
@@ -272,8 +272,8 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
         ) : (
           <>
             <div className="mb-4 grid grid-cols-2 gap-2">
-              <div className="rounded-2xl bg-teal-50 p-3 dark:bg-teal-400/10"><span className="text-[10px] font-bold text-teal-800 dark:text-teal-200">{isEn ? 'TIME TOGETHER' : 'وقت التجربة'}</span><p className="mt-1 flex items-center gap-1.5 text-lg font-black tabular-nums"><Clock3 size={17} /> {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</p></div>
-              <div className="rounded-2xl bg-violet-50 p-3 dark:bg-violet-400/10"><span className="text-[10px] font-bold text-violet-800 dark:text-violet-200">{isEn ? 'SUGGESTED TIME' : 'الوقت المقترح'}</span><p className="mt-1 text-lg font-black">{plan.minutes} {isEn ? 'min' : 'دقيقة'}</p></div>
+              <div className="rounded-2xl bg-teal-50 p-3 dark:bg-teal-400/10"><span className="text-[12px] font-bold text-teal-800 dark:text-teal-200">{isEn ? 'TIME TOGETHER' : 'وقت التجربة'}</span><p className="mt-1 flex items-center gap-1.5 text-lg font-black tabular-nums"><Clock3 size={17} /> {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}</p></div>
+              <div className="rounded-2xl bg-teal-50 p-3 dark:bg-teal-400/10"><span className="text-[12px] font-bold text-teal-800 dark:text-teal-200">{isEn ? 'SUGGESTED TIME' : 'الوقت المقترح'}</span><p className="mt-1 text-lg font-black">{plan.minutes} {isEn ? 'min' : 'دقيقة'}</p></div>
             </div>
             <div className="mb-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-300/15 dark:bg-teal-400/10">
               <p className="text-[11px] font-black text-teal-950 dark:text-teal-100">{isEn ? 'Made for your child’s age' : 'النشاط مناسب لسن طفلك'}</p>
@@ -290,25 +290,25 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
               <span className="text-3xl">{['🤝', '🌱', '✨'][step]}</span>
               <h3 className="mt-3 text-xl font-black">{plan.steps[step].title}</h3>
               <p className="mt-2 text-sm leading-7 text-white/85">{plan.steps[step].prompt}</p>
-              <p className="mt-3 text-[10px] font-bold text-teal-100/75">{ageGuidance}</p>
+              <p className="mt-3 text-[12px] font-bold text-teal-100">{ageGuidance}</p>
             </div>
             {step === 1 && (
-              <section className="mt-3 rounded-2xl border border-violet-200 bg-violet-50/80 p-3 dark:border-violet-300/15 dark:bg-violet-400/10" aria-label={isEn ? 'Choose a mini game' : 'اختاروا تحديًا صغيرًا'}>
+              <section className="mt-3 rounded-2xl border border-teal-200 bg-teal-50/80 p-3 dark:border-teal-300/15 dark:bg-teal-400/10" aria-label={isEn ? 'Choose a mini game' : 'اختاروا تحديًا صغيرًا'}>
                 <div className="mb-2 flex items-center gap-2">
-                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-violet-200 text-lg dark:bg-violet-300/15">🎲</span>
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal-200 text-lg dark:bg-teal-300/15">🎲</span>
                   <div>
-                    <p className="text-xs font-black text-violet-950 dark:text-violet-100">{isEn ? 'Pick a playful mini-challenge' : 'اختاروا لعبة صغيرة'}</p>
-                    <p className="text-[10px] text-violet-800/80 dark:text-violet-200/80">{isEn ? 'No right or wrong answers — just do it together.' : 'مفيش صح وغلط.. اختاروا اللي يعجبكم وجربوه سوا.'}</p>
+                    <p className="text-xs font-black text-teal-950 dark:text-teal-100">{isEn ? 'Pick a playful mini-challenge' : 'اختاروا لعبة صغيرة'}</p>
+                    <p className="text-[12px] text-teal-800 dark:text-teal-200">{isEn ? 'No right or wrong answers — just do it together.' : 'مفيش صح وغلط.. اختاروا اللي يعجبكم وجربوه سوا.'}</p>
                   </div>
                 </div>
                 <div className="grid gap-2">
                   {(isEn ? challenges.en : challenges.ar).map((challenge, index) => (
-                    <button key={challenge} type="button" aria-pressed={chosenChallenge === challenge} onClick={() => { setChosenChallenge(challenge); playCue(); }} className={`min-h-11 rounded-xl border px-3 py-2 text-start text-xs font-bold transition ${chosenChallenge === challenge ? 'border-violet-500 bg-violet-200 text-violet-950 dark:bg-violet-300/20 dark:text-white' : 'border-violet-200 bg-white/80 text-slate-700 hover:border-violet-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-100'}`}>
-                      <span className="me-2 inline-grid h-6 w-6 place-items-center rounded-lg bg-violet-100 text-[10px] font-black text-violet-800 dark:bg-white/10 dark:text-violet-100">{index + 1}</span>{challenge}
+                    <button key={challenge} type="button" aria-pressed={chosenChallenge === challenge} onClick={() => { setChosenChallenge(challenge); playCue(); }} className={`min-h-11 rounded-xl border px-3 py-2 text-start text-xs font-bold transition ${chosenChallenge === challenge ? 'border-teal-700 bg-teal-200 text-teal-950 dark:bg-teal-300/20 dark:text-white' : 'border-teal-200 bg-white/80 text-slate-700 hover:border-teal-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-100'}`}>
+                      <span className="me-2 inline-grid h-6 w-6 place-items-center rounded-lg bg-teal-100 text-[11px] font-black text-teal-800 dark:bg-white/10 dark:text-teal-100">{index + 1}</span>{challenge}
                     </button>
                   ))}
                 </div>
-                {chosenChallenge && <p aria-live="polite" className="mt-2 rounded-xl bg-white/80 px-3 py-2 text-[11px] font-black text-violet-900 dark:bg-white/10 dark:text-violet-100">{isEn ? 'Your mission:' : 'مهمتكم:'} {chosenChallenge} ✨</p>}
+                {chosenChallenge && <p aria-live="polite" className="mt-2 rounded-xl bg-white/80 px-3 py-2 text-[11px] font-black text-teal-900 dark:bg-white/10 dark:text-teal-100">{isEn ? 'Your mission:' : 'مهمتكم:'} {chosenChallenge} ✨</p>}
               </section>
             )}
             {step === plan.steps.length - 1 && (
@@ -335,15 +335,15 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
                   rows={2}
                   maxLength={400}
                   placeholder={isEn ? 'What did your child enjoy or discover?' : 'إيه اللي استمتع بيه طفلك أو اكتشفه؟'}
-                  className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15 dark:border-white/10 dark:bg-white/5"
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/40 dark:border-white/10 dark:bg-white/5"
                 />
               </label>
             )}
             <div className="mt-4 flex gap-2">
-              <button type="button" disabled={step === 0} onClick={() => setStep((value) => Math.max(0, value - 1))} className="grid min-h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 disabled:opacity-30 dark:border-white/10">{isEn ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}</button>
+              <button type="button" aria-label={isEn ? 'Previous step' : 'الخطوة اللي فاتت'} disabled={step === 0} onClick={() => setStep((value) => Math.max(0, value - 1))} className="grid min-h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 disabled:opacity-30 dark:border-white/10">{isEn ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}</button>
               {step < plan.steps.length - 1 ? <button type="button" onClick={() => { setStep((value) => Math.min(plan.steps.length - 1, value + 1)); playCue(); }} className="min-h-12 flex-1 rounded-xl bg-teal-600 px-4 py-3 text-sm font-black text-white transition hover:bg-teal-500">{isEn ? 'Next step →' : 'خلصنا الخطوة.. نكمل ←'}</button> : <button type="button" disabled={saving} onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white transition hover:bg-emerald-500 disabled:opacity-60">{saving ? (isEn ? 'Saving…' : 'جارٍ حفظ اللحظة…') : (isEn ? 'We did it — save our moment ✓' : 'خلصنا.. سجّلوا اللحظة دي ✓')}</button>}
             </div>
-            <p className="mt-3 text-center text-[10px] leading-5 text-slate-500 dark:text-slate-400">{plan.reflection}</p>
+            <p className="mt-3 text-center text-[12px] leading-5 text-slate-500 dark:text-slate-400">{plan.reflection}</p>
           </>
         )}
       </div>

@@ -113,7 +113,7 @@ export const SIX_FAMILY_ROLES: SixFamilyRolePreset[] = [
     emoji: '👵🏻',
     sideAr: 'العائلة الممتدة',
     category: 'grandparent',
-    badgeColor: 'bg-purple-100 text-purple-900 border-purple-300',
+    badgeColor: 'bg-orange-100 text-orange-900 border-orange-300',
     defaultPerms: {
       profile: true,
       routine: true,
@@ -412,11 +412,12 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       return;
     }
     setOtpRequested(true);
+    // صادق: لسه مفيش إرسال فعلي لرمز SMS هنا — التدفق تجريبي لحد ما يتفعّل الإرسال.
     setVerificationMsg({
       type: 'ok',
       text: isEn
-        ? `Verification code sent to ${check.fullInternational}.`
-        : `تم إرسال رمز التحقق إلى ${check.fullInternational}.`,
+        ? `Phone number looks valid (${check.fullInternational}). Sending a verification code is not enabled yet — this step is a trial, so no code was sent.`
+        : `رقم الهاتف شكله سليم (${check.fullInternational}). إرسال رمز التحقق لسه مش مفعّل — الخطوة دي تجريبية، ومفيش رمز اتبعت.`,
     });
   };
 
@@ -433,8 +434,8 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       setVerificationMsg({
         type: 'err',
         text: isEn
-          ? 'Please enter the verification code sent via Supabase Auth.'
-          : 'يرجى إدخال رمز التحقق المرسل عبر خدمة المصادقة.',
+          ? 'Please enter a verification code if you have one. Code sending is not enabled yet, so no code was sent from here.'
+          : 'من فضلك أدخل رمز التحقق لو معاك واحد. إرسال الرمز لسه مش مفعّل، فمفيش رمز اتبعت من هنا.',
       });
       return;
     }
@@ -481,8 +482,8 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
     setVerificationMsg({
       type: 'ok',
       text: isEn
-        ? '✅ Identity verified via Supabase Auth!'
-        : '✅ تم توثيق الهوية بنجاح عبر Supabase Auth!',
+        ? '✅ Your identity is confirmed.'
+        : '✅ تم تأكيد هويتك.',
     });
   };
 
@@ -567,7 +568,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       if (!onCreateCoParentInvitation) {
         setInvFeedback({
           type: 'err',
-          text: isEn ? 'Secure family invitations are unavailable right now.' : 'خدمة دعوات ربط حساب الوالدين غير متاحة حاليًا.',
+          text: isEn ? 'Family invitations are unavailable right now.' : 'دعوات ربط حساب الوالدين مش متاحة دلوقتي.',
         });
         return;
       }
@@ -580,7 +581,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       if (!cloudResult.success) {
         setInvFeedback({
           type: 'err',
-          text: cloudResult.error || (isEn ? 'Could not create the secure invitation.' : 'تعذر إنشاء دعوة الربط الآمنة.'),
+          text: cloudResult.error || (isEn ? 'Could not create the invitation.' : 'ما قدرناش نعمل دعوة الربط.'),
         });
         return;
       }
@@ -615,8 +616,8 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       type: 'ok',
       text: isCoParent
         ? isEn
-          ? `Secure invitation created for ${cleanInvEmail}. The other parent must sign up and verify this exact email to join your family space.`
-          : `تم إنشاء دعوة ربط آمنة للبريد ${cleanInvEmail}. يجب على ولي الأمر التسجيل وتأكيد نفس البريد للانضمام إلى مساحة الأسرة.`
+          ? `Invitation created for ${cleanInvEmail}. The other parent needs to sign up and confirm this exact email to join your family space.`
+          : `اتعملت دعوة ربط للبريد ${cleanInvEmail}. لازم ولي الأمر يسجّل ويأكّد نفس البريد عشان ينضم لمساحة الأسرة.`
         : isEn
           ? `Invitation created for ${preset.labelEn}.`
           : `تم إنشاء الدعوة بصفة (${preset.labelAr}) بنجاح.`,
@@ -629,10 +630,10 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           MODULE 2A: FAMILY ACCOUNT INTEGRATION (QR CODE + INVITE LINK + MANUAL CODE)
           Flow: User A (Dad) generates QR -> User B (Mom / Family) scans -> Joins!
           ==================================================================== */}
-      <div className="rounded-[20px] border border-teal-200/90 bg-gradient-to-br from-teal-50/90 via-white to-purple-50/70 p-4 sm:p-5 space-y-4 shadow-2xs">
+      <div className="rounded-[20px] border border-teal-200/90 bg-gradient-to-br from-teal-50/90 via-white to-orange-50/70 p-4 sm:p-5 space-y-4 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-teal-100 text-teal-900">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-100 text-teal-900">
               📲 {isEn ? 'Family Invitations & Account Linking' : 'دعوات الأسرة وربط الحسابات (QR · رابط · رمز)'}
             </span>
             <h2 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] mt-1">
@@ -646,7 +647,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             <button
               type="button"
               onClick={() => setQrMode('generate')}
-              className={`min-h-[28px] px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
+              className={`min-h-11 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
                 qrMode === 'generate'
                   ? 'bg-teal-700 text-white shadow-2xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -657,7 +658,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             <button
               type="button"
               onClick={() => setQrMode('scan')}
-              className={`min-h-[28px] px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
+              className={`min-h-11 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
                 qrMode === 'scan'
                   ? 'bg-[var(--color-accent)] text-white shadow-2xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -679,7 +680,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           >
             <div className="shrink-0 text-center space-y-1.5">
               <FamilyQrCodeSvg code={familyInviteCode} />
-              <div className="text-[10.5px] font-extrabold text-teal-900 dark:text-[#2DD4BF] tabular-nums">
+              <div className="text-[11px] font-extrabold text-teal-900 dark:text-[#2DD4BF] tabular-nums">
                 {familyInviteCode}
               </div>
             </div>
@@ -692,7 +693,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
               {/* Manual Code Box */}
               <div className="rounded-xl bg-teal-50/80 dark:bg-[#142430] border border-teal-200 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-[10px] font-bold text-[var(--color-muted)]">
+                  <div className="text-[11px] font-bold text-[var(--color-muted)]">
                     {isEn ? 'Manual Family Code' : 'كود الربط اليدوي للأسرة'}
                   </div>
                   <div dir="ltr" className="text-xs font-mono font-extrabold text-teal-950 dark:text-[#F8FAFC] tracking-wider">
@@ -709,7 +710,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                         isEn ? 'Manual family code copied' : 'تم نسخ الكود اليدوي بنجاح'
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#101D26] border border-teal-200 dark:border-[#1E3646] text-[11px] font-extrabold text-teal-900 dark:text-[#A5F3FC] cursor-pointer"
+                    className="min-h-11 px-2.5 py-1 rounded-lg bg-white dark:bg-[#101D26] border border-teal-200 dark:border-[#1E3646] text-[11px] font-extrabold text-teal-900 dark:text-[#A5F3FC] cursor-pointer"
                   >
                     {isEn ? 'Copy Code' : 'نسخ الكود'}
                   </button>
@@ -726,7 +727,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                       setLinkCopiedMsg(msg);
                       onShowToast?.(msg);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-teal-700 text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                    className="min-h-11 px-2.5 py-1 rounded-lg bg-teal-700 text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
                     title={isEn ? 'Generate new QR code' : 'توليد رمز QR جديد'}
                   >
                     <span>🔄</span>
@@ -738,7 +739,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
               {/* Invite Link Box */}
               <div className="rounded-xl bg-slate-50 dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[10px] font-bold text-[var(--color-muted)]">
+                  <div className="text-[11px] font-bold text-[var(--color-muted)]">
                     {isEn ? 'Family Invite Link' : 'رابط دعوة الأسرة'}
                   </div>
                   <div dir="ltr" className="text-[11px] font-mono font-bold text-[var(--color-text)] truncate">
@@ -754,7 +755,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                       isEn ? 'Family invite link copied' : 'تم نسخ الرابط بنجاح — جاهز للمشاركة مع الأسرة'
                     )
                   }
-                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#101D26] border border-[var(--color-border)] dark:border-[#1E3646] text-[11px] font-extrabold text-[var(--color-text)] shrink-0 cursor-pointer"
+                  className="min-h-11 px-2.5 py-1 rounded-lg bg-white dark:bg-[#101D26] border border-[var(--color-border)] dark:border-[#1E3646] text-[11px] font-extrabold text-[var(--color-text)] shrink-0 cursor-pointer"
                 >
                   🔗 {isEn ? 'Copy Link' : 'نسخ الرابط'}
                 </button>
@@ -775,7 +776,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                 <div className="text-xs font-extrabold text-[var(--color-text)]">
                   👩🏻‍💼 {isEn ? 'User B (Mom / Family): Scan QR or Enter Code' : 'المستخدم (ب) الأم أو القريب: امسح الـ QR أو أدخل الكود'}
                 </div>
-                <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-800 text-[10px] font-extrabold">
+                <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-800 text-[11px] font-extrabold">
                   {scannerStatus === 'scanning'
                     ? isEn
                       ? '⏳ Scanning...'
@@ -792,7 +793,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10.5px] font-extrabold text-[var(--color-muted)] mb-1">
+                  <label className="block text-[11px] font-extrabold text-[var(--color-muted)] mb-1">
                     {isEn ? 'Member Name' : 'اسم المنضم للأسرة'}
                   </label>
                   <input
@@ -805,7 +806,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                 </div>
 
                 <div>
-                  <label className="block text-[10.5px] font-extrabold text-[var(--color-muted)] mb-1">
+                  <label className="block text-[11px] font-extrabold text-[var(--color-muted)] mb-1">
                     {isEn ? 'Family Role (6 Roles)' : 'الصفة العائلية (٦ أدوار)'}
                   </label>
                   <select
@@ -851,12 +852,12 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                   onChange={(e) => setManualCodeInput(e.target.value)}
                   placeholder="FS-FAM-8824"
                   aria-label={isEn ? 'Manual Family Code' : 'كود الأسرة اليدوي'}
-                  className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-mono font-bold text-center"
+                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-mono font-bold text-center"
                 />
                 <button
                   type="button"
                   onClick={handleManualCodeJoin}
-                  className="min-h-[36px] shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold whitespace-nowrap"
+                  className="min-h-11 shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold whitespace-nowrap"
                 >
                   🔑 {isEn ? 'Join by Code' : 'ربط بالكود'}
                 </button>
@@ -875,7 +876,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
               <button
                 type="button"
                 onClick={onOpenAddPersonModal}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-white text-[11px] font-extrabold text-[var(--color-text)]"
+                className="min-h-11 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-white text-[11px] font-extrabold text-[var(--color-text)]"
               >
                 + {isEn ? 'Custom Add' : 'إضافة مخصصة'}
               </button>
@@ -933,14 +934,14 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xl">{rolePreset.emoji}</span>
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${rolePreset.badgeColor}`}>
+                    <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${rolePreset.badgeColor}`}>
                       {countInFamily} {isEn ? 'active' : 'مسجل'}
                     </span>
                   </div>
                   <div className="text-xs font-extrabold text-[var(--color-text)]">
                     {isEn ? rolePreset.labelEn : rolePreset.labelAr}
                   </div>
-                  <div className="text-[10px] font-semibold text-[var(--color-muted)] leading-snug">
+                  <div className="text-[11px] font-semibold text-[var(--color-muted)] leading-snug">
                     {rolePreset.defaultPerms.health
                       ? isEn
                         ? 'Full Care + Medical + Routine'
@@ -982,7 +983,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                       setLinkCopiedMsg(
                         isEn
                           ? `✅ Added ${rolePreset.labelEn} with preset permissions!`
-                          : `✅ تمت إضافة دور (${rolePreset.labelAr}) بصلاحياته المعتمدة!`
+                          : `✅ اتضاف دور (${rolePreset.labelAr}) بصلاحياته.`
                       );
                     }
                   }}
@@ -1081,9 +1082,9 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             <button
               type="button"
               onClick={handleRequestOtp}
-              className="min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] cursor-pointer"
+              className="min-h-11 px-3 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] cursor-pointer"
             >
-              🔐 {isEn ? 'Send Verification Code' : 'إرسال رمز التحقق'}
+              🔐 {isEn ? 'Try Verification Code (trial)' : 'تجربة رمز التحقق (تجريبي)'}
             </button>
             {otpRequested && (
               <div className="flex items-center gap-1.5">
@@ -1203,12 +1204,12 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                 value={invPhone}
                 onChange={(e) => setInvPhone(e.target.value)}
                 placeholder={getCountryMetadata(invCountry).phoneRule.exampleLocal}
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-bold tabular-nums"
+                className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-bold tabular-nums"
               />
-              <button type="button" onClick={handlePickPhoneContact} className="mt-1.5 min-h-[38px] w-full rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800">
+              <button type="button" onClick={handlePickPhoneContact} className="mt-1.5 min-h-11 w-full rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800">
                 👥 {isEn ? 'Choose from phone contacts' : 'اختيار من جهات اتصال الهاتف'}
               </button>
-              {contactPickerMessage && <p role="status" className="mt-1 text-[10px] font-semibold text-[var(--color-muted)]">{contactPickerMessage}</p>}
+              {contactPickerMessage && <p role="status" className="mt-1 text-[12px] font-semibold text-[var(--color-muted)]">{contactPickerMessage}</p>}
             </div>
           </div>
 
@@ -1235,7 +1236,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
               {kids.map((k) => (
                 <label
                   key={k.id}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-white text-xs font-extrabold cursor-pointer"
+                  className="min-h-11 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-white text-xs font-extrabold cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -1275,8 +1276,8 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             <div className="text-xs font-extrabold text-[var(--color-text)]">{isEn?invitation.inviterName+' invited you to '+invitation.familyName:'دعاك '+invitation.inviterName+' للانضمام إلى '+invitation.familyName}</div>
             <div className="text-[11px] text-[var(--color-muted)]">{isEn?'Role:':'الصفة:'} {invitation.partnerRole==='mother'?(isEn?'Mother':'الأم'):(isEn?'Father':'الأب')} · {isEn?'Expires:':'تنتهي:'} {new Date(invitation.expiresAt).toLocaleDateString(isEn?'en':'ar')}</div>
             <div className="flex gap-2">
-              <button type="button" disabled={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,true)} className="min-h-[40px] flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{isEn?'Accept & join':'قبول والانضمام'}</button>
-              <button type="button" disabled={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,false)} className="min-h-[40px] flex-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-extrabold text-red-700 disabled:opacity-50">{isEn?'Decline':'رفض الدعوة'}</button>
+              <button type="button" disabled={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,true)} className="min-h-11 flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{isEn?'Accept & join':'قبول والانضمام'}</button>
+              <button type="button" disabled={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,false)} className="min-h-11 flex-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-extrabold text-red-700 disabled:opacity-50">{isEn?'Decline':'رفض الدعوة'}</button>
             </div>
           </div>)}
         </div>
@@ -1314,7 +1315,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                           <span className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
                             {locText(inv.recipientName, language)}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${statusBadge}`}>
+                          <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${statusBadge}`}>
                             {inv.status === 'pending'
                               ? isEn
                                 ? 'Pending'
@@ -1335,7 +1336,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
 
                       <div className="flex items-center gap-1.5">
                         {inv.status === 'pending' && (
-                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-800">
+                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-800">
                             {isEn ? 'Waiting for recipient response' : 'في انتظار رد الطرف المدعو'}
                           </span>
                         )}
@@ -1343,7 +1344,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                           <button
                             type="button"
                             onClick={() => onUpdateInvitationStatus(inv.id, 'revoked')}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-red-200 bg-red-50 text-red-800"
+                            className="min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-red-200 bg-red-50 text-red-800"
                           >
                             {isEn ? 'Revoke' : 'سحب الصلاحية'}
                           </button>
@@ -1401,7 +1402,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                           <div className="text-[11px] font-bold text-[var(--color-muted)]">
                             {locText(person.role, language)} · 👶 {assignedKidsLabel}
                           </div>
-                          <div className="text-[10.5px] font-bold text-teal-900 mt-0.5">
+                          <div className="text-[11px] font-bold text-teal-900 mt-0.5">
                             🔑 {activeScopes.length ? activeScopes.join(' · ') : isEn ? 'No permissions' : 'بدون صلاحيات'}
                           </div>
                         </div>
@@ -1411,7 +1412,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                         <button
                           type="button"
                           onClick={() => onOpenPermModal(person)}
-                          className="min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] bg-white text-[var(--color-text)]"
+                          className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] bg-white text-[var(--color-text)]"
                         >
                           ⚙️ {isEn ? 'Permissions' : 'الصلاحيات'}
                         </button>
@@ -1419,7 +1420,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                           type="button"
                           onClick={() => onDeletePerson(person.id)}
                           aria-label={`حذف ${person.name}`}
-                          className="min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-red-200 bg-white text-red-700"
+                          className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-red-200 bg-white text-red-700"
                         >
                           {isEn ? 'Remove' : 'حذف'}
                         </button>

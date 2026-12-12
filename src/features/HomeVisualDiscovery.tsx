@@ -252,7 +252,6 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
     <section data-testid="home-visual-discovery" dir={isEn ? 'ltr' : 'rtl'} className="space-y-5" aria-label={isEn ? 'Personalized family discovery' : 'اكتشاف محتوى الأسرة المخصص'}>
       <div className="flex items-end justify-between gap-3 px-1">
         <div>
-          <span className="text-[10px] font-black tracking-[0.18em] text-teal-700 dark:text-teal-300">NEKBAAR · DISCOVER</span>
           <h2 className="mt-1 text-xl font-black text-[var(--color-text)] dark:text-white">
             {isEn ? 'A little inspiration for ' + childName : 'يلا نجرب حاجة جديدة مع ' + childName}
           </h2>
@@ -260,23 +259,22 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
             {isEn ? 'Stories, movement and moments chosen around your family.' : 'أفكار بسيطة نعملها سوا، مناسبة لسن طفلك والحاجات اللي بيحبها.'}
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-teal-500/20 bg-teal-500/10 px-3 py-1.5 text-[10px] font-extrabold text-teal-800 dark:text-teal-200">{ageLabel}</span>
+        <span className="shrink-0 rounded-full border border-teal-500/20 bg-teal-500/10 px-3 py-1.5 text-[11px] font-extrabold text-teal-800 dark:text-teal-200">{ageLabel}</span>
       </div>
 
-      <div data-testid="shared-discovery-loop" className="rounded-2xl border border-violet-500/15 bg-gradient-to-br from-violet-50 via-white to-teal-50/70 p-3 dark:from-[#201A39] dark:via-[#17232E] dark:to-[#12333A]">
+      <div data-testid="shared-discovery-loop" className="rounded-2xl border border-teal-500/15 bg-gradient-to-br from-teal-50 via-white to-teal-50/70 p-3 dark:from-[#0F2A2E] dark:via-[#17232E] dark:to-[#12333A]">
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Make it a shared experience' : 'اعملوا الحاجة دي سوا'}</p>
-            <p className="mt-1 text-[10px] text-[var(--color-muted)]">{isEn ? 'You lead, your child explores, and you notice what matters.' : 'اختاروا حاجة، جربوها مع بعض، وبعدها اسألوه انبسط بإيه.'}</p>
+            <p className="mt-1 text-[12px] text-[var(--color-muted)]">{isEn ? 'You lead, your child explores, and you notice what matters.' : 'اختاروا حاجة، جربوها مع بعض، وبعدها اسألوه انبسط بإيه.'}</p>
           </div>
           <span className="text-xl" aria-hidden="true">🪄</span>
         </div>
         <div className="mt-3 grid grid-cols-4 gap-1.5">
-          {(isEn ? [{icon:'🧑‍🤝‍🧑',label:'Together'},{icon:'🎯',label:'Choose'},{icon:'🎨',label:'Explore'},{icon:'💬',label:'Reflect'}] : [{icon:'🧑‍🤝‍🧑',label:'سوا'},{icon:'🎯',label:'اختاروا'},{icon:'🎨',label:'اكتشفوا'},{icon:'💬',label:'احكوا'}]).map((step,index)=>(
-            <div key={step.label} className="min-w-0 rounded-xl border border-violet-500/10 bg-white/80 px-1 py-2 text-center dark:border-white/10 dark:bg-white/5">
+          {(isEn ? [{icon:'🧑‍🤝‍🧑',label:'Together'},{icon:'🎯',label:'Choose'},{icon:'🎨',label:'Explore'},{icon:'💬',label:'Reflect'}] : [{icon:'🧑‍🤝‍🧑',label:'سوا'},{icon:'🎯',label:'اختاروا'},{icon:'🎨',label:'اكتشفوا'},{icon:'💬',label:'احكوا'}]).map((step)=>(
+            <div key={step.label} className="min-w-0 rounded-xl border border-teal-500/10 bg-white/80 px-1 py-2 text-center dark:border-white/10 dark:bg-white/5">
               <span className="block text-base">{step.icon}</span>
-              <span className="mt-1 block text-[9px] font-black text-[var(--color-text)] dark:text-white">{step.label}</span>
-              <span className="mt-0.5 block text-[8px] text-[var(--color-muted)]">{index+1}</span>
+              <span className="mt-1 block text-[11px] font-black text-[var(--color-text)] dark:text-white">{step.label}</span>
             </div>
           ))}
         </div>
@@ -286,15 +284,15 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
         <img src={featured.image} alt={isEn ? featured.titleEn : featured.titleAr} loading="lazy" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#06151D] via-[#06151D]/55 to-black/5" />
         <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-4">
-          <span className="rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-[10px] font-extrabold text-white backdrop-blur-md">{isEn ? featured.tagEn : featured.tagAr}</span>
-          <span className="rounded-full bg-white/15 px-3 py-1.5 text-[10px] font-extrabold text-white backdrop-blur-md">{featured.duration}</span>
+          <span className="rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-md">{isEn ? featured.tagEn : featured.tagAr}</span>
+          <span className="rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-md">{featured.duration}</span>
         </div>
         <div className="absolute inset-x-0 bottom-0 space-y-3 p-5 sm:p-7">
-          <div className="flex items-center gap-2 text-teal-200"><Sparkles size={15} /><span className="text-[10px] font-black tracking-wide">{isEn ? 'PICKED FOR YOUR FAMILY' : 'فكرة ممكن تعجب طفلك'}</span></div>
+          <div className="flex items-center gap-2 text-teal-200"><Sparkles size={15} /><span className="text-[11px] font-black tracking-wide">{isEn ? 'PICKED FOR YOUR FAMILY' : 'فكرة ممكن تعجب طفلك'}</span></div>
           <h3 className="max-w-xl text-2xl font-black leading-tight sm:text-3xl">{isEn ? featured.titleEn : featured.titleAr}</h3>
           <p className="max-w-xl text-sm leading-7 text-white/85">{isEn ? featured.bodyEn : featured.bodyAr}</p>
           {(signals?.recentSharedActivities ?? []).some((entry) => NEXT_ACTIVITY_BY_FAVORITE[entry.activityId ?? ''] === featured.id && (entry.childResponse === 'loved' || entry.childResponse === 'repeat')) && (
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200/50 bg-amber-300/15 px-3 py-1.5 text-[10px] font-black text-amber-50">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200/50 bg-amber-300/15 px-3 py-1.5 text-[11px] font-black text-amber-50">
               <Sparkles size={12} /> {isEn ? 'A next step based on what your child enjoyed' : 'اخترناها عشان طفلك حب تجربة شبهها'}
             </span>
           )}
@@ -316,17 +314,16 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
             <h3 className="text-base font-black text-[var(--color-text)] dark:text-white">{isEn ? 'More to explore' : 'أفكار تانية نجربها'}</h3>
             <p className="mt-1 text-[11px] text-[var(--color-muted)]">{isEn ? 'The mix changes with age, interests and recent activity.' : 'هنقترح أفكار مختلفة حسب سن طفلك والحاجات اللي بيحبها.'}</p>
           </div>
-          <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300">{isEn ? 'For you' : 'مناسب لطفلكم'}</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {supporting.map((story) => (
-            <button key={story.id} type="button" onClick={() => openDestination(story)} className="group overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] text-start shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:border-[#29404D] dark:bg-[#101D26]">
+            <button key={story.id} type="button" onClick={() => openDestination(story)} className="group overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] text-start shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:border-[#29404D] dark:bg-[#101D26]">
               <div className="relative h-40 overflow-hidden bg-slate-900">
                 <img src={story.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                <span className="absolute bottom-3 start-3 rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[10px] font-extrabold text-white backdrop-blur">{story.duration}</span>
+                <span className="absolute bottom-3 start-3 rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur">{story.duration}</span>
               </div>
               <div className="space-y-2 p-3.5">
-                <span className="text-[10px] font-black text-teal-700 dark:text-teal-300">{isEn ? story.tagEn : story.tagAr}</span>
+                <span className="text-[11px] font-black text-teal-700 dark:text-teal-300">{isEn ? story.tagEn : story.tagAr}</span>
                 <h4 className="text-sm font-black leading-6 text-[var(--color-text)] dark:text-white">{isEn ? story.titleEn : story.titleAr}</h4>
                 <p className="line-clamp-3 text-[11px] leading-5 text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? story.bodyEn : story.bodyAr}</p>
               </div>
@@ -335,27 +332,25 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
         </div>
       </div>
 
-      <section className="overflow-hidden rounded-[1.75rem] border border-violet-500/20 bg-gradient-to-br from-[#201A39] via-[#2A2350] to-[#132F3C] p-4 text-white shadow-lg sm:p-5">
+      <section className="overflow-hidden rounded-[22px] border border-teal-500/20 bg-gradient-to-br from-[#0F2A2E] via-[#134E4A] to-[#132F3C] p-4 text-white shadow-lg sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-violet-100"><Headphones size={23} /></span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-teal-100"><Headphones size={23} /></span>
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-black tracking-widest text-violet-200">{isEn ? 'AUDIO MOMENT' : 'لحظة صوتية'}</span>
             <h3 className="mt-1 text-base font-black">{isEn ? 'Listen, connect and slow down' : 'اسمعوا الفكرة وجربوها سوا'}</h3>
           </div>
-          <button type="button" onClick={toggleReadAloud} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-violet-900 transition hover:scale-105" aria-label={isReading ? 'Stop audio' : 'Play audio'}>
+          <button type="button" onClick={toggleReadAloud} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-teal-900 transition hover:scale-105" aria-label={isReading ? 'Stop audio' : 'Play audio'}>
             {isReading ? <Pause size={19} /> : <Play size={19} />}
           </button>
         </div>
         <p className="mt-3 text-xs leading-6 text-white/80">{isEn ? featured.activityEn : featured.activityAr}</p>
-        <div className="mt-3 flex items-center gap-2 text-[10px] font-bold text-violet-200"><Volume2 size={13} />{isEn ? 'Read aloud on this device' : 'تشغيل صوتي مباشر على جهازكم'}</div>
+        <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-teal-200"><Volume2 size={13} />{isEn ? 'Read aloud on this device' : 'تشغيل صوتي مباشر على جهازكم'}</div>
       </section>
 
-      <section data-testid="home-video-library" className="overflow-hidden rounded-[1.75rem] border border-[#1b5360]/20 bg-gradient-to-br from-[#102C38] via-[#123A46] to-[#1B5360] p-4 text-white shadow-lg sm:p-5">
+      <section data-testid="home-video-library" className="overflow-hidden rounded-[22px] border border-[#1b5360]/20 bg-gradient-to-br from-[#102C38] via-[#123A46] to-[#1B5360] p-4 text-white shadow-lg sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-black tracking-widest text-teal-200">NEKBAAR MEDIA</span>
             <h3 className="mt-1 text-base font-black">{isEn ? 'Watch and learn together' : 'شاهدوا واتعلموا مع بعض'}</h3>
-            <p className="mt-1 text-[11px] leading-5 text-white/70">{isEn ? 'Approved family videos, in one safe place.' : 'فيديوهات مناسبة للأسرة تقدروا تشوفوها في مكان واحد.'}</p>
+            <p className="mt-1 text-[11px] leading-5 text-white/70">{isEn ? 'Family videos to watch together in one place.' : 'فيديوهات للأسرة تقدروا تشوفوها سوا في مكان واحد.'}</p>
           </div>
           <button type="button" onClick={() => onNavigate('media')} className="min-h-11 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-[11px] font-black text-white hover:bg-white/20">{isEn ? 'Explore media' : 'شوفوا الفيديوهات'} {isEn ? '→' : '←'}</button>
         </div>

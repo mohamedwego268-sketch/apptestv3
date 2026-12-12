@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LanguageCode } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec, getProductUnsplashImageUrl } from '../domain/cardBackgrounds';
 import { AiRobotHeadIcon, ThreeDIcon, ThreeDIconId } from './ThreeDVisuals';
+import { NEKBAAR_AGENT_IMAGE } from '../assets/nekbaarAgentImage';
 
 export { AiRobotHeadIcon };
 
@@ -21,7 +22,8 @@ export const NEKBAAR_DESIGN_TOKENS = {
     border: '#E2E8F0',
     borderSubtle: '#F1F5F9',
     brandTeal: '#0D9488',
-    brandCoral: '#FF8C61',
+    brandCoral: '#E86A3D',
+    brandCoralSoft: '#FF8C61',
     cardShadow: '0 10px 28px -14px rgba(15,23,42,0.08)',
   },
   dark: {
@@ -35,10 +37,22 @@ export const NEKBAAR_DESIGN_TOKENS = {
     border: '#1E3646', // Refined contrast border
     borderSubtle: '#162834',
     brandTeal: '#2DD4BF',
-    brandCoral: '#FF8C61',
+    brandCoral: '#E86A3D',
+    brandCoralSoft: '#FF8C61',
     cardShadow: '0 10px 28px -14px rgba(0,0,0,0.65)',
   },
 } as const;
+
+/** Shared geometry: cards 20–22px, controls 14px, chips fully rounded. */
+export const NEKBAAR_RADIUS = {
+  card: 'rounded-[22px]',
+  cardCompact: 'rounded-[20px]',
+  control: 'rounded-[14px]',
+  chip: 'rounded-full',
+} as const;
+
+export const NEKBAAR_FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] dark:focus-visible:ring-[#2DD4BF] dark:focus-visible:ring-offset-[#101D26]';
 
 
 export interface SoftFilledIconProps {
@@ -60,10 +74,10 @@ export const SoftFilledIcon: React.FC<SoftFilledIconProps> = ({
 }) => {
   const boxClasses =
     boxSize === 'sm'
-      ? 'w-9 h-9 rounded-xl'
+      ? 'w-9 h-9 rounded-[14px]'
       : boxSize === 'lg'
-      ? 'w-14 h-14 rounded-2xl'
-      : 'w-11 h-11 rounded-2xl';
+      ? 'w-14 h-14 rounded-[18px]'
+      : 'w-11 h-11 rounded-[16px]';
   const iconSize = size ?? (boxSize === 'sm' ? 22 : boxSize === 'lg' ? 36 : 26);
 
   return (
@@ -130,9 +144,9 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
   return (
     <span
       data-unified-badge="true"
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${toneClasses.badge} shadow-2xs select-none whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] leading-tight font-extrabold ${toneClasses.badge} shadow-2xs select-none whitespace-nowrap ${className}`}
     >
-      {iconId && <ThreeDIcon id={iconId} size={10} />}
+      {iconId && <ThreeDIcon id={iconId} size={12} />}
       <span>{content}</span>
     </span>
   );
@@ -186,16 +200,18 @@ export const CTA_BUTTON_VARIANTS: Record<
   NonNullable<BannerSlideItem['ctaVariant']>,
   string
 > = {
-  orange: 'bg-[#FF8C61] hover:bg-[#e86a3d] text-white shadow-sm',
-  emerald: 'bg-[#0d9488] hover:bg-[#0f766e] text-white shadow-sm',
+  orange: 'bg-[#c75025] hover:bg-[#a83f1b] text-white shadow-sm',
+  emerald: 'bg-[#0f766e] hover:bg-[#115e59] text-white shadow-sm',
   purple: 'bg-[#0e7490] hover:bg-[#155e75] text-white shadow-sm',
   indigo: 'bg-[#0e7490] hover:bg-[#155e75] text-white shadow-sm',
-  rose: 'bg-[#FF8C61] hover:bg-[#e86a3d] text-white shadow-sm',
-  blue: 'bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-sm',
-  teal: 'bg-[#0d9488] hover:bg-[#0f766e] text-white shadow-sm',
-  accent: 'bg-[var(--color-accent)] hover:opacity-95 text-[var(--color-accent-contrast)] shadow-sm',
+  rose: 'bg-[#c75025] hover:bg-[#a83f1b] text-white shadow-sm',
+  blue: 'bg-[#0369a1] hover:bg-[#075985] text-white shadow-sm',
+  teal: 'bg-[#0f766e] hover:bg-[#115e59] text-white shadow-sm',
+  /* Accent hue preserved, deepened only so white CTA text reaches WCAG AA in mom/dad + dark. */
+  accent: 'bg-[color-mix(in_srgb,var(--color-accent)_65%,black)] hover:bg-[color-mix(in_srgb,var(--color-accent)_58%,black)] text-white shadow-sm',
 };
 
+/** Legacy purple/indigo names are API aliases only; their values below intentionally render in the teal/calm-blue identity. */
 export type PastelTone =
   | 'emerald'
   | 'amber'
@@ -290,15 +306,15 @@ export const PrimaryCtaButton: React.FC<PrimaryCtaButtonProps> = ({
 }) => {
   const sizeClasses =
     size === 'sm'
-      ? 'min-h-[44px] max-w-full px-4 py-2 rounded-xl text-xs font-extrabold tracking-tight'
+      ? 'min-h-[44px] max-w-full px-4 py-2 rounded-[14px] text-[13px] font-extrabold tracking-tight'
       : size === 'lg'
-      ? 'min-h-[44px] max-w-full px-5 py-2.5 rounded-2xl text-sm font-extrabold tracking-tight'
-      : 'min-h-[44px] max-w-full px-4 py-2.5 rounded-xl text-xs font-extrabold tracking-tight';
+      ? 'min-h-[44px] max-w-full px-5 py-2.5 rounded-[14px] text-sm font-extrabold tracking-tight'
+      : 'min-h-[44px] max-w-full px-4 py-2.5 rounded-[14px] text-[13px] font-extrabold tracking-tight';
   const variantTone = CTA_BUTTON_VARIANTS[variant] || CTA_BUTTON_VARIANTS.orange;
   return (
     <button
       type="button"
-      className={`${sizeClasses} ${variantTone} active:scale-95 transition-all duration-300 ease-in-out inline-flex flex-wrap items-center justify-center gap-1.5 text-center leading-snug break-words cursor-pointer ${className}`}
+      className={`${sizeClasses} ${variantTone} active:scale-95 transition-all duration-300 ease-in-out inline-flex flex-wrap items-center justify-center gap-1.5 text-center leading-snug break-words cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${NEKBAAR_FOCUS_RING} ${className}`}
       {...rest}
     >
       {children}
@@ -376,6 +392,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
 
   useEffect(() => {
     if (slides.length <= 1 || isPaused || autoPlayMs <= 0) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % slides.length);
     }, autoPlayMs);
@@ -395,12 +412,16 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
       data-banner-carousel="true"
       data-autoplay-enabled="true"
       data-banner-variant={current.ctaVariant || 'orange'}
-      className="image-bg-card relative rounded-2xl sm:rounded-3xl overflow-hidden select-none transition-all duration-300 ease-in-out shadow-sm"
+      className="image-bg-card relative rounded-[22px] overflow-hidden select-none transition-all duration-300 ease-in-out shadow-sm"
       style={{
         backgroundImage: bgSpec.backgroundImageCss,
       }}
+      role="region"
+      aria-roledescription={isEn ? 'carousel' : 'عارض شرائح'}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPaused(false); }}
       onTouchStart={(e) => {
         setIsPaused(true);
         setTouchStartX(e.touches[0]?.clientX ?? null);
@@ -419,12 +440,12 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
         }
         setTouchStartX(null);
       }}
-      aria-label={ariaLabel || (isEn ? 'Featured Highlights Carousel' : 'لافتات العروض والمختارات المتحركة')}
+      aria-label={ariaLabel || (isEn ? 'Nekbaar highlights' : 'لافتات نكبر')}
     >
       <div className="p-4 sm:p-5 flex flex-row items-center justify-between gap-2.5 min-h-[88px] sm:min-h-[96px] text-start">
-        <div className="image-card-glass-panel rounded-xl p-3 sm:p-3.5 space-y-1 max-w-xl flex-1 flex flex-col items-start transition-all duration-300 ease-in-out min-w-0">
+        <div className="image-card-glass-panel rounded-[16px] p-3 sm:p-3.5 space-y-1 max-w-xl flex-1 flex flex-col items-start transition-all duration-300 ease-in-out min-w-0">
           <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar max-w-full">
-            <span className="image-card-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold shrink-0">
+            <span className="image-card-badge inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] leading-tight font-extrabold shrink-0">
               <ThreeDIcon id={current.iconId} size={11} />
               <span>{current.badge}</span>
             </span>
@@ -432,14 +453,14 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
           <h2 className="image-card-title text-xs sm:text-sm font-extrabold leading-snug line-clamp-1">
             {current.title}
           </h2>
-          <div className="image-card-subtitle text-[10px] font-semibold leading-snug line-clamp-1">
+          <div className="image-card-subtitle text-[11px] font-semibold leading-snug line-clamp-1">
             {current.subtitle}
           </div>
           <div className="pt-0.5 flex items-center gap-1.5">
             <button
               type="button"
               onClick={current.onCtaClick}
-              className={`min-h-[28px] px-2.5 py-0.5 rounded-lg text-[10.5px] font-extrabold hover:scale-[1.02] active:scale-[0.97] transition-all duration-300 ease-in-out cursor-pointer ${btnTone}`}
+              className={`min-h-11 px-3.5 py-2 rounded-[14px] text-xs font-extrabold hover:scale-[1.02] active:scale-[0.97] transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING} ${btnTone}`}
             >
               {current.ctaLabel}
             </button>
@@ -451,7 +472,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
             id={current.iconId}
             boxSize="sm"
             size={22}
-            className="bg-white/90 dark:bg-[#142430] border-white/80 dark:border-[#1E3646] shadow-2xs rounded-xl transition-transform duration-300 ease-in-out hover:scale-105"
+            className="bg-white/90 dark:bg-[#142430] border-white/80 dark:border-[#1E3646] shadow-2xs rounded-[14px] transition-transform duration-300 ease-in-out hover:scale-105"
           />
         </div>
       </div>
@@ -459,23 +480,27 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
       {/* Pagination Dots & Prev/Next Controls */}
       {slides.length > 1 && (
         <div className="px-3 sm:px-3.5 pb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1" role="tablist" aria-label={isEn ? 'Banner slides' : 'شرائح اللافتات'}>
+          <div className="flex items-center gap-1" role="group" aria-label={isEn ? 'Banner slides' : 'شرائح اللافتات'}>
             {slides.map((s, idx) => {
               const isCurrent = idx === activeIdx % slides.length;
               return (
                 <button
                   key={s.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isCurrent}
+                  aria-current={isCurrent ? 'true' : undefined}
                   aria-label={`${isEn ? 'Slide' : 'شريحة'} ${idx + 1}`}
                   onClick={() => setActiveIdx(idx)}
-                  className={`h-2 rounded-full transition-all duration-300 ease-in-out cursor-pointer ${
-                    isCurrent
-                      ? 'w-5 bg-[#FF8C61]'
-                      : 'w-2 bg-[var(--color-text)]/30 hover:bg-[var(--color-text)]/50'
-                  }`}
-                />
+                  className={`inline-flex h-11 min-w-11 items-center justify-center rounded-[14px] cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 rounded-full transition-all duration-300 ease-in-out ${
+                      isCurrent
+                        ? 'w-5 bg-[#E86A3D]'
+                        : 'w-2 bg-[var(--color-text)]/40 hover:bg-[var(--color-text)]/60'
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
@@ -485,7 +510,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
               type="button"
               onClick={() => setActiveIdx((prev) => (prev - 1 + slides.length) % slides.length)}
               aria-label={isEn ? 'Previous Slide' : 'الشريحة السابقة'}
-              className="w-6 h-6 rounded-lg bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+              className={`w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-all duration-300 ease-in-out active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
             >
               {isEn ? '‹' : '›'}
             </button>
@@ -493,7 +518,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
               type="button"
               onClick={() => setActiveIdx((prev) => (prev + 1) % slides.length)}
               aria-label={isEn ? 'Next Slide' : 'الشريحة التالية'}
-              className="w-6 h-6 rounded-lg bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-all duration-300 ease-in-out active:scale-95 cursor-pointer"
+              className={`w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-all duration-300 ease-in-out active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
             >
               {isEn ? '›' : '‹'}
             </button>
@@ -533,14 +558,14 @@ export const InnerScreenTopBar: React.FC<InnerScreenTopBarProps> = ({
   return (
     <div
       data-sticky-topbar="true"
-      className={`sticky top-[48px] z-20 glass-sticky-subheader backdrop-blur-md rounded-xl border ${toneClasses.card} px-2.5 py-1.5 shadow-2xs flex items-center justify-between gap-2 transition-all duration-200`}
+      className={`sticky top-[48px] z-20 glass-sticky-subheader backdrop-blur-md rounded-[20px] border ${toneClasses.card} px-2.5 py-1.5 shadow-2xs flex items-center justify-between gap-2 transition-all duration-200`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <button
           type="button"
           onClick={onBack}
           aria-label={backLabel || (isEn ? 'Back to Home' : 'رجوع للرئيسية')}
-          className="min-h-[32px] h-8 px-2.5 py-1 rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] hover:border-[#0d9488] text-[var(--color-text)] dark:text-[#F8FAFC] text-[11px] font-extrabold inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-all shrink-0 cursor-pointer"
+          className={`min-h-11 px-3 py-2 rounded-[14px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] hover:border-[#0d9488] text-[var(--color-text)] dark:text-[#F8FAFC] text-xs font-extrabold inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-all shrink-0 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
         >
           <span className="text-xs leading-none">{isEn ? '←' : '→'}</span>
           <span className="leading-none">{backLabel || (isEn ? 'Back' : 'رجوع')}</span>
@@ -554,7 +579,7 @@ export const InnerScreenTopBar: React.FC<InnerScreenTopBarProps> = ({
             {title}
           </h1>
           {(subtitle || badge) && (
-            <span className="hidden sm:inline text-[10.5px] font-medium text-gray-500 dark:text-[#94A3B8] truncate">
+            <span className="hidden sm:inline text-[11px] font-semibold text-slate-600 dark:text-[#CBD5E1] truncate">
               · {subtitle || badge}
             </span>
           )}
@@ -785,7 +810,7 @@ export const FullScreenNavigationLoader: React.FC<FullScreenNavigationLoaderProp
   const isEn = language === 'en';
   const displayLabel = isEn
     ? labelEn || 'Opening Family Space...'
-    : labelAr || 'جاري فتح القسم...';
+    : labelAr || 'بنفتح القسم...';
 
   return (
     <div
@@ -805,8 +830,8 @@ export const FullScreenNavigationLoader: React.FC<FullScreenNavigationLoaderProp
       <div aria-hidden="true" className="pointer-events-none absolute -top-28 -end-24 h-80 w-80 rounded-full bg-teal-300/25 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -start-24 h-80 w-80 rounded-full bg-sky-300/25 blur-3xl" />
 
-      <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-[2rem] border border-white/80 bg-white/85 px-6 py-7 text-center shadow-[0_24px_80px_-28px_rgba(15,118,110,0.28)] backdrop-blur-xl sm:px-7 sm:py-8">
-        <div className="relative mb-5 flex h-24 w-24 items-center justify-center rounded-[2rem] border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-sky-50 shadow-inner">
+      <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-[22px] border border-white/80 bg-white/85 px-6 py-7 text-center shadow-[0_24px_80px_-28px_rgba(15,118,110,0.28)] backdrop-blur-xl sm:px-7 sm:py-8">
+        <div className="relative mb-5 flex h-24 w-24 items-center justify-center rounded-[22px] border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-sky-50 shadow-inner">
           <span aria-hidden="true" className="absolute inset-1 rounded-[1.7rem] border border-teal-200/70 animate-pulse" />
           <PlayfulChildLoaderSvg size={68} />
         </div>
@@ -818,15 +843,15 @@ export const FullScreenNavigationLoader: React.FC<FullScreenNavigationLoaderProp
           {displayLabel}
         </div>
         <p className="mt-1.5 max-w-[270px] text-xs font-semibold leading-5 text-slate-500">
-          {isEn ? 'A little moment while we prepare your family space' : 'لحظات بسيطة ونجهّز لك مساحة الأسرة'}
+          {isEn ? 'A little moment while we prepare your family space' : 'لحظة صغيرة وبنجهّز ليكم مساحة الأسرة'}
         </p>
 
         <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
           <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-teal-500 via-cyan-500 to-sky-500 animate-nav-progress" />
         </div>
-        <div className="mt-2.5 flex items-center gap-2 text-[10px] font-bold text-slate-400">
+        <div className="mt-2.5 flex items-center gap-2 text-[11px] font-bold text-slate-600">
           <span className="h-1.5 w-1.5 rounded-full bg-teal-500 animate-pulse" />
-          {isEn ? 'Getting things ready' : 'بنرتّب كل حاجة ليك'}
+          {isEn ? 'Getting things ready' : 'بنجهّزها ليكم'}
         </div>
       </div>
     </div>
@@ -840,19 +865,19 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
   const sectionLabel =
     section === 'services'
       ? isEn
-        ? 'Loading Family Store & Live Tracking...'
-        : 'جاري تجهيز متجر الأسرة وخريطة التوصيل المباشر...'
+        ? 'Loading the family store preview...'
+        : 'بنجهّز معاينة متجر الأسرة...'
       : section === 'medical'
       ? isEn
-        ? 'Loading Verified Pediatricians & Records...'
-        : 'جاري تجهيز أطباء الأطفال وسجل متابعة النمو...'
+        ? 'Loading family health records...'
+        : 'بنجهّز متابعة الصحة والنمو...'
       : section === 'community'
       ? isEn
-        ? 'Loading Parents Community Discussions...'
-        : 'جاري تجهيز أحدث تجارب ونقاشات مجتمع الآباء والأمهات...'
+        ? 'Loading parents community examples...'
+        : 'بنجهّز أمثلة ومشاركات مجتمع الأهل...'
       : isEn
       ? 'Preparing this section...'
-      : 'جاري تجهيز القسم...';
+      : 'بنجهّز القسم...';
 
   const cardCount = section === 'community' ? 4 : 6;
 
@@ -866,7 +891,7 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
       className="space-y-4 animate-page-enter"
     >
       {/* Charming Animated Smiling Child SVG Loader Header */}
-      <div className="rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs soft-card-surface">
+      <div className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs soft-card-surface">
         <div className="flex items-center gap-3 min-w-0">
           <PlayfulChildLoaderSvg size={44} />
           <div className="space-y-1.5 min-w-0">
@@ -884,7 +909,7 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
       </div>
 
       {/* Hero Carousel Shimmer Block */}
-      <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 space-y-4 shadow-2xs">
+      <div className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 space-y-4 shadow-2xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-2.5 w-full max-w-lg">
             <div className="h-5 w-32 rounded-full skeleton-shimmer" />
@@ -910,7 +935,7 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
       </div>
 
       {/* Filter Pills Bar Shimmer */}
-      <div className="rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+      <div className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
         <div className="flex items-center gap-2">
           <div className="h-8 w-24 rounded-xl skeleton-shimmer" />
           <div className="h-8 w-20 rounded-xl skeleton-shimmer" />
@@ -930,7 +955,7 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
         {Array.from({ length: cardCount }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 space-y-3 shadow-2xs"
+            className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 space-y-3 shadow-2xs"
           >
             <div className="h-28 w-full rounded-xl skeleton-shimmer" />
             <div className="flex items-center justify-between gap-3">
@@ -990,7 +1015,7 @@ export const FriendlyEmptyState: React.FC<FriendlyEmptyStateProps> = ({
     <div
       id={id}
       data-testid="friendly-empty-state"
-      className={`soft-card-surface rounded-3xl border border-dashed ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3.5 shadow-2xs animate-page-enter transition-all duration-300 ease-in-out`}
+      className={`soft-card-surface rounded-[22px] border border-dashed ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3.5 shadow-2xs animate-page-enter transition-all duration-300 ease-in-out`}
     >
       <div className="relative flex items-center justify-center transition-transform duration-300 ease-in-out hover:scale-105">
         <SoftFilledIcon id={iconId} boxSize="lg" />
@@ -1018,7 +1043,7 @@ export const FriendlyEmptyState: React.FC<FriendlyEmptyStateProps> = ({
             <button
               type="button"
               onClick={onSecondaryCtaClick}
-              className="min-h-11 px-4 py-1.5 rounded-xl text-[11.5px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] shadow-2xs hover:border-[var(--color-accent)] active:scale-95 transition-all duration-300 ease-in-out cursor-pointer"
+              className={`min-h-11 px-4 py-2 rounded-[14px] text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] shadow-2xs hover:border-[var(--color-accent)] active:scale-95 transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING}`}
             >
               {secondaryCtaLabel}
             </button>
@@ -1095,12 +1120,13 @@ export const CollapsibleSectionCard: React.FC<CollapsibleSectionCardProps> = ({
       id={id}
       data-collapsible-section="true"
       data-expanded={isExpanded ? 'true' : 'false'}
-      className={`soft-card-surface rounded-2xl sm:rounded-3xl border shadow-sm transition-all duration-300 ease-in-out overflow-hidden bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] ${cardToneClasses} ${className}`}
+      className={`soft-card-surface rounded-[22px] border shadow-sm transition-all duration-300 ease-in-out overflow-hidden bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] ${cardToneClasses} ${className}`}
     >
       <div
         role="button"
         tabIndex={0}
         aria-expanded={isExpanded}
+        aria-label={typeof title === 'string' ? title : undefined}
         aria-controls={id ? `${id}-content` : undefined}
         onClick={handleToggle}
         onKeyDown={(e) => {
@@ -1109,7 +1135,7 @@ export const CollapsibleSectionCard: React.FC<CollapsibleSectionCardProps> = ({
             handleToggle();
           }
         }}
-        className={`w-full p-4 sm:p-5 flex items-center justify-between gap-2.5 cursor-pointer select-none hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-all duration-300 ease-in-out ${headerClassName}`}
+        className={`w-full min-h-11 p-4 sm:p-5 flex items-center justify-between gap-2.5 cursor-pointer select-none hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-all duration-300 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0d9488] dark:focus-visible:ring-[#2DD4BF] ${headerClassName}`}
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {resolvedIcon && <div className="shrink-0">{resolvedIcon}</div>}
@@ -1146,7 +1172,7 @@ export const CollapsibleSectionCard: React.FC<CollapsibleSectionCardProps> = ({
           <span
             data-accordion-chevron="true"
             aria-hidden="true"
-            className={`w-7 h-7 rounded-xl bg-[var(--color-control-muted)] text-[var(--color-text)] border border-[var(--color-border)] flex items-center justify-center transition-transform duration-300 ease-in-out ${
+            className={`w-8 h-8 rounded-[12px] bg-[var(--color-control-muted)] text-[var(--color-text)] border border-[var(--color-border)] flex items-center justify-center transition-transform duration-300 ease-in-out ${
               isExpanded
                 ? 'rotate-180 bg-[var(--color-accent-soft)] text-[var(--color-role-text)] border-[var(--color-accent)]/30'
                 : 'rotate-0'
@@ -1197,7 +1223,7 @@ export const GlobalToastSnackbar: React.FC<GlobalToastSnackbarProps> = ({
       aria-live="polite"
       className="fixed bottom-20 lg:bottom-6 inset-x-4 mx-auto max-w-md z-50 animate-toast-snackbar"
     >
-      <div className="rounded-2xl bg-[var(--color-toast)]/95 backdrop-blur-md border border-white/15 text-white px-4 py-3 shadow-[0_16px_36px_-8px_rgba(15,23,42,0.45)] flex items-center justify-between gap-3">
+      <div className="rounded-[20px] bg-[var(--color-toast)]/95 backdrop-blur-md border border-white/15 text-white px-4 py-3 shadow-[0_16px_36px_-8px_rgba(15,23,42,0.45)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
             aria-hidden="true"
@@ -1214,7 +1240,7 @@ export const GlobalToastSnackbar: React.FC<GlobalToastSnackbarProps> = ({
           type="button"
           onClick={onClose}
           aria-label={isEn ? 'Dismiss notification' : 'إغلاق التنبيه'}
-          className="w-6 h-6 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center justify-center shrink-0 transition-all duration-300 ease-in-out cursor-pointer"
+          className={`-my-2 -me-2 w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/15 hover:bg-white/25 text-white text-base font-bold flex items-center justify-center shrink-0 transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING}`}
         >
           ×
         </button>
@@ -1250,7 +1276,7 @@ export interface MasterPatternCardProps {
 /**
  * Canonical Master Surface Card Component for نكبر (Nekbaar).
  * Propagates the Store Product Card reference architecture universally:
- * - Clean soft-surface outer container (`rounded-3xl p-3 sm:p-3.5 soft-card-surface`)
+ * - Clean soft-surface outer container (`rounded-[22px] p-3 sm:p-3.5 soft-card-surface`)
  * - Structured top image thumbnail (`rounded-2xl p-2.5 sm:p-3`) with stock photo, directional gradient scrim,
  *   category badge (`image-card-badge`), rating/metric badge (`image-card-rating-pill`), and frosted title bar (`image-card-glass-panel`)
  * - Structured metadata row (`📍 Location · Details`)
@@ -1314,33 +1340,20 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
       id={id}
       data-testid={testId}
       data-master-card="true"
-      className={`rounded-2xl sm:rounded-3xl border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md hover:scale-[1.005] active:scale-[0.99] transition-all group ${className}`}
+      className={`rounded-[22px] border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md hover:scale-[1.005] active:scale-[0.99] transition-all group ${className}`}
     >
       <div className="space-y-1.5" data-card-layer="1-core">
         {/* Structured Top Image Thumbnail */}
         <div
-          onClick={onThumbnailClick}
-          role={onThumbnailClick ? 'button' : undefined}
-          tabIndex={onThumbnailClick ? 0 : undefined}
-          onKeyDown={
-            onThumbnailClick
-              ? (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onThumbnailClick();
-                  }
-                }
-              : undefined
-          }
           data-image-card="true"
           style={{ backgroundImage: bgSpec.backgroundImageCss }}
-          className={`image-bg-card relative overflow-hidden rounded-xl p-2.5 min-h-[82px] sm:min-h-[90px] flex flex-col justify-between gap-1 shadow-2xs ${
+          className={`image-bg-card relative overflow-hidden rounded-[18px] p-2.5 min-h-[82px] sm:min-h-[90px] flex flex-col justify-between gap-1 shadow-2xs ${
             onThumbnailClick ? 'cursor-pointer' : ''
           } ${thumbnailClassName}`}
         >
           <img
             src={resolvedStockUrl}
-            alt={typeof title === 'string' ? title : ''}
+            alt="" aria-hidden="true"
             loading="lazy"
             decoding="async"
             onError={(e) => {
@@ -1361,21 +1374,29 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
             }}
           />
 
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-1.5 min-w-0">
-            <span className="image-card-badge px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shadow-2xs inline-flex items-center gap-1 leading-snug break-words">
+          {onThumbnailClick && (
+            <button
+              type="button"
+              onClick={onThumbnailClick}
+              aria-label={typeof title === 'string' && title ? title : 'فتح العنصر / Open item'}
+              className={`absolute inset-0 z-[5] rounded-[18px] cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+            />
+          )}
+          <div className="pointer-events-none relative z-10 flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+            <span className="image-card-badge px-2.5 py-0.5 rounded-full text-[11px] leading-tight font-extrabold shadow-2xs inline-flex items-center gap-1 leading-snug break-words">
               <span className="inline-flex items-center gap-1 leading-snug break-words">{topLeftBadge}</span>
             </span>
             {topRightBadge && (
               <span
                 data-keep-dark-text="true"
-                className="image-card-rating-pill px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums shrink-0 inline-flex items-center gap-0.5 shadow-2xs"
+                className="image-card-rating-pill px-2 py-0.5 rounded-full text-[11px] leading-tight font-extrabold tabular-nums shrink-0 inline-flex items-center gap-0.5 shadow-2xs"
               >
                 {topRightBadge}
               </span>
             )}
           </div>
 
-          <div className="relative z-10 image-card-glass-panel rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <div className="pointer-events-none relative z-10 image-card-glass-panel rounded-[14px] px-2.5 py-1.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               {titlePrefixSlot && <div className="shrink-0">{titlePrefixSlot}</div>}
               <h3 className="image-card-title text-xs sm:text-sm font-extrabold leading-snug break-words">
@@ -1383,7 +1404,7 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
               </h3>
             </div>
             {titleRightSlot ? (
-              <div className="shrink-0">{titleRightSlot}</div>
+              <div className="pointer-events-auto shrink-0">{titleRightSlot}</div>
             ) : metaLeft ? (
               <button
                 type="button"
@@ -1392,7 +1413,8 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
                   setShowMetaDetails((prev) => !prev);
                 }}
                 aria-expanded={showMetaDetails}
-                className="px-2 py-0.5 rounded-md bg-black/15 dark:bg-white/10 text-[10px] font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC] hover:opacity-90 shrink-0 cursor-pointer"
+                aria-label={showMetaDetails ? 'إخفاء التفاصيل / Hide details' : 'عرض التفاصيل / Show details'}
+                className={`pointer-events-auto -my-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-[14px] bg-black/15 dark:bg-white/10 text-xs font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC] hover:opacity-90 shrink-0 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
               >
                 {showMetaDetails ? '▴' : 'ℹ️'}
               </button>
@@ -1497,7 +1519,7 @@ export const TaskFestivalCelebrationOverlay: React.FC<TaskFestivalCelebrationPro
             {isEn ? celebration.titleEn : celebration.titleAr}
           </div>
           {(celebration.subtitleAr || celebration.subtitleEn) && (
-            <div className="text-[11px] font-bold text-[#0d9488] dark:text-[#A5F3FC] leading-snug break-words">
+            <div className="text-[11px] font-bold text-[#0f766e] dark:text-[#A5F3FC] leading-snug break-words">
               {isEn ? celebration.subtitleEn : celebration.subtitleAr}
             </div>
           )}
@@ -1552,8 +1574,8 @@ const FAMILY_MOOD_OPTIONS: Array<{
     emoji: '😊',
     labelAr: 'هادئ ومتوازن (75%)',
     labelEn: 'Calm & Balanced (75%)',
-    vibeAr: 'جو البيت هادئ ومريح — تنسيق متوازن بين أحمد ومريم مع الأولاد',
-    vibeEn: 'Calm & peaceful household vibe — smooth coordination between Ahmed & Maryam',
+    vibeAr: 'مثال تجريبي: جو البيت هادي، والمهام متقسمة بهدوء',
+    vibeEn: 'Trial example: a calm home with tasks shared gently',
     presetScores: {
       hamza_sleep: 50,
       hamza_mood: 100,
@@ -1568,10 +1590,10 @@ const FAMILY_MOOD_OPTIONS: Array<{
   {
     id: 'excited',
     emoji: '🤩',
-    labelAr: 'بطارية مشحونة (100%)',
-    labelEn: 'Full Battery (100%)',
-    vibeAr: 'طاقة البيت مشحونة بالكامل! حمزة وليلى ويوسف في أفضل حالاتهم مع أحمد ومريم',
-    vibeEn: '100% Full Family Battery! Hamza, Laila & Youssef are thriving with Ahmed & Maryam',
+    labelAr: 'طاقة حلوة (مثال 100%)',
+    labelEn: 'Good energy (example 100%)',
+    vibeAr: 'مثال تجريبي لبيت طاقته حلوة النهارده',
+    vibeEn: 'Trial example of a home with good energy today',
     presetScores: {
       hamza_sleep: 100,
       hamza_mood: 100,
@@ -1588,8 +1610,8 @@ const FAMILY_MOOD_OPTIONS: Array<{
     emoji: '🧸',
     labelAr: 'يحتاج دعم وهدوء (45%)',
     labelEn: 'Needs Gentle Support (45%)',
-    vibeAr: 'البطارية متوسطة وتميل للإرهاق — تفعيل خطة التهدئة وتبادل الراحة بين أحمد ومريم',
-    vibeEn: 'Moderate battery — activating calm wind-down and duty rotation for Ahmed & Maryam',
+    vibeAr: 'مثال تجريبي: الطاقة متوسطة، ووقت راحة صغير ممكن يساعد',
+    vibeEn: 'Trial example: moderate energy; a short rest may help',
     presetScores: {
       hamza_sleep: 50,
       hamza_mood: 50,
@@ -1604,10 +1626,10 @@ const FAMILY_MOOD_OPTIONS: Array<{
   {
     id: 'focused',
     emoji: '🪫',
-    labelAr: 'إنقاذ البطارية (25%)',
-    labelEn: 'Rescue Mode (25%)',
-    vibeAr: 'بطارية البيت منخفضة — تفعيل خطة الطوارئ السريعة لتخفيف الضغط فوراً',
-    vibeEn: 'Low household battery — activating emergency 20-minute family rescue plan',
+    labelAr: 'الطاقة قليلة (مثال 25%)',
+    labelEn: 'Low energy (example 25%)',
+    vibeAr: 'مثال تجريبي: الطاقة قليلة، فخلّينا نخفف مهام النهارده',
+    vibeEn: 'Trial example: low energy, so let’s lighten today’s tasks',
     presetScores: {
       hamza_sleep: 0,
       hamza_mood: 50,
@@ -1690,11 +1712,11 @@ const DIAGNOSTIC_MEMBERS_SPEC: DiagnosticMemberSpec[] = [
       },
     ],
     rescuePlanAr:
-      'خطة إنقاذ حمزة (٦ شهور): يتولى أحمد حمل حمزة وتمرين التهدئة الحسي ١٥ دقيقة لتأخذ مريم قسط راحة، مع حمام دافئ وتدليك البطن قبل النوم.',
+      'فكرة بسيطة لمثال حمزة (٦ شهور): حد من الأهل يهدّيه في حضنه شوية، والتاني يرتاح، وبعدها روتين نوم هادي.',
     rescuePlanEn:
-      'Hamza (6m) Rescue Plan: Ahmed takes over 15-min soothing sensory hold while Maryam rests, followed by a warm bath and gentle tummy massage.',
-    rescueTaskAr: 'حمام دافئ وتدليك تهدئة المساء لـ حمزة بالتناوب بين أحمد ومريم',
-    rescueTaskEn: 'Warm soothing bath & tummy massage for Hamza (Ahmed & Maryam)',
+      'A gentle idea for the Hamza example (6m): one parent soothes him while the other rests, then a calm bedtime routine.',
+    rescueTaskAr: 'روتين مسائي هادي للطفل بالتناوب بين الأهل',
+    rescueTaskEn: 'A calm evening routine for the baby, shared by parents',
     rescueTime: '07:15 م',
   },
   {
@@ -1728,11 +1750,11 @@ const DIAGNOSTIC_MEMBERS_SPEC: DiagnosticMemberSpec[] = [
       },
     ],
     rescuePlanAr:
-      'خطة إنقاذ ليلى (٤ سنوات): تجلس مريم مع ليلى ١٠ دقائق بـ «بطاقات تسمية المشاعر» والتخيير الإيجابي بين نشاطين فنيين بدون أوامر مباشرة.',
+      'فكرة بسيطة لمثال ليلى (٤ سنوات): ١٠ دقايق سوا نسمّي المشاعر ونختار بين نشاطين هاديين.',
     rescuePlanEn:
-      'Laila (4y) Rescue Plan: Maryam spends 10 mins using Emotion Naming Cards & offering 2 gentle creative choices to dissolve resistance.',
-    rescueTaskAr: 'جلسة بطاقات تسمية المشاعر والتلوين الهادئ مع ليلى (مريم)',
-    rescueTaskEn: 'Emotion Naming Cards & calm coloring session with Laila (Maryam)',
+      'A gentle idea for the Laila example (4y): spend 10 minutes naming feelings and choosing between two calm activities.',
+    rescueTaskAr: 'وقت هادي لتسمية المشاعر والتلوين مع الطفل',
+    rescueTaskEn: 'Calm feelings and coloring time with your child',
     rescueTime: '04:30 م',
   },
   {
@@ -1766,25 +1788,25 @@ const DIAGNOSTIC_MEMBERS_SPEC: DiagnosticMemberSpec[] = [
       },
     ],
     rescuePlanAr:
-      'خطة إنقاذ يوسف (٨ سنوات): يضبط أحمد مع يوسف مؤقت ٢٥ دقيقة لإنهاء الواجب مقابل تحدي شطرنج أو كورة مشترك بدون شاشات.',
+      'فكرة بسيطة لمثال يوسف (٨ سنوات): مؤقت ٢٥ دقيقة للواجب، وبعدها لعب سوا من غير شاشات.',
     rescuePlanEn:
-      'Youssef (8y) Rescue Plan: Ahmed sets a 25-min focus timer with Youssef followed by a screen-free father-son chess or ball match.',
-    rescueTaskAr: 'تحدي ٢٥ دقيقة تركيز للواجب + مباراة بدون شاشات مع يوسف (أحمد)',
-    rescueTaskEn: '25-min homework sprint + screen-free match with Youssef (Ahmed)',
+      'A gentle idea for the Youssef example (8y): a 25-minute homework timer, then screen-free play together.',
+    rescueTaskAr: '٢٥ دقيقة تركيز للواجب وبعدها لعب من غير شاشات',
+    rescueTaskEn: '25 minutes of homework focus, then screen-free play',
     rescueTime: '05:30 م',
   },
   {
     id: 'parents',
     kidId: null,
     emoji: '💑',
-    nameAr: 'أحمد ومريم',
-    nameEn: 'Ahmed & Maryam',
-    stageAr: 'الأب والأم · قيادة البيت',
+    nameAr: 'الأب والأم (مثال)',
+    nameEn: 'Parents (example)',
+    stageAr: 'مثال تجريبي للأهل',
     stageEn: 'Parents · Family Team',
     questions: [
       {
         id: 'parents_energy',
-        labelAr: '١. مستوى طاقة أحمد ومريم:',
+        labelAr: '١. مستوى طاقة الأهل:',
         labelEn: '1. Parents Energy Level:',
         options: [
           { score: 0, textAr: 'إرهاق عالي', textEn: 'Exhausted', icon: '🪫' },
@@ -1804,11 +1826,11 @@ const DIAGNOSTIC_MEMBERS_SPEC: DiagnosticMemberSpec[] = [
       },
     ],
     rescuePlanAr:
-      'خطة إنقاذ أحمد ومريم: تطبيق «تناوب الـ ٣٠ دقيقة» فوراً — يستلم أحد الزوجين الأولاد بينما يحصل الآخر على استراحة هادئة مع قهوة بدون مقاطعة.',
+      'فكرة بسيطة للأهل: جرّبوا تناوب ٣٠ دقيقة، واحد مع الأطفال والتاني يرتاح شوية.',
     rescuePlanEn:
-      'Ahmed & Maryam Rescue Plan: Activate the "30-Minute Tag-Team Relay" — one parent takes the kids while the other enjoys an uninterrupted coffee break.',
-    rescueTaskAr: 'تفعيل تناوب الراحة المسائي (٣٠ دقيقة لكل من أحمد ومريم)',
-    rescueTaskEn: '30-Minute Evening Tag-Team Rest Relay (Ahmed & Maryam)',
+      'A gentle idea for parents: try a 30-minute swap, one with the children while the other rests.',
+    rescueTaskAr: 'تناوب راحة مسائي بين الأهل (٣٠ دقيقة لكل واحد)',
+    rescueTaskEn: 'Evening rest swap between parents (30 minutes each)',
     rescueTime: '08:00 م',
   },
 ];
@@ -1891,8 +1913,8 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
       onSelectMood?.(
         avg >= 85 ? 'excited' : avg >= 65 ? 'calm' : avg >= 40 ? 'cozy' : 'focused',
         isEn
-          ? `🔋 Updated ${memberName} check-in (${optLabel}) · Household Battery: ${avg}%`
-          : `🔋 تم تحديث تشخيص ${memberName} (${optLabel}) · نبض بطارية البيت الآن: ${avg}%`
+          ? `🔋 Updated the ${memberName} example (${optLabel}) · Example household energy: ${avg}%`
+          : `🔋 اتحدّث مثال ${memberName} (${optLabel}) · طاقة البيت في المثال: ${avg}%`
       );
       return next;
     });
@@ -1950,29 +1972,29 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
     <div
       id="family-mood-barometer"
       data-testid="family-mood-barometer"
-      className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 sm:p-6 soft-card-surface shadow-sm space-y-5"
+      className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 sm:p-6 soft-card-surface shadow-sm space-y-5"
     >
       {/* Top Header Row: Title + Quick 1-Tap Household Presets */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/70 dark:border-[#1E3646]">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="w-11 h-11 rounded-2xl bg-teal-500/15 dark:bg-[#142430] border border-teal-500/30 dark:border-[#1E3646] flex items-center justify-center text-2xl shrink-0">
+          <span className="w-11 h-11 rounded-[16px] bg-teal-500/15 dark:bg-[#142430] border border-teal-500/30 dark:border-[#1E3646] flex items-center justify-center text-2xl shrink-0">
             🔋
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
                 {isEn
-                  ? 'Daily Family Battery & Pulse Diagnostic (30s Check-In)'
-                  : 'اختبار نبض البطارية والبيت اليومي (تشخيص ٣٠ ثانية)'}
+                  ? 'Family energy check-in — trial example'
+                  : 'طاقة البيت النهارده — مثال تجريبي'}
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-teal-500/15 text-[#0d9488] dark:text-[#2DD4BF] text-[10.5px] font-black tabular-nums">
+              <span className="px-2.5 py-0.5 rounded-full bg-teal-500/15 text-[#0f766e] dark:text-[#2DD4BF] text-[11px] leading-tight font-black tabular-nums">
                 {energyGaugePercent}% · {isEn ? activeMoodObj.labelEn : activeMoodObj.labelAr}
               </span>
             </div>
             <p className="text-xs font-semibold text-[var(--color-muted)] dark:text-[#CBD5E1]">
               {isEn
-                ? 'Answer 2 quick questions for Hamza (6m), Laila (4y), Youssef (8y) & Ahmed/Maryam to generate today’s rescue plan'
-                : 'أجب عن سؤالين سريعين لـ حمزة (٦ شهور)، ليلى (٤ سنوات)، يوسف (٨ سنوات)، وأحمد ومريم لحساب نبض البيت وخطة الإنقاذ الفورية'}
+                ? 'This is a trial example with sample names. Answer two quick questions to see a gentle idea for today.'
+                : 'ده مثال تجريبي بأسماء للتوضيح. جاوبوا سؤالين سريعين عشان تشوفوا فكرة هادية لليوم.'}
             </p>
           </div>
         </div>
@@ -1980,7 +2002,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
         {/* Quick Preset Buttons */}
         <div
           role="radiogroup"
-          aria-label={isEn ? 'Select Family Daily Mood' : 'اختر مود العيلة اليوم'}
+          aria-label={isEn ? 'Choose an example mood' : 'اختاروا مثال لمود العيلة'}
           className="flex items-center gap-2 flex-wrap"
         >
           {FAMILY_MOOD_OPTIONS.map((opt) => {
@@ -1993,9 +2015,9 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                 aria-checked={isSelected}
                 data-testid={`mood-option-${opt.id}`}
                 onClick={() => handleChooseMood(opt)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition-all inline-flex items-center gap-1.5 whitespace-normal break-words leading-snug cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-[14px] text-xs sm:text-sm font-extrabold border transition-all inline-flex items-center gap-1.5 whitespace-normal break-words leading-snug cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                   isSelected
-                    ? 'bg-[#0d9488] text-white border-[#0d9488] shadow-2xs'
+                    ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-2xs'
                     : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#FF8C61]'
                 }`}
               >
@@ -2010,13 +2032,13 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
       {/* STEP 1 (FIRST): 2x2 Interactive Member Diagnostic Questions (Hamza 6m, Laila 4y, Youssef 8y, Ahmad & Maryam) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 px-1">
-          <span className="text-xs font-black text-[#0d9488] dark:text-[#2DD4BF]">
+          <span className="text-xs font-black text-[#0f766e] dark:text-[#2DD4BF]">
             {isEn
-              ? '1. First: Answer 2 Quick Questions Per Family Member'
-              : '١. أولاً: أجب عن سؤالين سريعين لكل فرد في العيلة'}
+              ? '1. Answer two quick questions for each example'
+              : '١. جاوبوا سؤالين سريعين عن كل مثال'}
           </span>
           <span className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-            {isEn ? 'Tap any answer to update result below ↓' : 'اضغط على أي إجابة لتحديث النتيجة بالأسفل ↓'}
+            {isEn ? 'Tap an answer to update the example below ↓' : 'دوسوا على إجابة عشان المثال اللي تحت يتحدّث ↓'}
           </span>
         </div>
 
@@ -2041,8 +2063,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
               <div
                 key={member.id}
                 data-testid={`diagnostic-card-${member.id}`}
-                onClick={() => setActiveMemberTab(member.id)}
-                className={`rounded-2xl border-2 p-4 flex flex-col justify-between gap-3.5 transition-all ${
+                className={`rounded-[20px] border-2 p-4 flex flex-col justify-between gap-3.5 transition-all ${
                   isHighlighted
                     ? `${memberAccentBorder} shadow-xs`
                     : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/25 dark:bg-[#0B131A]/60'
@@ -2081,7 +2102,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                         <div className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#CBD5E1] leading-snug break-words">
                           {isEn ? q.labelEn : q.labelAr}
                         </div>
-                        <div className="flex flex-wrap items-stretch gap-1.5">
+                        <div className="flex flex-wrap items-stretch gap-1.5" role="group" aria-label={isEn ? q.labelEn : q.labelAr}>
                           {q.options.map((opt) => {
                             const isPicked = currentVal === opt.score;
                             return (
@@ -2089,6 +2110,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                                 key={opt.score}
                                 type="button"
                                 data-testid={`diag-q-${q.id}-${opt.score}`}
+                                aria-pressed={isPicked}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setActiveMemberTab(member.id);
@@ -2099,9 +2121,9 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                                     isEn ? opt.textEn : opt.textAr
                                   );
                                 }}
-                                className={`flex-1 min-w-[92px] min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition-all inline-flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-snug cursor-pointer ${
+                                className={`flex-1 min-w-[92px] min-h-[44px] px-3 py-2 rounded-[14px] text-xs sm:text-sm font-extrabold border transition-all inline-flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-snug cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                                   isPicked
-                                    ? 'bg-[#0d9488] text-white border-[#0d9488] shadow-2xs'
+                                    ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-2xs'
                                     : 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#FF8C61]'
                                 }`}
                               >
@@ -2130,19 +2152,19 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
         className="pt-3 border-t border-[var(--color-border)]/70 dark:border-[#1E3646] space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <span className="text-xs font-black text-[#E86A3D] dark:text-[#FF8C61]">
+          <span className="text-xs font-black text-[#a83f1b] dark:text-[#FF8C61]">
             {isEn
-              ? '2. Diagnostic Result & Household Battery Index'
-              : '٢. نتيجة التشخيص ومؤشر بطارية البيت الآن'}
+              ? '2. Example result and household energy'
+              : '٢. نتيجة المثال وطاقة البيت'}
           </span>
-          <span className="px-3 py-0.5 rounded-full bg-teal-500/15 text-[#0d9488] dark:text-[#2DD4BF] text-xs font-black tabular-nums">
+          <span className="px-3 py-0.5 rounded-full bg-teal-500/15 text-[#0f766e] dark:text-[#2DD4BF] text-xs font-black tabular-nums">
             {energyGaugePercent}% · {isEn ? activeMoodObj.labelEn : activeMoodObj.labelAr}
           </span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* Half-Circle Speedometer / Battery Gauge Widget (SVG) + Member Summary Pills */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-between rounded-2xl border border-[var(--color-border)]/70 dark:border-[#1E3646] bg-[var(--color-control-muted)]/35 dark:bg-[#0B131A]/70 p-4 gap-3">
+          <div className="lg:col-span-5 flex flex-col items-center justify-between rounded-[20px] border border-[var(--color-border)]/70 dark:border-[#1E3646] bg-[var(--color-control-muted)]/35 dark:bg-[#0B131A]/70 p-4 gap-3">
             <div className="relative w-full max-w-[250px] flex flex-col items-center">
               <svg
                 data-testid="half-circle-energy-gauge-svg"
@@ -2151,8 +2173,8 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                 role="img"
                 aria-label={
                   isEn
-                    ? `Family Energy & Mood Gauge: ${energyGaugePercent}%`
-                    : `عدّاد نبض وبطارية العيلة النصف دائري: ${energyGaugePercent}٪`
+                    ? `Example family energy: ${energyGaugePercent}%`
+                    : `مؤشر طاقة العيلة في المثال: ${energyGaugePercent}٪`
                 }
               >
                 <defs>
@@ -2257,14 +2279,14 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
               </svg>
 
               <div className="mt-1 flex items-center justify-between w-full px-1 text-[11px] font-extrabold">
-                <span className="text-emerald-600 dark:text-emerald-400">🌿 0%</span>
+                <span className="text-emerald-700 dark:text-emerald-400"><span aria-hidden="true">🌿</span> 0%</span>
                 <span
                   data-testid="family-battery-aggregate-pct"
-                  className="px-3 py-0.5 rounded-full bg-teal-500/15 text-[#0d9488] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-black tabular-nums"
+                  className="px-3 py-0.5 rounded-full bg-teal-500/15 text-[#0f766e] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-black tabular-nums"
                 >
-                  🔋 {isEn ? `Household Pulse: ${energyGaugePercent}%` : `نبض بطارية البيت: ${energyGaugePercent}%`}
+                  🔋 {isEn ? `Example energy: ${energyGaugePercent}%` : `طاقة البيت في المثال: ${energyGaugePercent}%`}
                 </span>
-                <span className="text-[#E86A3D] dark:text-[#FF8C61]">🔥 100%</span>
+                <span className="text-[#a83f1b] dark:text-[#FF8C61]">🔥 100%</span>
               </div>
             </div>
 
@@ -2277,18 +2299,19 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                     key={m.id}
                     type="button"
                     data-testid={`diagnostic-member-pill-${m.id}`}
+                    aria-pressed={isFocused}
                     onClick={() => setActiveMemberTab(m.id)}
-                    className={`min-h-[42px] px-2.5 py-1.5 rounded-xl border text-start transition-all flex items-center justify-between gap-1.5 cursor-pointer ${
+                    className={`min-h-11 px-2.5 py-1.5 rounded-[14px] border text-start transition-all flex items-center justify-between gap-1.5 cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                       isFocused
                         ? 'border-[#0d9488] bg-teal-500/12 text-[var(--color-text)] dark:text-[#F8FAFC] shadow-2xs'
                         : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] hover:border-[#0d9488]/60'
                     }`}
                   >
                     <span className="text-xs font-black leading-snug truncate">
-                      {m.emoji} {isEn ? m.nameEn : m.nameAr}
+                      <span aria-hidden="true">{m.emoji}</span> {isEn ? m.nameEn : m.nameAr}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-lg text-[10.5px] font-black tabular-nums shrink-0 ${
+                      className={`px-2 py-0.5 rounded-lg text-[11px] leading-tight font-black tabular-nums shrink-0 ${
                         pct >= 75
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           : pct >= 50
@@ -2308,18 +2331,18 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
           <div
             id="family-pulse-rescue-plan"
             data-testid="family-pulse-rescue-plan"
-            className="lg:col-span-7 rounded-2xl border border-teal-500/35 dark:border-[#1E3646] bg-gradient-to-r from-teal-500/10 via-amber-500/5 to-teal-500/10 dark:from-[#142430] dark:to-[#0B131A] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
+            className="lg:col-span-7 rounded-[20px] border border-teal-500/35 dark:border-[#1E3646] bg-gradient-to-r from-teal-500/10 via-amber-500/5 to-teal-500/10 dark:from-[#142430] dark:to-[#0B131A] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs"
           >
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-[#FF8C61]/20 text-[#E86A3D] dark:text-[#FF8C61] text-xs font-black leading-snug">
-                  🛟 {isEn ? 'Instant Daily Operational Rescue Plan' : 'نتيجة التشخيص وخطة الإنقاذ الفورية'}
+                <span className="px-3 py-1 rounded-full bg-[#FF8C61]/20 text-[#a83f1b] dark:text-[#FF8C61] text-xs font-black leading-snug">
+                  💛 {isEn ? 'A gentle idea for today' : 'فكرة هادية لليوم'}
                 </span>
-                <span className="px-3 py-1 rounded-full bg-teal-500/15 text-[#0d9488] dark:text-[#2DD4BF] text-xs font-extrabold leading-snug">
+                <span className="px-3 py-1 rounded-full bg-teal-500/15 text-[#0f766e] dark:text-[#2DD4BF] text-xs font-extrabold leading-snug">
                   {priorityRescueMember.emoji}{' '}
                   {isEn
-                    ? `Priority Focus: ${priorityRescueMember.nameEn} (${memberPercentages[priorityRescueMember.id]}%)`
-                    : `الأولوية الآن: ${priorityRescueMember.nameAr} (${memberPercentages[priorityRescueMember.id]}%)`}
+                    ? `Start with: ${priorityRescueMember.nameEn} (${memberPercentages[priorityRescueMember.id]}%)`
+                    : `نبدأ بـ: ${priorityRescueMember.nameAr} (${memberPercentages[priorityRescueMember.id]}%)`}
                 </span>
               </div>
               <p className="text-xs sm:text-sm font-bold text-[var(--color-text)] dark:text-[#F8FAFC] leading-relaxed break-words">
@@ -2339,11 +2362,11 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                       priorityRescueMember.kidId
                     );
                   }}
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs sm:text-sm font-black shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 inline-flex items-center justify-center gap-2"
+                  className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[14px] bg-[#0f766e] hover:bg-[#115e59] text-white text-xs sm:text-sm font-black shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 inline-flex items-center justify-center gap-2 ${NEKBAAR_FOCUS_RING}`}
                 >
                   <span aria-hidden="true">＋</span>
                   <span className="leading-snug">
-                    {isEn ? 'Add Rescue Task to Routine' : 'أضف خطة الإنقاذ للروتين اليومي'}
+                    {isEn ? 'Add this idea to the routine' : 'ضيفوا الفكرة دي للروتين'}
                   </span>
                 </button>
               </div>
@@ -2378,9 +2401,25 @@ export const StarOfTheDayCrownBadge: React.FC<StarOfTheDayCrownBadgeProps> = ({
           onClick();
         }
       }}
+      onKeyDown={(e) => {
+        if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          e.stopPropagation();
+          onClick();
+        }
+      }}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={
+        onClick
+          ? isEn
+            ? `Star of the Day, ${completedCount} completed`
+            : `نجم اليوم، ${completedCount} إنجاز مكتمل`
+          : undefined
+      }
       data-testid="star-of-the-day-badge"
-      className={`animate-star-crown-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-slate-950 border border-amber-500/70 shadow-xs select-none whitespace-nowrap ${
-        onClick ? 'cursor-pointer' : ''
+      className={`animate-star-crown-badge inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] leading-tight font-black bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-slate-950 border border-amber-500/70 shadow-xs select-none whitespace-nowrap ${
+        onClick ? `min-h-11 cursor-pointer ${NEKBAAR_FOCUS_RING}` : ''
       }`}
       title={
         isEn
@@ -2388,12 +2427,12 @@ export const StarOfTheDayCrownBadge: React.FC<StarOfTheDayCrownBadgeProps> = ({
           : `نجم اليوم (${completedCount} إنجاز مكتمل اليوم)`
       }
     >
-      <span aria-hidden="true" className="text-[10px] leading-none">
+      <span aria-hidden="true" className="text-xs leading-none">
         👑
       </span>
       <span>{isEn ? 'Star of the Day' : 'نجم اليوم'}</span>
       {completedCount > 0 && (
-        <span className="px-1 rounded-full bg-amber-950/15 text-[8.5px] tabular-nums">
+        <span className="px-1.5 py-0.5 rounded-full bg-amber-950/15 text-[11px] leading-tight tabular-nums">
           ★ {completedCount}
         </span>
       )}
@@ -2611,16 +2650,16 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -start-28 h-96 w-96 rounded-full bg-sky-400/20 blur-3xl" />
 
       <div className="relative z-10 flex w-full max-w-md flex-1 flex-col items-center justify-center py-3 text-center nk-splash-content">
-        <button type="button" data-testid="splash-language-toggle" onClick={() => setSplashLanguage((current) => current === 'ar' ? 'en' : 'ar')} className="absolute top-2 end-0 min-h-9 rounded-full border border-teal-700/20 bg-white/75 px-4 text-[11px] font-extrabold text-teal-800 shadow-sm backdrop-blur dark:bg-white/10 dark:text-teal-200">{isEn ? 'العربية' : 'English'}</button>
+        <button type="button" data-testid="splash-language-toggle" onClick={() => setSplashLanguage((current) => current === 'ar' ? 'en' : 'ar')} className={`absolute top-2 end-0 min-h-11 rounded-full border border-teal-700/20 bg-white/75 px-4 text-xs font-extrabold text-teal-800 shadow-sm backdrop-blur dark:bg-white/10 dark:text-teal-200 ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'العربية' : 'English'}</button>
         <div className="mb-2 flex items-center gap-2 rounded-full border border-teal-600/15 bg-white/65 px-3.5 py-1.5 shadow-sm backdrop-blur dark:border-teal-300/15 dark:bg-white/5">
           <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-          <span className="text-[9px] font-extrabold tracking-[0.18em] text-teal-800 dark:text-teal-200">{isEn ? "A SPACE FOR FAMILIES" : "مساحة الأسرة"}</span>
+          <span className="text-[11px] font-extrabold tracking-[0.14em] text-teal-800 dark:text-teal-200">{isEn ? "A SPACE FOR FAMILIES" : "مساحة الأسرة"}</span>
         </div>
 
         <div className="relative mb-2 flex h-32 w-32 items-center justify-center sm:h-36 sm:w-36">
           <span aria-hidden="true" className="absolute inset-0 rounded-full border border-teal-500/20" />
           <span aria-hidden="true" className="absolute inset-2 rounded-full border border-dashed border-sky-500/25 animate-[spin_32s_linear_infinite]" />
-          <div className="relative flex h-28 w-28 items-center justify-center rounded-[2rem] border border-white/80 bg-white/90 shadow-[0_20px_50px_-22px_rgba(13,148,136,0.35)] dark:border-white/10 dark:bg-[#142430] sm:h-32 sm:w-32">
+          <div className="relative flex h-28 w-28 items-center justify-center rounded-[22px] border border-white/80 bg-white/90 shadow-[0_20px_50px_-22px_rgba(13,148,136,0.35)] dark:border-white/10 dark:bg-[#142430] sm:h-32 sm:w-32">
             <PlayfulBoyAndGirlSplashSvg size={116} />
           </div>
         </div>
@@ -2632,28 +2671,38 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
           <p data-testid="splash-brand-slogan" className="text-sm font-extrabold leading-6 text-slate-700 dark:text-slate-200">
             مساحة تجمعنا.. وبحبهم نكبر
           </p>
-          {isEn && <p className="text-[11px] font-semibold leading-5 text-slate-500 dark:text-slate-400">A space that brings us together — we grow with their love.</p>}
-          <p className="mx-auto max-w-xs text-[11px] font-semibold leading-5 text-slate-500 dark:text-slate-400">
-            {isEn ? 'Everything your family needs to grow, connect and thrive.' : 'مساحة واحدة تتابع فيها رحلة طفلك وتجمع تفاصيل حياة أسرتك'}
+          {isEn && <p className="text-[11px] font-semibold leading-5 text-slate-600 dark:text-slate-300">A space that brings us together — we grow with their love.</p>}
+          <p className="mx-auto max-w-xs text-[11px] font-semibold leading-5 text-slate-600 dark:text-slate-300">
+            {isEn ? 'One space for your family’s day and your children’s details.' : 'مساحة واحدة تجمع يوم أسرتكم وتفاصيل أطفالكم'}
           </p>
         </div>
 
         <div className="nk-splash-feature-grid mt-4 grid w-full grid-cols-2 gap-2 text-start" dir={isEn ? 'ltr' : 'rtl'}>
           <div className="nk-splash-feature">
-            <span className="nk-splash-feature-icon">🌱</span>
-            <span><b>{isEn ? 'Child journey' : 'رحلة طفلك'}</b><small>{isEn ? 'Growth, health & daily memories' : 'النمو والصحة والذكريات اليومية'}</small></span>
+            <span className="nk-splash-feature-icon" aria-hidden="true">🌱</span>
+            <span><b>{isEn ? 'Your children' : 'أطفالكم'}</b><small style={{ fontSize: '11px', lineHeight: 1.35 }}>{isEn ? 'Growth, health follow-up & memories' : 'النمو ومتابعة الصحة والذكريات'}</small></span>
           </div>
           <div className="nk-splash-feature">
-            <span className="nk-splash-feature-icon">✨</span>
-            <span><b>{isEn ? 'Smart guidance' : 'مساعد ذكي'}</b><small>{isEn ? 'Ideas, answers & family routines' : 'أفكار وإجابات وروتين الأسرة'}</small></span>
+            {/* نفس بلاطة وحجم الأيقونة، بس بشخصية مساعد نكبر بدل ✨ — قص الوش زي الأفاتار الموحد. */}
+            <span className="nk-splash-feature-icon overflow-hidden" aria-hidden="true">
+              <img
+                src={NEKBAAR_AGENT_IMAGE}
+                alt=""
+                draggable={false}
+                decoding="async"
+                className="h-full w-full rounded-[inherit] object-cover"
+                style={{ objectPosition: '50% 38%', transform: 'scale(1.45)', transformOrigin: '50% 38%' }}
+              />
+            </span>
+            <span><b>{isEn ? 'Nekbaar Helper' : 'مساعد نكبر'}</b><small style={{ fontSize: '11px', lineHeight: 1.35 }}>{isEn ? 'Trial ideas for family routines' : 'أفكار تجريبية لروتين الأسرة'}</small></span>
           </div>
           <div className="nk-splash-feature">
-            <span className="nk-splash-feature-icon">🤝</span>
-            <span><b>{isEn ? 'Family community' : 'مجتمع الأسرة'}</b><small>{isEn ? 'Share moments and experiences' : 'شارك اللحظات والخبرات'}</small></span>
+            <span className="nk-splash-feature-icon" aria-hidden="true">🤝</span>
+            <span><b>{isEn ? 'Family community' : 'مجتمع الأسرة'}</b><small style={{ fontSize: '11px', lineHeight: 1.35 }}>{isEn ? 'Examples and parents’ moments' : 'أمثلة ولحظات من الأهل'}</small></span>
           </div>
           <div className="nk-splash-feature">
-            <span className="nk-splash-feature-icon">🛍️</span>
-            <span><b>{isEn ? 'Family store' : 'متجر العائلة'}</b><small>{isEn ? 'Useful products & services' : 'منتجات وخدمات مختارة'}</small></span>
+            <span className="nk-splash-feature-icon" aria-hidden="true">🛍️</span>
+            <span><b>{isEn ? 'Family store — preview' : 'متجر الأسرة — معاينة'}</b><small style={{ fontSize: '11px', lineHeight: 1.35 }}>{isEn ? 'Examples only; buying is not active yet' : 'أمثلة بس، والشراء لسه مش مفعّل'}</small></span>
           </div>
         </div>
 
@@ -2661,17 +2710,17 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
           <button
             type="button"
             onClick={onSkipOrFinish}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-teal-600 to-cyan-600 px-7 text-[13px] font-extrabold text-white shadow-lg shadow-teal-700/20 transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-teal-700 to-cyan-700 px-7 text-[13px] font-extrabold text-white shadow-lg shadow-teal-700/20 transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
           >
-            {isEn ? 'Explore Nekbaar' : 'ابدأ اكتشاف نكبر'}
+            {isEn ? 'Start exploring' : 'يلا نبدأ'}
             <span aria-hidden="true">{isEn ? '→' : '←'}</span>
           </button>
-          <p className="mt-1.5 text-[9px] font-semibold text-slate-400">{isEn ? 'Take a quick look around' : 'اكتشف مساحة أسرتك في ثوانٍ'}</p>
+          <p className="mt-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">{isEn ? 'Take a look around at your pace' : 'شوفوا مساحة أسرتكم على مهلكم'}</p>
         </div>
       </div>
 
-      <footer data-testid="splash-bottom-copyright" className="relative z-10 w-full border-t border-teal-700/10 py-4 text-center text-[10px] font-bold text-slate-500 dark:border-white/10 dark:text-slate-400">
-        {isEn ? "Nekbaar © 2027 — All rights reserved" : "نكبر © ٢٠٢٧ — جميع حقوق الملكية محفوظة"}
+      <footer data-testid="splash-bottom-copyright" className="relative z-10 w-full border-t border-teal-700/10 py-4 text-center text-[11px] font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
+        {isEn ? "Nekbaar © 2027" : "نكبر © ٢٠٢٧"}
       </footer>
     </div>
   );

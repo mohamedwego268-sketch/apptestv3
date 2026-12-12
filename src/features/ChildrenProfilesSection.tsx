@@ -12,9 +12,9 @@ import {
   locText,
   resolveChildColorTheme,
 } from '../domain/familySpaceCore';
-import { AVATAR_ACCESSORY_THEMES } from '../domain/assetManifest3D';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
 import {
+  FriendlyEmptyState,
   MasterPatternCard,
   PrimaryCtaButton,
   StarOfTheDayCrownBadge,
@@ -22,7 +22,6 @@ import {
 import { ThreeDChildAvatar, ThreeDIcon } from '../components/ThreeDVisuals';
 import { ChildGrowthChart } from '../components/ChildGrowthChart';
 import { ChildLifeTimelinePanel } from './ChildLifeTimelinePanel';
-import { SectionToolsDrawer } from '../components/SectionToolsDrawer';
 
 export interface ChildrenProfilesSectionProps {
   state: FamilySpaceState;
@@ -46,84 +45,42 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
   const isEn = lang === 'en';
 
   return (
-    <section className="space-y-4" aria-label={isEn ? 'Your children and their growth' : 'أطفالك ونموهم'}>
+    <section className="space-y-5" aria-label={isEn ? 'Your children and their growth' : 'أطفالك ونموهم'}>
       <div
         style={{ backgroundImage: getCardBackgroundSpec('children', state.darkMode).backgroundImageCss }}
         className="image-bg-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
       >
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="image-card-badge px-2.5 py-0.5 rounded-full text-xs font-extrabold">
-              {isEn ? 'All in one place' : 'كل حاجة في مكان واحد'}
-            </span>
-          </div>
-          <h2 className="image-card-title text-base sm:text-lg font-extrabold leading-snug">
+        <div>
+          <h2 className="image-card-title text-lg sm:text-xl font-extrabold leading-snug">
             {isEn ? 'Your children & their growth' : 'أطفالك ونموهم'}
           </h2>
         </div>
-        <PrimaryCtaButton variant="teal" size="sm" onClick={onOpenAddChild}>
-          {isEn ? '+ Add a child' : '+ إضافة طفل'}
-        </PrimaryCtaButton>
-      </div>
-
-      <SectionToolsDrawer
-        language={lang}
-        sectionId="children"
-        titleAr="أدوات ملفات الأطفال"
-        titleEn="Children tools"
-        badgeCount={state.kids.length}
-        quickActions={[
-          {
-            id: 'add-child',
-            icon: '➕',
-            labelAr: '+ إضافة طفل',
-            labelEn: '+ Add Child',
-            onClick: onOpenAddChild,
-          },
-          ...state.kids.map((kid) => ({
-            id: `edit-kid-${kid.id}`,
-            icon: kid.gender === 'girl' ? '👧' : '👦',
-            labelAr: `ملف ${locText(kid.name, 'ar')}`,
-            labelEn: `${locText(kid.name, 'en')} Profile`,
-            onClick: () => onOpenEditChild(kid),
-          })),
-        ]}
-      />
-
-      {/* Interactive Recharts Growth Visualization (Height & Weight over Time) */}
-      {state.kids.length > 0 && (
-        <ChildGrowthChart
-          kids={state.kids}
-          language={lang}
-          darkMode={Boolean(state.darkMode)}
-          onEditChildGrowth={onOpenEditChild}
-        />
-      )}
-
-      {state.kids.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646] p-6 text-center space-y-3">
-          <p className="text-sm sm:text-base font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-            {isEn ? 'No children here yet' : 'لسه مفيش أطفال هنا'}
-          </p>
-          <p className="text-xs sm:text-sm font-semibold text-[var(--color-muted)]">
-            {isEn
-              ? 'Start with one step: add your first child, and their day will come together here.'
-              : 'ابدأوا بخطوة واحدة: أضيفوا أول طفل، ويومه هيتجمع هنا.'}
-          </p>
+        {state.kids.length > 0 && (
           <PrimaryCtaButton variant="teal" size="sm" onClick={onOpenAddChild}>
             {isEn ? '+ Add a child' : '+ إضافة طفل'}
           </PrimaryCtaButton>
-        </div>
+        )}
+      </div>
+
+
+      {state.kids.length === 0 ? (
+        <FriendlyEmptyState
+          id="empty-children-state"
+          iconId="children"
+          tone="teal"
+          title={isEn ? 'No children here yet' : 'لسه مفيش أطفال هنا'}
+          subtitle={
+            isEn
+              ? 'Start with one step: add your first child, and their day will come together here.'
+              : 'ابدأوا بخطوة واحدة: أضيفوا أول طفل، ويومه هيتجمع هنا.'
+          }
+          actionLabel={isEn ? '+ Add a child' : '+ إضافة طفل'}
+          onAction={onOpenAddChild}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {state.kids.map((kid) => {
             const ageInfo = calculateChildAge(kid.birth, state.language);
-            const kidTasksCount = state.tasks.filter((tItem) => Number(tItem.kidId) === kid.id).length;
-            const kidEventsCount = state.events.filter((ev) => Number(ev.childId) === kid.id).length;
-            const kidWishesCount = state.wishes.filter((w) => Number(w.kid) === kid.id).length;
-            const themeObj =
-              AVATAR_ACCESSORY_THEMES.find((th) => th.id === kid.avatarTheme) ||
-              AVATAR_ACCESSORY_THEMES[0];
             const displayKidName = locText(kid.name, lang);
             const resolvedColorId = resolveChildColorTheme(kid, state.kids);
             const visualSpec = getChildVisualIdentitySpec(resolvedColorId);
@@ -143,10 +100,12 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                 onThumbnailClick={() => onOpenEditChild(kid)}
                 topLeftBadge={ageInfo.label}
                 topRightBadge={
-                  <StarOfTheDayCrownBadge
-                    language={lang}
-                    completedCount={kidDoneTasksCount}
-                  />
+                  kidDoneTasksCount > 0 ? (
+                    <StarOfTheDayCrownBadge
+                      language={lang}
+                      completedCount={kidDoneTasksCount}
+                    />
+                  ) : undefined
                 }
                 titlePrefixSlot={
                   <ThreeDChildAvatar
@@ -161,51 +120,18 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                 }
                 title={displayKidName}
                 metaLeft={
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5">
                     <ThreeDIcon id="health" size={14} />
                     <span>{ageInfo.stageTitle}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {kid.photoDataUrl && !kid.useIllustratedAvatar
-                        ? isEn
-                          ? '📸 Real Photo'
-                          : '📸 صورة حقيقية'
-                        : isEn
-                        ? `✨ ${themeObj.labelEn}`
-                        : `✨ ${themeObj.labelAr}`}
-                    </span>
                   </span>
                 }
                 bodyContent={
-                  <div className="space-y-3">
-                    {/* Compact Visual Tags for Growth & Linked Counts */}
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2 text-center">
-                        <div className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                          {isEn ? 'Routine' : 'الروتين'}
-                        </div>
-                        <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
-                          {kidTasksCount} {isEn ? 'tasks' : 'مهام'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2 text-center">
-                        <div className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                          {isEn ? 'Events' : 'المواعيد'}
-                        </div>
-                        <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
-                          {kidEventsCount} {isEn ? 'events' : 'موعد'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2 text-center">
-                        <div className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                          {isEn ? 'Wishes' : 'الأمنيات'}
-                        </div>
-                        <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
-                          {kidWishesCount} {isEn ? 'wishes' : 'أمنية'}
-                        </div>
-                      </div>
-                    </div>
-
+                  <details className="group">
+                    <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-1 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]">
+                      <span>{isEn ? 'More about them' : 'تفاصيل أكتر عنه'}</span>
+                      <span className="transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div className="space-y-3 pt-1">
                     {/* Dedicated Color Identity Selector */}
                     <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
@@ -214,7 +140,7 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                           {isEn ? visualSpec.labelEn : visualSpec.labelAr}
                         </span>
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {CHILD_COLOR_PALETTE_ORDER.map((colorId) => {
                           const cSpec = CHILD_VISUAL_IDENTITY_THEMES[colorId];
                           const isSelectedColor = resolvedColorId === colorId;
@@ -255,22 +181,22 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                       {kid.interests
                         ? locText(kid.interests, lang)
                         : isEn
-                        ? 'Nothing added yet'
-                        : 'لسه ما اتضافتش'}{' '}
-                      · {isEn ? 'Vaccinations:' : 'التطعيمات:'}{' '}
-                      {kid.vaccinationsNote
-                        ? locText(kid.vaccinationsNote, lang)
-                        : isEn
-                        ? 'Not recorded yet'
-                        : 'لسه ما اتسجلتش'}
+                        ? 'Nothing added yet — edit the profile to add what they love.'
+                        : 'لسه ما اتضافتش — عدّلوا الملف وأضيفوا اللي بيحبه.'}
                     </div>
-                  </div>
+                    </div>
+                  </details>
                 }
                 footerLeft={
                   <span dir="ltr" className="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-[#A5F3FC] tabular-nums">
                     {kid.growthHeightCm ? `${kid.growthHeightCm} ${isEn ? 'cm' : 'سم'}` : ''}
                     {kid.growthHeightCm && kid.growthWeightKg ? ' · ' : ''}
                     {kid.growthWeightKg ? `${kid.growthWeightKg} ${isEn ? 'kg' : 'كجم'}` : ''}
+                    {!kid.growthHeightCm && !kid.growthWeightKg && (
+                      <span dir={isEn ? 'ltr' : 'rtl'} className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                        {isEn ? 'Height & weight not recorded yet' : 'لسه ما اتسجلش الطول والوزن'}
+                      </span>
+                    )}
                   </span>
                 }
                 footerRight={
@@ -278,14 +204,14 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                     <button
                       type="button"
                       onClick={() => onOpenEditChild(kid)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] shadow-2xs cursor-pointer"
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                     >
                       {isEn ? 'Edit' : 'تعديل'}
                     </button>
                     <button
                       type="button"
                       onClick={() => onConfirmDeleteChild(kid.id)}
-                      className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border border-red-200 dark:border-red-900/60 bg-white dark:bg-[#142430] text-red-700 dark:text-red-300 cursor-pointer"
+                      className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border border-red-200 dark:border-red-900/60 bg-white dark:bg-[#142430] text-red-700 dark:text-red-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
                     >
                       {isEn ? 'Delete' : 'حذف'}
                     </button>
@@ -297,14 +223,42 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
         </div>
       )}
 
+      {/* Interactive Recharts Growth Visualization (Height & Weight over Time) */}
+      {state.kids.length > 0 && (
+        <details className="group rounded-[20px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26]">
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] rounded-[20px]">
+            <span>{isEn ? 'Growth over time' : 'نموهم مع الوقت'}</span>
+            <span className="text-[var(--color-muted)] transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+          </summary>
+          <div className="px-2 pb-2">
+            <ChildGrowthChart
+              kids={state.kids}
+              language={lang}
+              darkMode={Boolean(state.darkMode)}
+              onEditChildGrowth={onOpenEditChild}
+            />
+          </div>
+        </details>
+      )}
+
       {state.kids.map((kid) => (
-        <ChildLifeTimelinePanel
+        <details
           key={kid.id}
-          childId={kid.remoteId}
-          childName={locText(kid.name, lang)}
-          profileInterests={locText(kid.interests || '', lang)}
-          lang={lang}
-        />
+          className="group rounded-[20px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26]"
+        >
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] rounded-[20px]">
+            <span>{isEn ? `${locText(kid.name, lang)}’s story` : `حكاية ${locText(kid.name, lang)}`}</span>
+            <span className="text-[var(--color-muted)] transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+          </summary>
+          <div className="px-2 pb-2">
+            <ChildLifeTimelinePanel
+              childId={kid.remoteId}
+              childName={locText(kid.name, lang)}
+              profileInterests={locText(kid.interests || '', lang)}
+              lang={lang}
+            />
+          </div>
+        </details>
       ))}
     </section>
   );

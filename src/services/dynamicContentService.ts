@@ -1,4 +1,5 @@
 import type { DynamicContentCatalogItem } from '../domain/contentRecommendationEngine';
+import { safeHttpsUrl } from './safeHttpsUrl';
 import { supabaseClient } from './supabaseService';
 
 interface DynamicContentFetchResult {
@@ -49,7 +50,12 @@ async function loadDynamicContentCatalog(): Promise<DynamicContentFetchResult> {
     );
 
     if (response.error) return { items: [], error: response.error.message };
-    const rows = (response.data ?? []) as unknown as DynamicContentCatalogItem[];
+    const rawRows = (response.data ?? []) as unknown as DynamicContentCatalogItem[];
+    // روابط المصدر جاية من القاعدة: HTTPS سليم فقط قبل ما توصل لأي واجهة.
+    const rows = rawRows.map((row) => ({
+      ...row,
+      source_url: safeHttpsUrl(row.source_url) ?? null,
+    }));
     const mediaIds = [...new Set(rows.map((row) => row.media_asset_id).filter((id): id is string => Boolean(id)))];
     if (mediaIds.length === 0) return { items: rows, error: null };
 
@@ -73,8 +79,8 @@ async function loadDynamicContentCatalog(): Promise<DynamicContentFetchResult> {
           ]);
           return [asset.id, {
             mediaType: asset.media_type,
-            mediaUrl: original.error ? null : original.data?.signedUrl ?? null,
-            posterUrl: poster && !poster.error ? poster.data?.signedUrl ?? null : null,
+            mediaUrl: original.error ? null : safeHttpsUrl(original.data?.signedUrl) ?? null,
+            posterUrl: poster && !poster.error ? safeHttpsUrl(poster.data?.signedUrl) ?? null : null,
           }] as const;
         } catch {
           return [asset.id, { mediaType: asset.media_type, mediaUrl: null, posterUrl: null }] as const;

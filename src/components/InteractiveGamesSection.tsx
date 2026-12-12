@@ -114,7 +114,7 @@ interface MathChallengeItem {
 const MATH_CHALLENGES: MathChallengeItem[] = [
   {
     id: 1,
-    questionAr: 'كم عدد التفاحات الإجمالي في السلة؟',
+    questionAr: 'فيه كام تفاحة في السلة كلها؟',
     questionEn: 'How many apples in total?',
     leftCount: 3,
     rightCount: 2,
@@ -125,7 +125,7 @@ const MATH_CHALLENGES: MathChallengeItem[] = [
   },
   {
     id: 2,
-    questionAr: 'اجمع النجوم المضيئة في السماء:',
+    questionAr: 'عدّوا النجوم المضيئة في السما:',
     questionEn: 'Add the shining stars together:',
     leftCount: 4,
     rightCount: 3,
@@ -136,7 +136,7 @@ const MATH_CHALLENGES: MathChallengeItem[] = [
   },
   {
     id: 3,
-    questionAr: 'لدينا ٥ بالونات طارت منها ٢، كم بقي؟',
+    questionAr: 'عندنا ٥ بالونات، طار منها ٢. فاضل كام؟',
     questionEn: 'We had 5 balloons and 2 flew away. How many left?',
     leftCount: 5,
     rightCount: 2,
@@ -147,7 +147,7 @@ const MATH_CHALLENGES: MathChallengeItem[] = [
   },
   {
     id: 4,
-    questionAr: 'كم عدد الفراشات الملونة في الحديقة؟',
+    questionAr: 'فيه كام فراشة ملونة في الحديقة؟',
     questionEn: 'Count all the colorful butterflies:',
     leftCount: 4,
     rightCount: 4,
@@ -307,7 +307,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
         type: 'retry',
         text: isEn
           ? '💡 Count the shapes carefully and try again!'
-          : '💡 عُدّ الأشكال بهدوء وجرّب مرة أخرى!',
+          : '💡 عدّوا الأشكال بهدوء وجرّبوا مرة تانية!',
       });
     }
   };
@@ -341,7 +341,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               id="gameChildSelector"
               value={selectedKidId}
               onChange={(e) => setSelectedKidId(Number(e.target.value))}
-              className="min-h-[30px] h-[30px] rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-text)] shadow-2xs"
+              className="min-h-11 h-11 rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-text)] shadow-2xs"
             >
               {kids.map((k) => (
                 <option key={k.id} value={k.id}>
@@ -352,7 +352,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
           </div>
         </div>
 
-        <label className="inline-flex items-center gap-1.5 min-h-[30px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#142430] border border-emerald-200 dark:border-[#1E3646] text-[11px] font-extrabold text-[var(--color-text)] cursor-pointer shadow-2xs">
+        <label className="inline-flex items-center gap-1.5 min-h-11 px-2.5 py-1 rounded-lg bg-white dark:bg-[#142430] border border-emerald-200 dark:border-[#1E3646] text-[11px] font-extrabold text-[var(--color-text)] cursor-pointer shadow-2xs">
           <input
             type="checkbox"
             checked={parentApprovedSession}
@@ -369,7 +369,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
       <div
         className="grid grid-cols-2 lg:grid-cols-4 gap-2"
         role="tablist"
-        aria-label={isEn ? 'Choose a Kids Game' : 'اختر اللعبة التعليمية'}
+        aria-label={isEn ? 'Choose a Kids Game' : 'اختاروا لعبة'}
       >
         {[
           {
@@ -380,8 +380,8 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
             subAr: 'مطابقة البطاقات',
             subEn: 'Flip & Match Pairs',
             badge: `${matchedPairsCount}/${INITIAL_MEMORY_PAIRS.length}`,
-            activeClass: 'border-purple-500 bg-purple-50/90 dark:bg-purple-950/30',
-            badgeClass: 'bg-purple-100 text-purple-900',
+            activeClass: 'border-orange-700 bg-orange-50/90 dark:bg-orange-950/30',
+            badgeClass: 'bg-orange-100 text-orange-900',
           },
           {
             id: 'coloring' as KidsGameId,
@@ -425,7 +425,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               role="tab"
               aria-selected={isCurrent}
               onClick={() => setActiveGame(g.id)}
-              className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 text-start transition-all cursor-pointer ${
+              className={`min-h-11 rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 text-start transition-all cursor-pointer ${
                 isCurrent
                   ? `${g.activeClass} shadow-2xs ring-1 ring-black/5`
                   : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-accent)]'
@@ -435,7 +435,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                 <span className="w-7 h-7 rounded-lg bg-white dark:bg-[#142430] shadow-2xs flex items-center justify-center text-sm shrink-0">
                   {g.emoji}
                 </span>
-                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${g.badgeClass}`}>
+                <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums ${g.badgeClass}`}>
                   {g.badge}
                 </span>
               </div>
@@ -455,7 +455,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
       {!parentApprovedSession ? (
         <div className="rounded-[20px] border border-amber-200 bg-amber-50 p-5 text-center space-y-2">
           <div className="text-sm font-extrabold text-amber-900">
-            🔒 {isEn ? 'Parent Session Paused' : 'جلسة اللعب متوقفة مؤقتًا بأمر الوالدين'}
+            🔒 {isEn ? 'Play is paused by a parent' : 'اللعب واقف دلوقتي بإشراف الأهل'}
           </div>
         </div>
       ) : activeGame === 'memory' ? (
@@ -465,10 +465,10 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
         <div className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-3.5 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-              🃏 {isEn ? 'Tap Two Tiles to Match Pairs' : 'اضغط على بطاقتين متماثلتين للمطابقة'}
+              🃏 {isEn ? 'Tap Two Tiles to Match Pairs' : 'دوسوا على بطاقتين زي بعض'}
             </div>
             <div className="flex items-center gap-1.5 text-xs font-extrabold tabular-nums">
-              <span className="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-900">
+              <span className="px-2.5 py-1 rounded-xl bg-orange-50 text-orange-900">
                 {isEn
                   ? `Matched: ${matchedPairsCount}/${INITIAL_MEMORY_PAIRS.length}`
                   : `الأزواج: ${matchedPairsCount}/${INITIAL_MEMORY_PAIRS.length}`}
@@ -479,7 +479,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               <button
                 type="button"
                 onClick={handleResetMemoryGame}
-                className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-[var(--color-text)] font-extrabold"
+                className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-[var(--color-text)] font-extrabold"
               >
                 ↻ {isEn ? 'Restart' : 'إعادة'}
               </button>
@@ -545,7 +545,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   ) : (
                     <>
                       <ThreeDIcon id="star" size={26} />
-                      <span className="text-[10px] font-extrabold text-[var(--color-muted)] mt-1">
+                      <span className="text-[11px] font-extrabold text-[var(--color-muted)] mt-1">
                         {isEn ? 'Flip' : 'اكشف'}
                       </span>
                     </>
@@ -568,13 +568,13 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               <p className="text-[11px] font-semibold text-[var(--color-muted)]">
                 {isEn
                   ? 'Pick a brush color below, then tap any part of the rocket or buttons to paint it!'
-                  : 'اختر لون الفرشاة بالأسفل ثم اضغط على أي جزء من الصاروخ لتلوينه فورًا!'}
+                  : 'اختاروا لون الفرشاة من تحت، وبعدها دوسوا على أي جزء في الصاروخ عشان يتلون.'}
               </p>
             </div>
             <button
               type="button"
               onClick={handleResetColoring}
-              className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold text-[var(--color-text)]"
+              className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold text-[var(--color-text)]"
             >
               🧼 {isEn ? 'Clear Canvas' : 'مسح الألوان'}
             </button>
@@ -593,7 +593,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   type="button"
                   onClick={() => setSelectedBrushColor(col.hex)}
                   aria-label={isEn ? col.nameEn : col.nameAr}
-                  className={`w-8 h-8 rounded-full transition-transform cursor-pointer ${
+                  className={`h-11 w-11 min-h-11 min-w-11 rounded-full transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ${
                     isSelected ? 'scale-115 ring-3 ring-slate-900 shadow-sm' : 'hover:scale-105'
                   }`}
                   style={{ backgroundColor: col.hex }}
@@ -604,7 +604,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
 
           <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-4 items-center">
             {/* Interactive SVG Rocket Canvas */}
-            <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 p-4 flex flex-col items-center justify-center">
+            <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-900 via-sky-950 to-slate-900 p-4 flex flex-col items-center justify-center">
               <svg
                 viewBox="0 0 260 240"
                 className="w-full max-w-[260px] h-52 select-none"
@@ -678,15 +678,15 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   onClick={() => handlePaintRegion('flame')}
                 />
               </svg>
-              <span className="text-[11px] font-bold text-indigo-200 mt-1">
-                ✨ {isEn ? 'Tap a rocket part to choose its colour.' : 'اختر جزءاً من الصاروخ ثم لوّنه باللون الذي تفضله.'}
+              <span className="text-[11px] font-bold text-sky-200 mt-1">
+                ✨ {isEn ? 'Tap a rocket part to choose its colour.' : 'دوسوا على جزء في الصاروخ عشان تلوّنوه.'}
               </span>
             </div>
 
             {/* Quick Region Paint Buttons */}
             <div className="space-y-2">
               <div className="text-xs font-extrabold text-[var(--color-text)]">
-                🎯 {isEn ? 'Or tap a part button to paint:' : 'أو اضغط على اسم الجزء لتلوينه باللون المختار:'}
+                🎯 {isEn ? 'Or tap a part button to paint:' : 'أو دوسوا على اسم الجزء عشان تلوّنوه:'}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {COLORING_REGIONS.map((reg) => (
@@ -694,7 +694,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                     key={reg.id}
                     type="button"
                     onClick={() => handlePaintRegion(reg.id)}
-                    className="rounded-xl border border-[var(--color-border)] bg-white p-2.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--color-text)] hover:border-pink-400 transition-all"
+                    className="min-h-11 rounded-xl border border-[var(--color-border)] bg-white p-2.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--color-text)] hover:border-pink-400 transition-all"
                   >
                     <span className="truncate">{isEn ? reg.labelEn : reg.labelAr}</span>
                     <span
@@ -720,7 +720,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               <p className="text-[11px] font-semibold text-[var(--color-muted)]">
                 {isEn
                   ? 'Tap any two tiles to swap their places until they match 1, 2, 3, 4.'
-                  : 'اضغط على أي قطعتين لتبديل مكانهما حتى تكتمل اللوحة بالترتيب.'}
+                  : 'دوسوا على قطعتين عشان يبدّلوا مكانهم لحد ما اللوحة تكمل بالترتيب.'}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -730,7 +730,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               <button
                 type="button"
                 onClick={handleShufflePuzzle}
-                className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold"
+                className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold"
               >
                 🔀 {isEn ? 'Shuffle' : 'بعثرة'}
               </button>
@@ -777,7 +777,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   </span>
                   <span
                     data-keep-dark-text="true"
-                    className="text-[10px] font-bold text-slate-600"
+                    className="text-[11px] font-bold text-slate-600"
                   >
                     {isInRightPlace
                       ? isEn
@@ -786,10 +786,10 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                       : isSelected
                       ? isEn
                         ? 'Tap another tile to swap'
-                        : 'اضغط قطعة أخرى للتبديل'
+                        : 'دوسوا على قطعة تانية للتبديل'
                       : isEn
                       ? 'Tap to move'
-                      : 'اضغط للنقل'}
+                      : 'دوسوا للنقل'}
                   </span>
                 </button>
               );

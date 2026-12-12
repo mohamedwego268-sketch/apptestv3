@@ -1198,7 +1198,7 @@ h1, h2, h3, h4 {
   gap: 0.35rem;
   padding: 0.15rem 0.65rem;
   border-radius: 9999px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1.4;
   letter-spacing: 0.01em;
@@ -1970,9 +1970,9 @@ body {
 :root[data-font-scale="compact"] .mobile-app-shell .text-base { font-size: 0.96rem !important; line-height: 1.5 !important; }
 :root[data-font-scale="compact"] .mobile-app-shell .text-lg { font-size: 1.08rem !important; line-height: 1.4 !important; }
 :root[data-font-scale="compact"] .mobile-app-shell .text-xl { font-size: 1.2rem !important; line-height: 1.35 !important; }
-:root[data-font-scale="compact"] .mobile-app-shell [class*="text-[10px]"] { font-size: 10px !important; }
+:root[data-font-scale="compact"] .mobile-app-shell [class*="text-[10px]"] { font-size: 11px !important; }
 :root[data-font-scale="compact"] .mobile-app-shell [class*="text-[11px]"] { font-size: 11px !important; }
-:root[data-font-scale="compact"] .mobile-app-shell [class*="text-[10.5px]"] { font-size: 10px !important; }
+:root[data-font-scale="compact"] .mobile-app-shell [class*="text-[10.5px]"] { font-size: 11px !important; }
 :root[data-font-scale="large"] .mobile-app-shell .text-xs { font-size: 0.9rem !important; }
 :root[data-font-scale="large"] .mobile-app-shell .text-sm { font-size: 1rem !important; }
 :root[data-font-scale="large"] .mobile-app-shell .text-base { font-size: 1.12rem !important; }
@@ -2008,7 +2008,7 @@ body {
 
 /* Higher-specificity mobile overrides for the header and auth form. */
 .mobile-app-shell #main-sticky-header .header-control { min-height: 40px !important; min-width: 40px !important; }
-.mobile-app-shell #main-sticky-header .header-control span { font-size: 10px !important; }
+.mobile-app-shell #main-sticky-header .header-control span { font-size: 11px !important; }
 @media (max-width: 380px) {
   .mobile-app-shell #main-sticky-header .header-control { min-height: 38px !important; min-width: 38px !important; }
 }
@@ -2019,7 +2019,7 @@ body {
 .mobile-app-shell button[data-testid="section-tools-open-btn"] {
   min-height: 32px !important;
   padding: 5px 9px !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
 }
 
 
@@ -2076,7 +2076,7 @@ body {
 @media (max-width: 360px) {
   #main-sticky-header > div { gap: 6px; padding-inline: 10px; }
   #main-sticky-header #header-slidebar-menu-btn { padding-inline: 9px; }
-  #main-sticky-header #brand-home-btn > div:last-child span:last-child { font-size: 8px; }
+  #main-sticky-header #brand-home-btn > div:last-child span:last-child { font-size: 11px; }
 }
 
 

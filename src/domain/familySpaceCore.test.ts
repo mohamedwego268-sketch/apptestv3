@@ -3088,15 +3088,15 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
       'utf8'
     );
 
-    // 1. Registration card dimensions, 42px field height, official slogan, and portal dropdowns
+    // 1. Registration card dimensions, 44px field height, official slogan, and portal dropdowns
     assert.ok(onboardingSrc.includes('max-w-[430px]'), 'Registration card width must remain 430px');
     assert.ok(
       onboardingSrc.includes('grid-cols-[1fr_1fr_auto] gap-1.5 items-center'),
       'Country/City two-column + GPS grid row must remain intact'
     );
     assert.ok(
-      onboardingSrc.includes('min-h-[42px] h-[42px]'),
-      'Country/City trigger controls must preserve 42px height'
+      onboardingSrc.includes('min-h-11 h-11'),
+      'Country/City trigger controls must preserve 44px touch height'
     );
     assert.ok(
       onboardingSrc.includes('createPortal('),
@@ -3138,9 +3138,16 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
       'Duplicated inline store filter button must be removed'
     );
 
-    assert.ok(
+    // Children section is intentionally lightened: the header already carries
+    // the add-child CTA, so no duplicate SectionToolsDrawer is rendered there.
+    assert.equal(
       childrenSrc.includes('sectionId="children"'),
-      'Children Profiles section must render SectionToolsDrawer'
+      false,
+      'Children Profiles section must not render a duplicate SectionToolsDrawer'
+    );
+    assert.ok(
+      childrenSrc.includes('onOpenAddChild') && childrenSrc.includes('+ Add a child'),
+      'Children Profiles header must keep the add-child entry point'
     );
   });
 
@@ -3762,7 +3769,7 @@ describe('Homepage child-log save safety', () => {
     assert.ok(homeSrc.includes('disabled={pulse.careLogged || isCareSaving}'));
     assert.ok(homeSrc.includes('disabled={isSportDoneToday || isSportSaving}'));
     assert.ok(homeSrc.includes('جارٍ الحفظ…'));
-    assert.ok(homeSrc.includes('Saved sleep, meal and care entries appear in the child profile.'));
+    assert.ok(homeSrc.includes('Log sleep, food or feelings above — one small step is enough.'));
   });
 });
 

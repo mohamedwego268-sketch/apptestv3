@@ -436,7 +436,8 @@ export class OnboardingFlowController {
             : getDefaultCityForCountry(resolveCountryCode(parsed.selectedCountry, 'EG')),
         verificationChannel:
           parsed.verificationChannel === 'email' ? 'email' : 'sms',
-        otpCode: typeof parsed.otpCode === 'string' ? parsed.otpCode : '',
+        // OTP لا يُحفظ ولا يُستعاد من localStorage أبدًا — أي قيمة قديمة تُهمل.
+        otpCode: '',
         isOtpVerified: Boolean(parsed.isOtpVerified),
         childrenList: this.sanitizeChildrenList(parsed.childrenList, true),
         coParentName:
@@ -493,7 +494,8 @@ export class OnboardingFlowController {
           getDefaultCityForCountry(resolvedCountry),
         verificationChannel:
           data.verificationChannel ?? existingDraft?.verificationChannel ?? 'sms',
-        otpCode: data.otpCode ?? existingDraft?.otpCode ?? '',
+        // OTP لا يُكتب في المسودة المحلية مهما وصل هنا.
+        otpCode: '',
         isOtpVerified: data.isOtpVerified ?? existingDraft?.isOtpVerified ?? false,
         childrenList:
           data.childrenList ??

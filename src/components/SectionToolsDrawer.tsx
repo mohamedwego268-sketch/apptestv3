@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LanguageCode } from '../domain/familySpaceCore';
+import { NEKBAAR_FOCUS_RING } from './DesignSystem';
 
 export interface SectionQuickAction {
   id: string;
@@ -47,7 +48,7 @@ const TONE_CLASSES: Record<NonNullable<SectionQuickAction['tone']>, string> = {
   orange:
     'border-[#EA580C]/30 bg-orange-500/10 text-[#EA580C] dark:text-[#FDBA74] hover:bg-[#EA580C] hover:text-white',
   indigo:
-    'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white',
+    'border-sky-700/30 bg-sky-500/10 text-sky-800 dark:text-sky-200 hover:bg-sky-700 hover:text-white',
   rose:
     'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white',
   neutral:
@@ -114,11 +115,11 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={`section-tools-drawer-${sectionId}`}
-        className="group inline-flex items-center gap-1.5 min-h-[34px] h-[34px] px-2.5 py-1 rounded-xl border border-slate-200/85 dark:border-[#1E3646] bg-white/95 dark:bg-[#101D26]/95 hover:border-[#0d9488]/60 hover:bg-teal-50/40 dark:hover:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] text-[11px] font-extrabold shadow-2xs transition-all cursor-pointer"
+        className={`group inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-[14px] ${NEKBAAR_FOCUS_RING} border border-slate-200/85 dark:border-[#1E3646] bg-white/95 dark:bg-[#101D26]/95 hover:border-[#0d9488]/60 hover:bg-teal-50/40 dark:hover:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] text-xs font-extrabold shadow-2xs transition-all cursor-pointer`}
       >
         <span
           aria-hidden="true"
-          className="w-5 h-5 rounded-md bg-teal-500/12 dark:bg-teal-400/15 text-[#0d9488] dark:text-[#2DD4BF] inline-flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+          className="w-6 h-6 rounded-[10px] bg-teal-500/12 dark:bg-teal-400/15 text-[#0d9488] dark:text-[#2DD4BF] inline-flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
         >
           <svg
             width="12"
@@ -142,7 +143,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
         {effectiveBadgeCount > 0 && (
           <span
             data-testid="section-tools-active-badge"
-            className="min-w-[18px] h-[18px] px-1 rounded-md bg-[#0d9488] text-white text-[10px] font-black inline-flex items-center justify-center tabular-nums leading-none"
+            className="min-w-[18px] h-[18px] px-1 rounded-md bg-[#0f766e] text-white text-[11px] leading-none font-black inline-flex items-center justify-center tabular-nums leading-none"
           >
             {effectiveBadgeCount}
           </span>
@@ -150,9 +151,9 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
         {showCartInSection && cartItemCount > 0 && (
           <span
             data-testid="section-tools-trigger-cart-badge"
-            className="inline-flex items-center gap-0.5 px-1.5 h-[18px] rounded-md bg-[#EA580C]/12 text-[#EA580C] dark:text-[#FDBA74] text-[10px] font-black tabular-nums leading-none"
+            className="inline-flex items-center gap-0.5 px-1.5 h-[18px] rounded-md bg-[#EA580C]/12 text-[#c2410c] dark:text-[#FDBA74] text-[11px] font-black tabular-nums leading-none"
           >
-            <span aria-hidden="true" className="text-[10px]">🛒</span>
+            <span aria-hidden="true" className="text-xs">🛒</span>
             <span>{cartItemCount}</span>
           </span>
         )}
@@ -206,7 +207,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                     >
                       {isEn ? titleEn : titleAr}
                     </h3>
-                    <p className="text-[10px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8] truncate">
+                    <p className="text-[11px] font-semibold text-slate-600 dark:text-[#CBD5E1] truncate">
                       {isEn ? subtitleEn : subtitleAr}
                     </p>
                   </div>
@@ -221,13 +222,13 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                         setOpen(false);
                         onOpenCart();
                       }}
-                      className="min-h-[30px] h-[30px] px-2.5 py-1 rounded-lg border border-[#EA580C]/35 bg-orange-500/10 hover:bg-[#EA580C] hover:text-white text-[#EA580C] dark:text-[#FDBA74] text-[11px] font-extrabold inline-flex items-center gap-1 transition-all cursor-pointer"
+                      className={`min-h-11 px-3 py-2 rounded-[14px] border border-[#c2410c]/40 bg-orange-500/10 hover:bg-[#c2410c] hover:text-white text-[#c2410c] dark:text-[#FDBA74] text-xs font-extrabold inline-flex items-center gap-1 transition-all cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                     >
                       <span aria-hidden="true">🛒</span>
                       <span>{isEn ? 'Cart' : 'السلة'}</span>
                       <span
                         data-testid="section-tools-cart-count"
-                        className="min-w-[16px] h-4 px-1 rounded-md bg-[#EA580C] text-white text-[10px] font-black inline-flex items-center justify-center tabular-nums"
+                        className="min-w-[16px] h-4 px-1 rounded-md bg-[#c2410c] text-white text-[11px] leading-none font-black inline-flex items-center justify-center tabular-nums"
                       >
                         {cartItemCount}
                       </span>
@@ -239,7 +240,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                     data-testid="section-tools-close-btn"
                     onClick={() => setOpen(false)}
                     aria-label={isEn ? 'Close section tools' : 'إغلاق أدوات القسم'}
-                    className="w-7 h-7 rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] hover:border-rose-400 hover:text-rose-600 text-xs font-black inline-flex items-center justify-center transition-colors cursor-pointer"
+                    className={`-my-1 w-11 h-11 min-w-11 min-h-11 rounded-[14px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] hover:border-[#E86A3D] hover:text-[#c2410c] dark:hover:text-[#FF8C61] text-sm font-black inline-flex items-center justify-center transition-colors cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                   >
                     ✕
                   </button>
@@ -253,7 +254,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                   <div className="space-y-1">
                     <label
                       htmlFor={`section-tools-search-${sectionId}`}
-                      className="block text-[10px] font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]"
+                      className="block text-[11px] font-extrabold text-slate-600 dark:text-[#CBD5E1]"
                     >
                       {isEn ? 'Quick Search' : 'بحث سريع داخل القسم'}
                     </label>
@@ -265,14 +266,14 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                         value={searchValue ?? ''}
                         onChange={(e) => onSearchChange(e.target.value)}
                         placeholder={isEn ? searchPlaceholderEn : searchPlaceholderAr}
-                        className="w-full min-h-[34px] h-[34px] ps-3 pe-8 py-1 rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-xs font-bold text-[var(--color-text)] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488]"
+                        className={`w-full min-h-11 ps-3 pe-12 py-2 rounded-[14px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-sm font-bold text-[var(--color-text)] dark:text-[#F8FAFC] focus:border-[#0d9488] ${NEKBAAR_FOCUS_RING}`}
                       />
                       {searchValue && searchValue.trim().length > 0 && (
                         <button
                           type="button"
                           onClick={() => onSearchChange('')}
                           aria-label={isEn ? 'Clear search' : 'مسح البحث'}
-                          className="absolute top-1/2 -translate-y-1/2 end-1.5 w-5 h-5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-[10px] font-black text-slate-700 dark:text-slate-200 inline-flex items-center justify-center cursor-pointer"
+                          className={`absolute top-1/2 -translate-y-1/2 end-0.5 w-11 h-11 min-w-11 min-h-11 rounded-[14px] text-xs font-black text-slate-700 dark:text-slate-200 inline-flex items-center justify-center cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                         >
                           ✕
                         </button>
@@ -284,26 +285,27 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                 {/* Quick Action Chips */}
                 {quickActions.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="text-[10px] font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                    <div className="text-[11px] font-extrabold text-slate-600 dark:text-[#CBD5E1]">
                       {isEn ? 'Quick Actions' : 'إجراءات سريعة'}
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {quickActions.map((action) => {
                         const toneClass = action.active
-                          ? 'border-[#0d9488] bg-[#0d9488] text-white shadow-2xs'
+                          ? 'border-[#0f766e] bg-[#0f766e] text-white shadow-2xs'
                           : TONE_CLASSES[action.tone || 'neutral'];
                         return (
                           <button
                             key={action.id}
                             type="button"
                             data-testid={`section-tool-chip-${action.id}`}
+                            aria-pressed={action.active !== undefined ? action.active : undefined}
                             onClick={() => {
                               action.onClick();
                               if (action.closeOnSelect !== false) {
                                 setOpen(false);
                               }
                             }}
-                            className={`min-h-[34px] px-2.5 py-1.5 rounded-lg border text-[11px] font-extrabold inline-flex items-center justify-between gap-1.5 transition-all cursor-pointer text-start ${toneClass}`}
+                            className={`min-h-11 px-3 py-2 rounded-[14px] border text-xs font-extrabold inline-flex items-center justify-between gap-1.5 transition-all cursor-pointer text-start ${NEKBAAR_FOCUS_RING} ${toneClass}`}
                           >
                             <span className="inline-flex items-center gap-1.5 min-w-0">
                               {action.icon && <span aria-hidden="true" className="text-xs shrink-0">{action.icon}</span>}
@@ -311,7 +313,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                             </span>
                             {action.badge !== undefined && (
                               <span
-                                className={`px-1 py-0.2 rounded text-[10px] font-black tabular-nums shrink-0 ${
+                                className={`px-1.5 py-0.5 rounded-md text-[11px] leading-tight font-black tabular-nums shrink-0 ${
                                   action.active
                                     ? 'bg-white/20 text-white'
                                     : 'bg-black/8 dark:bg-white/10 text-current'
@@ -345,12 +347,12 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                     type="button"
                     data-testid="section-tools-reset-btn"
                     onClick={() => onResetFilters()}
-                    className="min-h-[32px] h-8 px-2.5 py-1 rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] text-[11px] font-extrabold text-[var(--color-muted)] hover:text-[var(--color-text)] cursor-pointer"
+                    className={`min-h-11 px-3 py-2 rounded-[14px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] text-xs font-extrabold text-slate-600 dark:text-[#CBD5E1] hover:text-[var(--color-text)] cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                   >
                     {isEn ? 'Reset' : 'إعادة ضبط'}
                   </button>
                 ) : (
-                  <span className="text-[10px] font-bold text-[var(--color-muted)]">
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-[#CBD5E1]">
                     {isEn ? 'Settings saved automatically' : 'يتم تطبيق الاختيارات فورًا'}
                   </span>
                 )}
@@ -359,7 +361,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                   type="button"
                   data-testid="section-tools-done-btn"
                   onClick={() => setOpen(false)}
-                  className="min-h-[32px] h-8 px-3.5 py-1 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white text-[11px] font-extrabold shadow-2xs transition-colors cursor-pointer"
+                  className={`min-h-11 px-4 py-2 rounded-[14px] bg-[#0f766e] hover:bg-[#115e59] text-white text-xs font-extrabold shadow-2xs transition-colors cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                 >
                   {isEn ? 'Done' : 'تم'}
                 </button>

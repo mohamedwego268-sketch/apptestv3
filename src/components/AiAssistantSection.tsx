@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ChildProfile,
   LanguageCode,
@@ -7,7 +7,7 @@ import {
   sanitizeUserText,
 } from '../domain/familySpaceCore';
 import { PrimaryCtaButton } from './DesignSystem';
-import { NEKBAAR_AGENT_IMAGE } from '../assets/nekbaarAgentImage';
+import { NekbaarAgentAvatar } from './NekbaarAgentAvatar';
 import {
   NekbaarAgentReply,
   NekbaarAgentRole,
@@ -43,10 +43,10 @@ interface ChatMessage {
   reply?: NekbaarAgentReply;
 }
 
-const ROLES: Array<{ id: NekbaarAgentRole; emoji: string; ar: string; en: string; hintAr: string; hintEn: string }> = [
-  { id: 'mother', emoji: '🌸', ar: 'أنا ماما', en: "I'm Mum", hintAr: 'روتين وصحة ومتجر', hintEn: 'Routine, health & store' },
-  { id: 'father', emoji: '🌿', ar: 'أنا بابا', en: "I'm Dad", hintAr: 'لعب وروتين ودعم', hintEn: 'Play, routine & support' },
-  { id: 'child', emoji: '🎈', ar: 'أنا طفل', en: "I'm a child", hintAr: 'قصص وأنشطة ولعب', hintEn: 'Stories, activities & play' },
+const ROLES: Array<{ id: NekbaarAgentRole; emoji: string; ar: string; en: string }> = [
+  { id: 'mother', emoji: '🌸', ar: 'أنا ماما', en: "I'm Mum" },
+  { id: 'father', emoji: '🌿', ar: 'أنا بابا', en: "I'm Dad" },
+  { id: 'child', emoji: '🎈', ar: 'أنا طفل', en: "I'm a child" },
 ];
 
 const QUICK_CHIPS: Record<NekbaarAgentRole, Array<{ topic: NekbaarAgentTopic; ar: string; en: string }>> = {
@@ -81,7 +81,8 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
   onShowToast,
 }) => {
   const isEn = language === 'en';
-  const [role, setRole] = useState<NekbaarAgentRole>('mother');
+  // بداية محايدة: مفيش دور مفترض بصمت (لا ماما ولا غيرها) لحد ما اللي بيكلم يختار بنفسه.
+  const [role, setRole] = useState<NekbaarAgentRole | null>(null);
   const [selectedKidId, setSelectedKidId] = useState<number>(kids[0]?.id || 0);
   const selectedKid = kids.find((k) => k.id === selectedKidId) || kids[0];
   const kidAge = selectedKid ? calculateChildAge(selectedKid.birth, language) : null;
@@ -90,61 +91,139 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     ? locText(selectedKid.name, language)
     : isEn ? 'your child' : 'طفلك';
 
-  const context = useMemo(
-    () => ({
-      role,
-      language: (isEn ? 'en' : 'ar') as 'ar' | 'en',
-      parentName: displayParentName,
-      childName: displayKidName,
-      childAgeLabel: kidAge?.label,
-      childInterests: selectedKid ? locText(selectedKid.interests, language) : undefined,
-    }),
-    [role, isEn, displayParentName, displayKidName, kidAge?.label, selectedKid, language],
-  );
+  // السياق بيتبني بس لدور مختار فعلًا — مفيش رد مخصص قبل الاختيار.
+  const contextFor = (forRole: NekbaarAgentRole, kidName = displayKidName) => ({
+    role: forRole,
+    language: (isEn ? 'en' : 'ar') as 'ar' | 'en',
+    parentName: displayParentName,
+    childName: kidName,
+    childAgeLabel: kidAge?.label,
+    childInterests: selectedKid ? locText(selectedKid.interests, language) : undefined,
+  });
 
-  const greeting = (forRole: NekbaarAgentRole): ChatMessage => {
-    const reply = generateLocalReply({
-      message: '',
-      topicHint: forRole === 'child' ? 'play' : MODEL_TO_TOPIC[initialModelId],
-      context: { ...context, role: forRole },
-    });
+  const nextIdRef = useRef(1);
+  const nextId = () => nextIdRef.current++;
+
+  /**
+   * أول نظرة هادية: ترحيب ودعوة لاختيار بداية واحدة، من غير كارت خطوة
+   * تلقائي. الخطوة بتظهر بس لو الدخول كان مقصودًا لموضوع معين
+   * (تنظيم اليوم/السلوك من الدرج) فما نضيّعش قصد اللي فتح.
+   */
+  const greeting = (forRole: NekbaarAgentRole, kidName = displayKidName, withStep = false): ChatMessage => {
+    const reply = withStep
+      ? generateLocalReply({
+          message: '',
+          topicHint: MODEL_TO_TOPIC[initialModelId],
+          context: contextFor(forRole, kidName),
+        })
+      : undefined;
     const hello =
       forRole === 'child'
-        ? isEn ? `Hi ${displayKidName}! 🎈 I'm Nekbaar's helper — not a real person, so keep Mum or Dad beside you. ` : `أهلًا ${displayKidName}! 🎈 أنا مساعد نكبر، مش شخص حقيقي — خلّي ماما أو بابا جنبك. `
-        : isEn
-          ? `Hello ${displayParentName} 💛 I'm here for you and ${displayKidName}, one gentle step at a time. `
-          : `أهلًا ${displayParentName} 💛 أنا هنا ليك ولـ${displayKidName}، خطوة لطيفة واحدة في كل مرة. `;
-    return { id: Date.now(), sender: 'agent', text: hello + reply.text, reply };
+        ? isEn
+          ? `Hi ${kidName}! 🎈 I'm Nekbaar's helper, not a real person — keep Mum or Dad beside you, and pick a story or a game below.`
+          : `أهلًا ${kidName}! 🎈 أنا مساعد نكبر، مش شخص حقيقي — خلّي ماما أو بابا جنبك، واختار قصة أو لعبة من اللي تحت.`
+        : forRole === 'mother'
+          ? isEn
+            ? `Hello ${displayParentName} 💛 You're doing a lot, and it shows. Pick one starting point for ${kidName} today, and I'll narrow it to one small step.`
+            : `أهلًا ${displayParentName} 💛 إنتِ بتعملي كتير وده باين. اختاري بداية واحدة تناسب ${kidName} النهاردة، وأنا أضيّقها لخطوة صغيرة.`
+          : isEn
+            ? `Hello ${displayParentName} 💛 Being present like this matters. Pick one starting point for ${kidName} today, and we'll make it one small step together.`
+            : `أهلًا ${displayParentName} 💛 وجودك واهتمامك بيفرقوا فعلًا. اختار بداية واحدة تناسب ${kidName} النهاردة، ونخليها خطوة صغيرة سوا.`;
+    return { id: nextId(), sender: 'agent', text: hello, reply };
   };
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting('mother')]);
+  /** ترحيب محايد قبل اختيار الدور — بيطلب الاختيار، وبيحافظ على سلامة الطفل من أول سطر. */
+  const neutralGreeting = (): ChatMessage => ({
+    id: nextId(),
+    sender: 'agent',
+    text: isEn
+      ? "Hello everyone 💛 I'm Nekbaar's helper, not a real person. Before we start: who's chatting? Choose above — and if you're a child, keep Mum or Dad beside you."
+      : 'أهلًا بيكم 💛 أنا مساعد نكبر، مش شخص حقيقي. قبل ما نبدأ: مين بيكلمني؟ اختاروا من اللي فوق — ولو طفل بيكلمني، خلّي ماما أو بابا جنبك.',
+  });
+
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [neutralGreeting()]);
   const [input, setInput] = useState('');
+  const [showMoreChips, setShowMoreChips] = useState(false);
+  const [addedMessageIds, setAddedMessageIds] = useState<ReadonlySet<number>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
+  const roleButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const scrollToEnd = () =>
-    requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
+    requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+
+  const resetConversation = (
+    forRole: NekbaarAgentRole | null,
+    kidName = displayKidName,
+    withStep = false,
+  ) => {
+    setMessages([forRole ? greeting(forRole, kidName, withStep) : neutralGreeting()]);
+    setInput('');
+    setShowMoreChips(false);
+    setAddedMessageIds(new Set());
+  };
 
   const chooseRole = (next: NekbaarAgentRole) => {
     if (next === role) return;
+    // أول اختيار بس: لو الدخول كان لموضوع مقصود (تنظيم/سلوك) الخطوة تظهر دلوقتي بالدور الصح.
+    const firstChoice = role === null;
     setRole(next);
-    setMessages([greeting(next)]);
-    setInput('');
+    resetConversation(next, displayKidName, firstChoice && initialModelId !== 'consultant');
+  };
+
+  const onRoleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const nextKey = isEn ? 'ArrowRight' : 'ArrowLeft';
+    const previousKey = isEn ? 'ArrowLeft' : 'ArrowRight';
+    let nextIndex: number | null = null;
+    if (event.key === nextKey || event.key === 'ArrowDown') nextIndex = (index + 1) % ROLES.length;
+    if (event.key === previousKey || event.key === 'ArrowUp') {
+      nextIndex = (index - 1 + ROLES.length) % ROLES.length;
+    }
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = ROLES.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    chooseRole(ROLES[nextIndex].id);
+    roleButtonRefs.current[nextIndex]?.focus();
+  };
+
+  const chooseKid = (kidId: number) => {
+    const kid = kids.find((k) => k.id === kidId);
+    setSelectedKidId(kidId);
+    // المحادثة القديمة كانت عن طفل تاني — نبدأ نضيف باسم الطفل الجديد.
+    resetConversation(role, kid ? locText(kid.name, language) : displayKidName);
   };
 
   const send = (rawText: string, topicHint?: NekbaarAgentTopic) => {
+    // من غير دور مختار مفيش إرسال ولا رد — خصوصًا عشان حدود سلامة الطفل تتطبق صح.
+    if (!role) return;
     const text = sanitizeUserText(rawText, 500);
     if (!text && !topicHint) return;
-    const reply = generateLocalReply({ message: text, topicHint, context });
+    const reply = generateLocalReply({ message: text, topicHint, context: contextFor(role) });
+    const userId = nextId();
+    const agentId = nextId();
+    // ما نعيدش عرض أسرار/بيانات حساسة في فقاعة المستخدم؛ الرد بيشرح السبب بهدوء.
+    const hideUserText = reply.safety === 'privacy' || reply.safety === 'sensitive-child';
     setMessages((prev) => [
       ...prev,
-      { id: Date.now(), sender: 'user', text: text || rawText },
-      { id: Date.now() + 1, sender: 'agent', text: reply.text, reply },
+      {
+        id: userId,
+        sender: 'user',
+        text: hideUserText
+          ? isEn ? 'Message hidden to protect privacy' : 'رسالة مخفية لحماية الخصوصية'
+          : text || rawText,
+      },
+      { id: agentId, sender: 'agent', text: reply.text, reply },
     ]);
     setInput('');
     scrollToEnd();
   };
 
-  const addStepToRoutine = (reply: NekbaarAgentReply) => {
+  const addStepToRoutine = (messageId: number, reply: NekbaarAgentReply) => {
+    if (addedMessageIds.has(messageId)) return;
+    setAddedMessageIds((prev) => new Set(prev).add(messageId));
     onAddSuggestedRoutineTask(`${reply.oneStep} (${displayKidName})`, '07:30 م', selectedKid?.id ?? null);
     onShowToast(
       isEn
@@ -153,137 +232,95 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     );
   };
 
+  const visibleChips = role
+    ? showMoreChips || QUICK_CHIPS[role].length <= 4
+      ? QUICK_CHIPS[role]
+      : QUICK_CHIPS[role].slice(0, 3)
+    : [];
+
   return (
-    <section className="min-h-[calc(100vh-145px)] flex flex-col" aria-label={isEn ? 'Nekbaar family helper' : 'مساعد نكبر للأسرة'}>
-      <div className="flex-1 min-h-[calc(100vh-155px)] rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-6 flex flex-col gap-4 shadow-sm soft-card-surface relative overflow-hidden">
-        {/* شخصية مساعد نكبر */}
-        <div className="flex items-center gap-4 rounded-3xl border border-teal-500/20 bg-gradient-to-l from-teal-500/10 via-[var(--color-control-muted)] to-orange-400/10 dark:from-teal-400/10 dark:via-[#142430] dark:to-orange-400/10 p-3 sm:p-4 overflow-hidden">
-          <div className="relative shrink-0">
-            <span
-              aria-hidden="true"
-              className="absolute -inset-1.5 rounded-[2rem] bg-[#0d9488]/25 motion-safe:animate-pulse motion-reduce:animate-none"
-            />
-            <img
-              src={NEKBAAR_AGENT_IMAGE}
-              alt={isEn ? 'Nekbaar family helper' : 'مساعد نكبر للأسرة'}
-              className="relative h-28 w-28 sm:h-36 sm:w-36 rounded-3xl object-cover object-top shadow-sm ring-2 ring-white/70 dark:ring-white/10"
-              loading="eager"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute -bottom-1 -end-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#e86a3d] text-sm shadow-sm ring-2 ring-white dark:ring-[#142430] motion-safe:animate-pulse motion-reduce:animate-none"
-            >
-              💛
-            </span>
-          </div>
+    <section className={`${role ? 'min-h-[calc(100vh-145px)]' : ''} flex flex-col`} aria-label={isEn ? 'Nekbaar family helper' : 'مساعد نكبر للأسرة'}>
+      <div className={`${role ? 'flex-1 min-h-[calc(100vh-155px)]' : ''} rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 flex flex-col gap-3 shadow-sm soft-card-surface relative overflow-hidden`}>
+        {/* ترحيب هادي: شخصية صغيرة + سطرين + إفصاح صادق ظاهر */}
+        <div className="flex items-center gap-3">
+          <NekbaarAgentAvatar size={56} variant="full" eager />
           <div className="min-w-0">
-            <p className="text-base sm:text-xl font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
-              {role === 'child'
-                ? isEn ? `Hi ${displayKidName}! Let's pick something fun 🎈` : `أهلًا ${displayKidName}! يلا نختار حاجة ممتعة 🎈`
-                : isEn ? 'Hi, I am here with your family 💛' : 'أهلًا، أنا هنا مع أسرتك 💛'}
+            <p className="text-base sm:text-lg font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+              {isEn ? 'Nekbaar Helper 💛' : 'مساعد نكبر 💛'}
             </p>
-            <p className="mt-1 text-xs sm:text-sm font-bold leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">
-              {role === 'child'
-                ? isEn ? 'Choose a story, a game, or one tiny mission — together with Mum or Dad.' : 'اختار قصة أو لعبة أو مهمة صغيرة، وخلّي ماما أو بابا جنبك.'
-                : isEn ? 'One gentle step at a time for today, routine, wellbeing, and home needs.' : 'خطوة لطيفة واحدة في كل مرة لليوم والروتين والصحة واحتياجات البيت.'}
+            {/* إفصاح واحد ثابت — الترحيب بيقول الباقي، فمفيش تكرار. */}
+            <p role="note" className="mt-0.5 text-xs font-bold leading-relaxed text-[#0d9488] dark:text-[#2DD4BF]">
+              {isEn
+                ? 'Replies are local & experimental on this device — not live AI yet.'
+                : 'ردودي محلية وتجريبية على الجهاز — مش ذكاء حي لسه.'}
             </p>
           </div>
         </div>
 
-        {/* اختيار الدور بضغطة واحدة */}
-        <div>
-          <h2 className="text-sm sm:text-base font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
-            {isEn ? 'Who is chatting? 💛' : 'مين بيكلمني؟ 💛'}
-          </h2>
-          <div role="radiogroup" aria-label={isEn ? 'Choose who is chatting' : 'اختر مين بيكلم المساعد'} className="mt-2 grid grid-cols-3 gap-2">
-            {ROLES.map((r) => {
+        {/* اختيار الدور + الطفل (لو أكتر من طفل) في سطر واحد هادي */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="radiogroup" aria-label={isEn ? 'Who is chatting?' : 'مين بيكلم المساعد؟'} className="flex flex-1 min-w-[240px] gap-2">
+            {ROLES.map((r, index) => {
               const selected = role === r.id;
               return (
                 <button
                   key={r.id}
+                  ref={(node) => { roleButtonRefs.current[index] = node; }}
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  tabIndex={selected || (role === null && index === 0) ? 0 : -1}
                   data-testid={`ai-role-${r.id}`}
                   onClick={() => chooseRole(r.id)}
-                  className={`min-h-[56px] rounded-2xl border px-2 py-2 text-center transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
+                  onKeyDown={(event) => onRoleKeyDown(event, index)}
+                  className={`min-h-[44px] flex-1 rounded-full border px-2 py-2 text-xs sm:text-sm font-black transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] ${
                     selected
-                      ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-2xs'
-                      : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#0d9488]'
+                      ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                      : role === null
+                        ? 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-dashed border-[#0d9488] hover:border-[#0f766e]'
+                        : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#0d9488]'
                   }`}
                 >
-                  <span className="block text-base" aria-hidden="true">{r.emoji}</span>
-                  <span className="block text-xs sm:text-sm font-black">{isEn ? r.en : r.ar}</span>
-                  <span className={`block text-[10px] font-bold ${selected ? 'text-white/85' : 'text-[var(--color-muted)]'}`}>
-                    {isEn ? r.hintEn : r.hintAr}
-                  </span>
+                  <span aria-hidden="true">{r.emoji} </span>
+                  {isEn ? r.en : r.ar}
                 </button>
               );
             })}
           </div>
-        </div>
-
-        {/* اختيار الطفل الحالي + وسم الصدق */}
-        <div className="flex flex-wrap items-center gap-2">
-          {kids.length > 0 && (
-            <label className="inline-flex items-center gap-2 text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-              <span>{role === 'child' ? (isEn ? 'I am:' : 'أنا:') : isEn ? 'Child:' : 'الطفل:'}</span>
-              <select
-                value={selectedKid?.id || 0}
-                onChange={(e) => setSelectedKidId(Number(e.target.value))}
-                aria-label={isEn ? 'Select child' : 'اختيار الطفل'}
-                className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
-              >
-                {kids.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.emoji || '👶'} {locText(k.name, language)} ({calculateChildAge(k.birth, language).label})
-                  </option>
-                ))}
-              </select>
-            </label>
+          {role !== null && kids.length > 1 && (
+            <select
+              value={selectedKid?.id || 0}
+              onChange={(e) => chooseKid(Number(e.target.value))}
+              aria-label={isEn ? 'Select child' : 'اختيار الطفل'}
+              className="min-h-[44px] rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+            >
+              {kids.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.emoji || '👶'} {locText(k.name, language)} ({calculateChildAge(k.birth, language).label})
+                </option>
+              ))}
+            </select>
           )}
-          <p role="note" className="flex-1 min-w-[220px] rounded-xl border border-teal-500/30 bg-teal-500/10 px-3 py-2 text-[11px] font-bold leading-relaxed text-[#0d9488] dark:text-[#2DD4BF]">
-            {isEn
-              ? 'Honest note: my replies are local & experimental on this device — not live AI yet, and nothing you type leaves the app.'
-              : 'بصراحة لطيفة: ردودي الحالية محلية وتجريبية على الجهاز، مش ذكاء حي لسه — وكلامك ما بيخرجش بره التطبيق.'}
-          </p>
         </div>
 
         {/* المحادثة */}
-        <div ref={listRef} role="log" aria-live="polite" aria-label={isEn ? 'Conversation' : 'المحادثة'} className="flex-1 overflow-y-auto px-1 sm:px-3 py-2">
-          <div className="max-w-3xl w-full mx-auto space-y-4">
+        <div ref={listRef} role="log" aria-live="polite" aria-relevant="additions" aria-label={isEn ? 'Conversation' : 'المحادثة'} tabIndex={0} className={`${role ? 'flex-1 overflow-y-auto' : ''} rounded-2xl px-1 sm:px-3 py-2 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]`}>
+          <div className="max-w-3xl w-full mx-auto space-y-3">
             {messages.map((msg) => {
               const isUser = msg.sender === 'user';
               return (
                 <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                   <div
-                    className={`max-w-[92%] sm:max-w-[82%] rounded-3xl p-4 sm:p-5 space-y-2.5 shadow-2xs ${
+                    className={`max-w-[92%] sm:max-w-[82%] rounded-3xl p-3.5 sm:p-4 space-y-2 shadow-2xs ${
                       isUser
                         ? 'bg-[#0e7490] text-white rounded-ee-lg'
                         : 'bg-[var(--color-control-muted)]/75 dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border border-[var(--color-border)] dark:border-[#1E3646] rounded-es-lg'
                     }`}
                   >
-                    <div className="flex items-center gap-2 text-[11px] font-extrabold opacity-90">
-                      {!isUser && (
-                        <span className="relative shrink-0" aria-hidden="true">
-                          <img
-                            src={NEKBAAR_AGENT_IMAGE}
-                            alt=""
-                            className="h-9 w-9 rounded-full object-cover object-top border border-teal-500/30"
-                            loading="lazy"
-                          />
-                          <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full bg-[#0d9488] ring-2 ring-white dark:ring-[#142430] motion-safe:animate-pulse motion-reduce:animate-none" />
-                        </span>
-                      )}
-                      <span>
-                        {isUser
-                          ? isEn ? 'You' : 'إنت'
-                          : isEn ? 'Nekbaar helper · local' : 'مساعد نكبر · رد محلي'}
-                      </span>
-                    </div>
                     <p className="text-sm font-semibold leading-relaxed">{msg.text}</p>
                     {!isUser && msg.reply && (
-                      <div className="rounded-2xl bg-white dark:bg-[#101D26] border border-[var(--color-border)] dark:border-[#1E3646] p-3.5 space-y-2.5 shadow-2xs">
+                      /* الخطوة جزء من نفس الفقاعة — من غير كارت جوه كارت. */
+                      <div className="border-t border-[var(--color-border)] dark:border-[#1E3646] pt-2.5 space-y-2">
                         <div className="text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF]">
                           {role === 'child'
                             ? isEn ? '⭐ Your one mission' : '⭐ مهمتك الواحدة'
@@ -291,8 +328,16 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
                         </div>
                         <p className="text-sm font-bold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">{msg.reply.oneStep}</p>
                         {msg.reply.canAddToRoutine && role !== 'child' && (
-                          <PrimaryCtaButton variant="teal" size="sm" data-testid="ai-add-step-routine-btn" onClick={() => addStepToRoutine(msg.reply!)}>
-                            ✨ {isEn ? 'Add to Daily Routine' : 'أضف إلى الروتين اليومي'}
+                          <PrimaryCtaButton
+                            variant="teal"
+                            size="sm"
+                            data-testid="ai-add-step-routine-btn"
+                            disabled={addedMessageIds.has(msg.id)}
+                            onClick={() => addStepToRoutine(msg.id, msg.reply!)}
+                          >
+                            {addedMessageIds.has(msg.id)
+                              ? isEn ? '✓ Added to Daily Routine' : '✓ اتضافت للروتين اليومي'
+                              : <>✨ {isEn ? 'Add to Daily Routine' : 'أضف إلى الروتين اليومي'}</>}
                           </PrimaryCtaButton>
                         )}
                       </div>
@@ -304,45 +349,69 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
           </div>
         </div>
 
-        {/* اقتراحات سريعة بضغطة */}
-        <div className="max-w-3xl w-full mx-auto flex flex-wrap gap-2" aria-label={isEn ? 'Quick suggestions' : 'اقتراحات سريعة'}>
-          {QUICK_CHIPS[role].map((chip) => (
-            <button
-              key={chip.topic + chip.ar}
-              type="button"
-              onClick={() => send(isEn ? chip.en : chip.ar, chip.topic)}
-              className="min-h-[44px] px-4 py-2 rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/60 dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
-            >
-              {isEn ? chip.en : chip.ar}
-            </button>
-          ))}
-        </div>
+        {/* الاقتراحات والكتابة بيظهروا بس بعد اختيار مين بيكلم — بداية هادية من غير زحمة. */}
+        {role !== null && (
+          <>
+            {/* اقتراحات سريعة: ٣ بس، والباقي ورا «المزيد» */}
+          <div className="max-w-3xl w-full mx-auto">
+            <p className="mb-1.5 text-xs font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
+              {isEn
+                ? 'Start here — pick one:'
+                : role === 'mother' ? 'ابدئي من هنا — اختاري واحدة:' : 'ابدأ من هنا — اختار واحدة:'}
+            </p>
+            <div role="group" className="flex flex-wrap gap-2" aria-label={isEn ? 'Quick suggestions' : 'اقتراحات سريعة'}>
+            {visibleChips.map((chip) => (
+              <button
+                key={chip.topic + chip.ar}
+                type="button"
+                onClick={() => send(isEn ? chip.en : chip.ar, chip.topic)}
+                className="min-h-[44px] px-4 py-2 rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/60 dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+              >
+                {isEn ? chip.en : chip.ar}
+              </button>
+            ))}
+            {QUICK_CHIPS[role].length > 4 && (
+              <button
+                type="button"
+                aria-expanded={showMoreChips}
+                onClick={() => setShowMoreChips((v) => !v)}
+                className="min-h-[44px] px-4 py-2 rounded-full border border-dashed border-[#0d9488]/60 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+              >
+                {showMoreChips ? (isEn ? 'Less' : 'أقل') : isEn ? 'More ideas' : 'أفكار أكتر'}
+              </button>
+            )}
+            </div>
+          </div>
 
-        {/* صندوق الكتابة */}
-        <form
-          className="max-w-3xl w-full mx-auto pt-3 border-t border-[var(--color-border)] dark:border-[#1E3646] flex items-center gap-2.5"
-          onSubmit={(e) => { e.preventDefault(); send(input); }}
-        >
-          <label htmlFor="nekbaar-agent-input" className="sr-only">
-            {isEn ? 'Write your message' : 'اكتب رسالتك'}
-          </label>
-          <input
-            id="nekbaar-agent-input"
-            type="text"
-            maxLength={500}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={
-              role === 'child'
-                ? isEn ? 'Ask for a story or a game… 🎈' : 'اطلب قصة أو لعبة… 🎈'
-                : isEn ? `Ask about ${displayKidName}'s day…` : `اسأل عن يوم ${displayKidName}…`
-            }
-            className="flex-1 min-w-0 min-h-[48px] rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-4 py-2.5 text-base sm:text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]"
-          />
-          <PrimaryCtaButton variant="teal" size="sm" type="submit">
-            {isEn ? 'Send ✨' : 'إرسال ✨'}
-          </PrimaryCtaButton>
-        </form>
+          {/* صندوق الكتابة */}
+          <form
+            className="max-w-3xl w-full mx-auto pt-3 border-t border-[var(--color-border)] dark:border-[#1E3646] flex items-center gap-2.5"
+            onSubmit={(e) => { e.preventDefault(); send(input); }}
+          >
+            <label htmlFor="nekbaar-agent-input" className="sr-only">
+              {isEn ? 'Write your message' : 'اكتب رسالتك'}
+            </label>
+            <input
+              id="nekbaar-agent-input"
+              type="text"
+              maxLength={500}
+              autoComplete="off"
+              enterKeyHint="send"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={
+                role === 'child'
+                  ? isEn ? 'Ask for a story or a game… 🎈' : 'اطلب قصة أو لعبة… 🎈'
+                  : isEn ? `Ask about ${displayKidName}'s day…` : role === 'mother' ? `اسألي عن يوم ${displayKidName}…` : `اسأل عن يوم ${displayKidName}…`
+              }
+              className="flex-1 min-w-0 min-h-[48px] rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-4 py-2.5 text-base sm:text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488] focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+            />
+            <PrimaryCtaButton variant="teal" size="sm" type="submit" disabled={!input.trim()}>
+              {isEn ? 'Send' : 'إرسال'}
+            </PrimaryCtaButton>
+          </form>
+          </>
+        )}
       </div>
     </section>
   );

@@ -236,8 +236,11 @@ export const LiveWeatherWidget: React.FC<LiveWeatherWidgetProps> = ({
 
   const fetchLiveWeather = useCallback(
     async (signal?: AbortSignal) => {
-      const targetLat = userCoords?.lat ?? baseline.lat;
-      const targetLng = userCoords?.lng ?? baseline.lng;
+      // أمن/خصوصية (يوسف): الإحداثيات الدقيقة ما تطلعش لخدمة خارجية.
+      // منزلتين عشريتين (~1 كم) كفاية للطقس وبتخفي الموقع الدقيق للبيت.
+      const roundCoord = (value: number) => Math.round(value * 100) / 100;
+      const targetLat = roundCoord(userCoords?.lat ?? baseline.lat);
+      const targetLng = roundCoord(userCoords?.lng ?? baseline.lng);
 
       // Immediately update calibrated baseline so city switch has zero delay
       setWeather(baseline.snapshot);
@@ -246,7 +249,7 @@ export const LiveWeatherWidget: React.FC<LiveWeatherWidgetProps> = ({
 
       try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${targetLat}&longitude=${targetLng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`;
-        const res = await fetch(url, { signal });
+        const res = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
         if (!res.ok) {
           setIsRefreshing(false);
           return;

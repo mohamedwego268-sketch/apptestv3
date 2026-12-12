@@ -71,15 +71,15 @@ export const HomeContentTracks: React.FC<HomeContentTracksProps> = ({
           <h2 id="home-content-tracks-heading" className="text-sm font-black text-[var(--color-text)] dark:text-white">
             {isEn ? 'Your child’s journey' : 'رحلة طفلك'}
           </h2>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
+          <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
             {isEn ? `Choose what matters for ${childName} today` : `اختار المجال اللي يهم ${childName} النهارده`}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button type="button" onClick={() => scrollTracks('previous')} aria-label={isEn ? 'Previous areas' : 'المجالات السابقة'} className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-teal-500 hover:text-teal-700 dark:border-[#304754] dark:text-slate-300">
+          <button type="button" onClick={() => scrollTracks('previous')} aria-label={isEn ? 'Previous areas' : 'المجالات السابقة'} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-teal-500 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-[#304754] dark:text-slate-300">
             {isEn ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
           </button>
-          <button type="button" onClick={() => scrollTracks('next')} aria-label={isEn ? 'Next areas' : 'المجالات التالية'} className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-teal-500 hover:text-teal-700 dark:border-[#304754] dark:text-slate-300">
+          <button type="button" onClick={() => scrollTracks('next')} aria-label={isEn ? 'Next areas' : 'المجالات التالية'} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-teal-500 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-[#304754] dark:text-slate-300">
             {isEn ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}
           </button>
         </div>
@@ -102,10 +102,10 @@ export const HomeContentTracks: React.FC<HomeContentTracksProps> = ({
               <span className="text-xs font-extrabold leading-snug text-[var(--color-text)] dark:text-white">
                 {isEn ? track.titleEn : track.titleAr}
               </span>
-              <span className="mt-1 text-[10px] leading-relaxed text-[var(--color-muted)] dark:text-[#A8B6C4]">
+              <span className="mt-1 text-[11px] leading-relaxed text-[var(--color-muted)] dark:text-[#A8B6C4]">
                 {isEn ? track.descriptionEn : track.descriptionAr}
               </span>
-              <span className="mt-auto pt-2 text-[10px] font-bold text-teal-800 dark:text-teal-200">
+              <span className="mt-auto pt-2 text-[11px] font-bold text-teal-800 dark:text-teal-200">
                 {isEn ? 'Open area' : 'افتح المجال'} {isEn ? '→' : '←'}
               </span>
             </button>
@@ -114,12 +114,12 @@ export const HomeContentTracks: React.FC<HomeContentTracksProps> = ({
       </div>
 
       {onOpenPlanner && (
-        <button type="button" onClick={onOpenPlanner} data-testid="home-family-ai-planner-entry" className="mt-3 flex min-h-10 w-full items-center justify-between gap-3 rounded-xl border border-teal-700/15 bg-teal-50/70 px-3 py-2.5 text-start transition hover:bg-teal-100/70 dark:border-teal-400/15 dark:bg-teal-950/20 dark:hover:bg-teal-950/35">
+        <button type="button" onClick={onOpenPlanner} data-testid="home-family-ai-planner-entry" className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-teal-700/15 bg-teal-50/70 px-3 py-2.5 text-start transition hover:bg-teal-100/70 dark:border-teal-400/15 dark:bg-teal-950/20 dark:hover:bg-teal-950/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
           <span className="flex min-w-0 items-center gap-2.5">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-teal-800 shadow-sm dark:bg-white/10 dark:text-teal-200"><CalendarDays size={16} /></span>
             <span className="min-w-0">
               <span className="block text-xs font-extrabold text-teal-950 dark:text-teal-100">{isEn ? 'Plan the family’s coming days' : 'رتّب الأيام الجاية للأسرة'}</span>
-              <span className="mt-0.5 block truncate text-[10px] text-teal-800/80 dark:text-teal-200/75">{isEn ? 'Turn ideas into tasks and appointments' : 'حوّل الأفكار لمهام ومواعيد واضحة'}</span>
+              <span className="mt-0.5 block break-words text-[11px] leading-snug text-teal-800/80 dark:text-teal-200/75">{isEn ? 'Turn ideas into tasks and appointments' : 'حوّل الأفكار لمهام ومواعيد واضحة'}</span>
             </span>
           </span>
           <span className="shrink-0 text-xs font-black text-teal-800 dark:text-teal-200">{isEn ? 'Plan' : 'خطط'} ←</span>

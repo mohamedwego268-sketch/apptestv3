@@ -32,14 +32,14 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
   {
     id: 'thread-nursery',
     category: 'nursery',
-    participantNameAr: 'أ. ريم — مشرفة حضانة خطوات صغيرة',
-    participantNameEn: 'Ms. Reem — Little Steps Nursery Supervisor',
+    participantNameAr: 'أ. ريم — مشرفة حضانة (نموذج معاينة)',
+    participantNameEn: 'Ms. Reem — Nursery supervisor (preview example)',
     roleTitleAr: 'مشرفة فصل الحضانة والخيال (صلاحية مقتصرة على: ليلى)',
     roleTitleEn: 'Nursery Supervisor (Scoped Access: Laila only)',
     scopedChildAr: 'ليلى (٤ سنوات)',
     scopedChildEn: 'Laila (4 yrs)',
-    onlineStatusAr: 'متصلة الآن · تقارير الحضانة',
-    onlineStatusEn: 'Online · Nursery Updates',
+    onlineStatusAr: 'نموذج محادثة · مش متصلة دلوقتي',
+    onlineStatusEn: 'Sample conversation · not online',
     unreadCount: 1,
     messages: [
       {
@@ -47,7 +47,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
         sender: 'other',
         senderNameAr: 'أ. ريم',
         senderNameEn: 'Ms. Reem',
-        textAr: 'صباح الخير يا مريم وأحمد 🌸 ليلى تناولت فطورها كاملًا اليوم وأبدعت في نشاط الرسم بالألوان المائية ومسرح العرائس بحماس كبير.',
+        textAr: 'صباح الخير يا مريم وأحمد 🌸 ليلى فطرت كويس النهاردة، واستمتعت أوي بالرسم بالألوان المائية ومسرح العرايس.',
         textEn: 'Good morning Maryam & Ahmad! Laila finished her entire breakfast today and happily joined watercolor painting and puppet theater.',
         timestamp: '10:45 AM',
       },
@@ -56,7 +56,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
         sender: 'me',
         senderNameAr: 'أحمد ومريم (ولي الأمر)',
         senderNameEn: 'Ahmad & Maryam (Parents)',
-        textAr: 'شكرًا جزيلًا أستاذة ريم على المتابعة الجميلة، هل شاركت أصدقاءها حكايتها الجديدة؟',
+        textAr: 'شكرًا أوي يا أستاذة ريم على المتابعة الحلوة، شاركت صحابها حكايتها الجديدة؟',
         textEn: 'Thank you so much Ms. Reem! Did she share her new imaginative story with her friends?',
         timestamp: '12:15 PM',
       },
@@ -65,7 +65,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
         sender: 'other',
         senderNameAr: 'أ. ريم',
         senderNameEn: 'Ms. Reem',
-        textAr: 'نعم، حكت لهم قصة الفراشة الملونة، ومستعدة لموعد الانصراف الساعة 2:30 م.',
+        textAr: 'أيوه، حكت لهم قصة الفراشة الملونة، وجاهزة لميعاد الانصراف الساعة 2:30.',
         textEn: 'Yes, she told them the colorful butterfly story and is ready for 2:30 PM pickup.',
         timestamp: '01:20 PM',
       },
@@ -77,11 +77,11 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     participantNameAr: 'جهة طبية — نموذج محادثة',
     participantNameEn: 'Healthcare Provider — Sample Conversation',
     roleTitleAr: 'تواصل مع مقدم الرعاية الصحية',
-    roleTitleEn: 'Consultant Pediatrician',
+    roleTitleEn: 'Healthcare provider contact',
     scopedChildAr: 'حمزة وليلى ويوسف',
     scopedChildEn: 'Hamza, Laila & Youssef',
-    onlineStatusAr: 'يرد خلال ساعات العمل',
-    onlineStatusEn: 'Replies during clinic hours',
+    onlineStatusAr: 'نموذج محادثة · الرد مش بيتم من هنا لسه',
+    onlineStatusEn: 'Sample conversation · replies are not handled here yet',
     unreadCount: 0,
     messages: [
       {
@@ -104,8 +104,8 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     roleTitleEn: 'Unified Family Account',
     scopedChildAr: 'كل الأطفال (حمزة وليلى ويوسف)',
     scopedChildEn: 'All Children (Hamza, Laila & Youssef)',
-    onlineStatusAr: 'متصل',
-    onlineStatusEn: 'Online',
+    onlineStatusAr: 'نموذج محادثة',
+    onlineStatusEn: 'Sample conversation',
     unreadCount: 0,
     messages: [
       {
@@ -113,7 +113,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
         sender: 'other',
         senderNameAr: 'أحمد',
         senderNameEn: 'Ahmad',
-        textAr: 'أنهيت تمرين كرة القدم والسباحة مع يوسف، وسنقرأ قصة المساء مع ليلى ونجهز قيلولة حمزة فور عودتنا للمنزل إن شاء الله.',
+        textAr: 'خلصت تمرين الكورة والسباحة مع يوسف، وهنقرأ قصة بالليل مع ليلى ونجهز حمزة للقيلولة أول ما نرجع البيت إن شاء الله.',
         textEn: 'Finished football and swimming practice with Youssef! We will read the bedtime story with Laila and settle Hamza as soon as we get home.',
         timestamp: '06:10 PM',
       },
@@ -188,7 +188,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
     setThreads(nextThreads);
     onPersistState?.({ ...(initialPersistedState || {}), threads: nextThreads });
     setMessageInput('');
-    onShowToast(isEn ? 'Message saved to conversation history' : 'تم حفظ رسالتك في سجل المحادثة. لم تُرسل إلى الطرف الآخر بعد.');
+    onShowToast(isEn ? 'Message saved here — it has not been sent to the other person yet.' : 'تم حفظ رسالتك في سجل المحادثة. لم تُرسل إلى الطرف الآخر بعد.');
   };
 
   return (
@@ -219,9 +219,10 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setCategoryFilter(tab.id as typeof categoryFilter)}
-              className={`min-h-[30px] h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              aria-pressed={categoryFilter === tab.id}
+              className={`min-h-11 px-3 py-1 rounded-lg text-[11px] font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
                 categoryFilter === tab.id
-                  ? 'bg-[#FF8C61] text-white shadow-2xs'
+                  ? 'bg-[#FF8C61] text-[#431407] shadow-2xs'
                   : 'text-slate-700 hover:bg-orange-50'
               }`}
             >
@@ -237,14 +238,14 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
               onShowToast(
                 next
                   ? isEn
-                    ? 'Conversations archived'
+                    ? 'Conversations hidden for now'
                     : 'تمت أرشفة المحادثات مؤقتًا'
                   : isEn
-                  ? 'Active conversations restored'
+                  ? 'Conversations shown again'
                   : 'تمت استعادة المحادثات النشطة بنجاح'
               );
             }}
-            className="min-h-[30px] h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-orange-200 bg-orange-50 text-orange-950 hover:bg-orange-100 transition-colors whitespace-nowrap cursor-pointer"
+            className="min-h-11 px-3 py-1 rounded-lg text-[11px] font-extrabold border border-orange-200 bg-orange-50 text-orange-950 hover:bg-orange-100 transition-colors whitespace-nowrap cursor-pointer"
           >
             {chatsArchived
               ? isEn
@@ -270,7 +271,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
             setCategoryFilter('all');
             onShowToast(
               isEn
-                ? 'Active conversations restored'
+                ? 'Conversations shown again'
                 : 'تمت استعادة المحادثات النشطة بنجاح'
             );
           }}
@@ -282,7 +283,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
           <div className="rounded-[24px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 space-y-2.5 shadow-2xs">
             <div className="flex items-center justify-between px-2 py-0.5 text-xs font-extrabold text-[var(--color-muted)]">
               <span>{isEn ? 'Active Conversations' : 'المحادثات النشطة'}</span>
-              <span className="text-[10px] font-bold text-emerald-700 dark:text-[#2DD4BF]">
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-[#2DD4BF]">
                 ● {isEn ? 'Demo Messaging' : 'نموذج مراسلة تجريبي'}
               </span>
             </div>
@@ -292,7 +293,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={isEn ? '🔍 Search conversations...' : '🔍 ابحث في المحادثات...'}
               aria-label={isEn ? 'Search conversations' : 'البحث في المحادثات'}
-              className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"
+              className="min-h-11 w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"
             />
           {filteredThreads.map((thread) => {
             const isSelected = thread.id === activeThread?.id;
@@ -301,6 +302,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
               <button
                 key={thread.id}
                 type="button"
+                aria-current={isSelected ? 'true' : undefined}
                 onClick={() => {
                   setActiveThreadId(thread.id);
                   setThreads((prev) =>
@@ -318,7 +320,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
                     {isEn ? thread.participantNameEn : thread.participantNameAr}
                   </span>
                   {thread.unreadCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[11px] font-extrabold leading-4 tabular-nums">
                       {thread.unreadCount}
                     </span>
                   )}
@@ -373,14 +375,14 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
                           : 'bg-sky-50/80 dark:bg-[#142430] border border-sky-100 dark:border-[#1E3646] text-[var(--color-text)] rounded-es-xs'
                       }`}
                     >
-                      <div className="font-extrabold text-[11px] opacity-80 mb-0.5">
+                      <div className="font-extrabold text-[11px] mb-0.5">
                         {isEn ? msg.senderNameEn : msg.senderNameAr}
                       </div>
                       <div className="font-medium">{isEn ? msg.textEn : msg.textAr}</div>
                     </div>
                     <span
                       dir="ltr"
-                      className="text-[10px] text-[var(--color-muted)] tabular-nums mt-1 px-1"
+                      className="text-[11px] text-[var(--color-muted)] tabular-nums mt-1 px-1"
                     >
                       {msg.timestamp}
                     </span>
@@ -401,7 +403,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => handleSendMessage(quick)}
-                    className="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-sky-50 dark:bg-[#142430] border border-sky-200/70 dark:border-[#1E3646] text-sky-950 dark:text-[#7DD3FC] hover:bg-sky-100 transition-colors cursor-pointer"
+                    className="min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-sky-50 dark:bg-[#142430] border border-sky-200/70 dark:border-[#1E3646] text-sky-950 dark:text-[#7DD3FC] hover:bg-sky-100 transition-colors cursor-pointer"
                   >
                     {quick}
                   </button>
@@ -424,7 +426,8 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
                       ? 'Type a message...'
                       : 'اكتب رسالتك هنا...'
                   }
-                  className="flex-1 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--color-text)]"
+                  aria-label={isEn ? 'Type a message' : 'اكتب رسالتك'}
+                  className="min-h-11 flex-1 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--color-text)]"
                 />
                 <PrimaryCtaButton
                   variant="blue"

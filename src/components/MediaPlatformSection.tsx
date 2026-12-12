@@ -67,62 +67,62 @@ const PARENTING_REELS_FEED: ParentingReelItem[] = [
     id: 'reel-1',
     titleAr: 'خطوات هادئة لمساندة الطفل وقت نوبة الغضب',
     titleEn: 'Calm Ways to Support a Child During a Tantrum',
-    creatorNameAr: 'فريق نكبر',
-    creatorNameEn: 'Nekbaar Editorial Team',
+    creatorNameAr: 'محتوى نكبر — مثال للمعاينة',
+    creatorNameEn: 'Nekbaar content — preview example',
     creatorRoleAr: 'محتوى إرشادي عام',
     creatorRoleEn: 'General parenting guidance',
     categoryAr: 'السلوك والمشاعر',
     categoryEn: 'Behavior & Emotions',
     ageStage: '2–5 سنوات',
     duration: '0:45',
-    likesBase: 1420,
-    savesBase: 610,
-    sharesBase: 315,
+    likesBase: 0,
+    savesBase: 0,
+    sharesBase: 0,
     captionAr:
-      'انزلي لمستوى طفلك، وقولي له بهدوء: «أنا شايفة إنك زعلان عشان اللعبة خلصت». خدي وقتك واسمعيه من غير ضغط.',
+      'انزلوا لمستوى طفلكم، وقولوا له بهدوء: «أنا شايف إنك زعلان عشان اللعبة خلصت». خدوا وقتكم واسمعوه من غير ضغط.',
     captionEn:
-      'Kneel to eye level, name the feeling calmly, and take 3 slow breaths together before giving any instruction.',
+      'Get down to your child’s level and calmly name the feeling: “I see you’re upset the game ended.” Listen without rushing.',
     keyTakeawaysAr: [
-      '١. اقربي من طفلك واتكلمي بصوت هادي.',
-      '٢. تسمية الشعور قبل التصحيح («أنت غضبان لأن...»).',
-      '٣. تقديم خيارين بسيطين بعد الهدوء.',
+      '١. اقربوا من طفلكم واتكلموا بصوت هادي.',
+      '٢. سمّوا الشعور قبل ما تصححوا («إنت زعلان عشان...»).',
+      '٣. بعد ما يهدى، اعرضوا عليه اختيارين بسيطين.',
     ],
     keyTakeawaysEn: [
-      '1. Eye-level posture immediately lowers defensiveness.',
-      '2. Validate the emotion before correcting behavior.',
-      '3. Offer two simple choices once calm returns.',
+      '1. Getting down to your child’s level can help them feel heard.',
+      '2. Name the feeling before correcting the behavior.',
+      '3. Once things are calmer, offer two simple choices.',
     ],
-    gradientBg: 'linear-gradient(155deg, #311042 0%, #6b21a8 50%, #be185d 100%)',
+    gradientBg: 'linear-gradient(155deg, #0B2E35 0%, #0F766E 50%, #C75025 100%)',
     iconId: 'children',
   },
   {
     id: 'reel-2',
-    titleAr: 'أنشطة منزلية بسيطة لتنمية التركيز بعيداً عن الشاشات',
+    titleAr: 'أنشطة منزلية بسيطة للتركيز من غير شاشات',
     titleEn: 'Simple At-Home Activities to Build Focus Without Screens',
-    creatorNameAr: 'فريق نكبر',
-    creatorNameEn: 'Nekbaar Editorial Team',
+    creatorNameAr: 'محتوى نكبر — مثال للمعاينة',
+    creatorNameEn: 'Nekbaar content — preview example',
     creatorRoleAr: 'محتوى إرشادي عام',
     creatorRoleEn: 'General parenting guidance',
     categoryAr: 'أنشطة ومهارات',
     categoryEn: 'Play & Montessori',
     ageStage: '1.5–5 سنوات',
     duration: '0:52',
-    likesBase: 2180,
-    savesBase: 940,
-    sharesBase: 490,
+    likesBase: 0,
+    savesBase: 0,
+    sharesBase: 0,
     captionAr:
-      'فرز المعكرونة الكبيرة تحت إشرافك، ونقل الماء بإسفنجة، وتجهيز الموز معًا أنشطة بسيطة لليد والتركيز. اختاري ما يناسب عمر طفلك.',
+      'فرز المكرونة الكبيرة تحت إشرافكم، ونقل المية بإسفنجة، وتجهيز الموز سوا أنشطة بسيطة لليد والتركيز. اختاروا اللي يناسب عمر طفلكم وتابعوه وهو بيلعب.',
     captionEn:
-      'Sorting pasta shapes, transferring water with a sponge, and peeling a banana build fine motor strength.',
+      'Sorting big pasta shapes with supervision, moving water with a sponge, and preparing a banana together are simple hand-and-focus activities.',
     keyTakeawaysAr: [
-      '١. نقل الحبوب بالملعقة يقوي قبضة القلم.',
-      '٢. مطابقة أغطية العلب ينمي التفكير المنطقي.',
+      '١. نقل الحبوب بالملعقة نشاط يد بسيط وممتع.',
+      '٢. مطابقة أغطية العلب لعبة فرز بسيطة وممتعة.',
       '٣. ابدؤوا بدقايق قليلة، وكمّلوا طول ما طفلك مستمتع.',
     ],
     keyTakeawaysEn: [
-      '1. Spoon transfers strengthen pencil grip muscles.',
-      '2. Matching jar lids builds spatial logic.',
-      '3. 12–15 minutes of focused play refreshes the brain.',
+      '1. Spoon transfers are a simple, fun hand activity.',
+      '2. Matching jar lids is a simple sorting game.',
+      '3. Start with a few minutes and follow your child’s interest.',
     ],
     gradientBg: 'linear-gradient(155deg, #0f172a 0%, #1d4ed8 55%, #0ea5e9 100%)',
     iconId: 'games',
@@ -131,60 +131,60 @@ const PARENTING_REELS_FEED: ParentingReelItem[] = [
     id: 'reel-3',
     titleAr: 'روتين مسائي قصير يساعد الطفل على الاستعداد للنوم',
     titleEn: 'A Short Evening Routine to Help Children Settle for Sleep',
-    creatorNameAr: 'فريق نكبر',
-    creatorNameEn: 'Nekbaar Editorial Team',
+    creatorNameAr: 'محتوى نكبر — مثال للمعاينة',
+    creatorNameEn: 'Nekbaar content — preview example',
     creatorRoleAr: 'محتوى إرشادي عام',
     creatorRoleEn: 'General parenting guidance',
     categoryAr: 'النوم والروتين',
     categoryEn: 'Sleep & Routine',
     ageStage: '0–6 سنوات',
     duration: '0:38',
-    likesBase: 1890,
-    savesBase: 820,
-    sharesBase: 410,
+    likesBase: 0,
+    savesBase: 0,
+    sharesBase: 0,
     captionAr:
-      'إيقاف الشاشات قبل النوم بساعة، إضاءة دافئة خافتة، حمام دافئ سريع، وتهويدة صوتية بنفس الترتيب كل ليلة.',
+      'قلّلوا الشاشات قبل النوم، وخفّفوا الإضاءة، وحمّام دافئ قصير وقصة هادية بنفس الترتيب كل ليلة.',
     captionEn:
-      'Stopping screens 1 hour before bed, warm dim lighting, a brief bath, and the same audio lullaby sequence.',
+      'Fewer screens before bed, dim warm light, a short warm bath, and a calm story in the same order each night.',
     keyTakeawaysAr: [
-      '١. ثبات ترتيب الخطوات أهم من طول مدتها.',
+      '١. ترتيب ثابت وبسيط ممكن يساعد الطفل يستعد للنوم.',
       '٢. قللوا الإضاءة والأصوات عشان الجو يبقى أهدى.',
       '٣. جملة ختامية ثابتة ومطمئنة قبل إطفاء النور.',
     ],
     keyTakeawaysEn: [
-      '1. Consistent sequence matters more than duration.',
-      '2. Warm amber lighting stimulates natural melatonin.',
+      '1. A simple, steady order can help your child settle for sleep.',
+      '2. Dim, warm light helps the room feel calmer.',
       '3. Use a calm, predictable goodnight phrase.',
     ],
-    gradientBg: 'linear-gradient(155deg, #1e1b4b 0%, #3730a3 52%, #7c3aed 100%)',
+    gradientBg: 'linear-gradient(155deg, #0F2E33 0%, #155E75 52%, #0D9488 100%)',
     iconId: 'routine',
   },
   {
     id: 'reel-4',
     titleAr: 'أفكار متنوعة لوجبة المدرسة تناسب الأذواق المختلفة',
     titleEn: 'Lunchbox Ideas for Different Tastes and Appetites',
-    creatorNameAr: 'فريق نكبر',
-    creatorNameEn: 'Nekbaar Editorial Team',
+    creatorNameAr: 'محتوى نكبر — مثال للمعاينة',
+    creatorNameEn: 'Nekbaar content — preview example',
     creatorRoleAr: 'محتوى إرشادي عام',
     creatorRoleEn: 'General parenting guidance',
     categoryAr: 'تغذية الطفل',
     categoryEn: 'Child Nutrition',
     ageStage: '2–8 سنوات',
     duration: '0:49',
-    likesBase: 1640,
-    savesBase: 775,
-    sharesBase: 280,
+    likesBase: 0,
+    savesBase: 0,
+    sharesBase: 0,
     captionAr:
-      'قسّمي اللانش بوكس لـ 4 أقسام صغيرة بألوان مبهجة: بروتين سهل الأكل + خضار مقرمش + فاكهة محببة + صنف واحد جديد بكمية صغيرة.',
+      'قسّموا اللانش بوكس لـ 4 أقسام صغيرة بألوان مبهجة: بروتين سهل الأكل + خضار مقرمش + فاكهة بيحبها + صنف واحد جديد بكمية صغيرة.',
     captionEn:
       'Use a 4-compartment box: easy protein, crunchy veggies, favorite fruit, and one tiny portion of a new food.',
     keyTakeawaysAr: [
-      '١. تقديم الصنف الجديد بجانب صنفين يحبهما الطفل.',
-      '٢. تقطيع الخضار بأشكال صغيرة سهلة الالتقاط.',
-      '٣. تجنب المقارنة أو الضغط أثناء وجبة الطعام.',
+      '١. حطوا صنف جديد صغير جنب حاجات بيحبها.',
+      '٢. قطّعوا الخضار قطع صغيرة سهلة يمسكها.',
+      '٣. بلاش مقارنة أو ضغط وقت الأكل.',
     ],
     keyTakeawaysEn: [
-      '1. Pair 1 tiny new food next to 2 familiar favorites.',
+      '1. Put one small new food next to familiar favorites.',
       '2. Bite-sized shapes make veggies fun to pick up.',
       '3. Keep mealtime pressure-free.',
     ],
@@ -193,45 +193,7 @@ const PARENTING_REELS_FEED: ParentingReelItem[] = [
   },
 ];
 
-const INITIAL_MEDIA_COMMENTS: Record<string, MediaCommentItem[]> = {
-  'reel-1': [
-    {
-      id: 'c-101',
-      authorAr: 'سارة (أم ليان)',
-      authorEn: 'Sara (Layan’s Mom)',
-      roleAr: 'أم لطفلين',
-      roleEn: 'Mom of 2',
-      textAr: 'جربت النزول لمستوى عين طفلي وقت الغضب وفرقت جدًا خلال يومين!',
-      textEn: 'Kneeling to eye level worked wonders with my toddler within two days!',
-      timeAgoAr: 'منذ ساعتين',
-      timeAgoEn: '2h ago',
-    },
-    {
-      id: 'c-102',
-      authorAr: 'أحمد (أبو آدم)',
-      authorEn: 'Ahmed (Adam’s Dad)',
-      roleAr: 'أب',
-      roleEn: 'Father',
-      textAr: 'نصيحة عملية ومختصرة جدًا، شكرًا على المشاركة.',
-      textEn: 'Very practical and concise tip, thank you for sharing.',
-      timeAgoAr: 'منذ 5 ساعات',
-      timeAgoEn: '5h ago',
-    },
-  ],
-  'reel-2': [
-    {
-      id: 'c-201',
-      authorAr: 'نهى محمود',
-      authorEn: 'Noha Mahmoud',
-      roleAr: 'أم',
-      roleEn: 'Mother',
-      textAr: 'نشاط نقل الماء بالإسفنجة شغل ابني ٢٠ دقيقة كاملة بهدوء!',
-      textEn: 'The sponge water transfer kept my son happily focused for 20 minutes!',
-      timeAgoAr: 'منذ ٣ ساعات',
-      timeAgoEn: '3h ago',
-    },
-  ],
-};
+const INITIAL_MEDIA_COMMENTS: Record<string, MediaCommentItem[]> = {};
 
 export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
   catalog = MEDIA_CONTENT_CATALOG,
@@ -243,8 +205,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
   const isEn = language === 'en';
   const [mediaViewMode, setMediaViewMode] = useState<'reels' | 'library' | 'audio'>('reels');
   const [activeReelIndex, setActiveReelIndex] = useState<number>(0);
-  const [likedReelIds, setLikedReelIds] = useState<string[]>(['reel-1']);
-  const [savedReelIds, setSavedReelIds] = useState<string[]>(['reel-2']);
+  const [likedReelIds, setLikedReelIds] = useState<string[]>([]);
+  const [savedReelIds, setSavedReelIds] = useState<string[]>([]);
   const [reelPlaying, setReelPlaying] = useState<boolean>(true);
   const [reelCategoryFilter, setReelCategoryFilter] = useState<string>('all');
   const [isFullScreenReel, setIsFullScreenReel] = useState<boolean>(false);
@@ -254,8 +216,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
     INITIAL_MEDIA_COMMENTS
   );
   const [newCommentText, setNewCommentText] = useState<string>('');
-  const [showCommentsDrawerFor, setShowCommentsDrawerFor] = useState<string | null>('reel-1');
-  const [likedAudioIds, setLikedAudioIds] = useState<number[]>([105]);
+  const [showCommentsDrawerFor, setShowCommentsDrawerFor] = useState<string | null>(null);
+  const [likedAudioIds, setLikedAudioIds] = useState<number[]>([]);
   const [shareCountBoost, setShareCountBoost] = useState<Record<string, number>>({});
 
   const [selectedType, setSelectedType] = useState<'all' | 'video' | 'audio' | 'article' | 'guide' | 'gallery' | 'saved'>('all');
@@ -317,8 +279,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
     if (!trimmed) return;
     const newEntry: MediaCommentItem = {
       id: `c-${Date.now()}`,
-      authorAr: 'أنت (حساب الأسرة)',
-      authorEn: 'You (Family Account)',
+      authorAr: 'حساب أسرتكم',
+      authorEn: 'Your family account',
       roleAr: 'والد/والدة',
       roleEn: 'Parent',
       textAr: trimmed,
@@ -332,19 +294,15 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
     }));
     setNewCommentText('');
     onShowToast(
-      isEn ? '💬 Comment published to community media!' : '💬 تم نشر تعليقك بنجاح!'
+      isEn ? '💬 Your comment was saved here.' : '💬 اتحفظ تعليقكم هنا.'
     );
   };
 
-  const handleShareMedia = (mediaKey: string, title: string) => {
-    setShareCountBoost((prev) => ({ ...prev, [mediaKey]: (prev[mediaKey] || 0) + 1 }));
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(`https://familyspace.app/media/${mediaKey}`).catch(() => {});
-    }
+  const handleShareMedia = (_mediaKey: string, _title: string) => {
     onShowToast(
       isEn
-        ? `📤 Shared "${title}" link with family!`
-        : `📤 تم نسخ ومشاركة رابط «${title}» مع العائلة!`
+        ? 'Sharing links are not available yet.'
+        : 'روابط المشاركة لسه مش متاحة.'
     );
   };
 
@@ -416,36 +374,36 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
   const mediaBanners: BannerSlideItem[] = [
     {
       id: 'media-slide-reels',
-      badge: isEn ? '📱 Vertical Family Reels' : '📱 مقاطع قصيرة للأسرة',
+      badge: isEn ? '📱 Short family clips — preview' : '📱 مقاطع قصيرة للأسرة — معاينة',
       title: isEn
-        ? '60-Second Parenting Reels with Live Likes, Comments & Share'
-        : 'فيديوهات ريلز تربوية مع إعجاب وتعليقات ومشاركة فورية',
+        ? 'Short clips with practical parent ideas'
+        : 'مقاطع قصيرة بأفكار عملية للأهل',
       subtitle: isEn
-        ? 'Tantrums · Montessori · Sleep · Nutrition'
-        : 'تهدئة الغضب · أنشطة مونتيسوري · النوم · التغذية',
-      ctaLabel: isEn ? 'Open Full-Screen Reels' : 'شاهد الريلز ملء الشاشة',
+        ? 'Preview examples · Tantrums · Play · Sleep · Food'
+        : 'أمثلة للمعاينة · تهدئة الغضب · اللعب · النوم · الأكل',
+      ctaLabel: isEn ? 'Watch full screen' : 'شاهدوا ملء الشاشة',
       onCtaClick: () => {
         setMediaViewMode('reels');
         setIsFullScreenReel(true);
       },
       iconId: 'video',
-      gradient: 'linear-gradient(125deg, #eef2ff, #f5f3ff, #fdf2f8)',
-      ctaVariant: 'indigo',
+      gradient: 'linear-gradient(125deg, #F0FDF9, #FFF7ED, #FFF1E6)',
+      ctaVariant: 'teal',
     },
     {
       id: 'media-slide-audio',
-      badge: isEn ? '🎙️ Parenting Podcasts & Bedtime Audio' : '🎙️ محتوى صوتي وقصص قبل النوم',
+      badge: isEn ? '🎙️ Bedtime audio — preview' : '🎙️ محتوى صوتي وقصص قبل النوم — معاينة',
       title: isEn
-        ? 'Clean Podcast Player with Waveform & Sleep Lullabies'
-        : 'مشغل بودكاست وقصص صوتية حديث مع موجات صوتية وتهويدات',
+        ? 'Calm bedtime stories & tones — preview'
+        : 'قصص ونغمات هادية قبل النوم — معاينة',
       subtitle: isEn
-        ? 'Screen-Free · Gentle Chimes · 0–8 Yrs'
-        : 'بدون شاشات · نغمات مريحة · لعمر 0–8 سنوات',
-      ctaLabel: isEn ? 'Open Podcast Player' : 'شغّل البودكاست والقصص',
+        ? 'Written text & sample tones · Ages 0–8'
+        : 'نص مكتوب ونغمات تجريبية · لعمر 0–8 سنوات',
+      ctaLabel: isEn ? 'Open audio preview' : 'افتحوا المعاينة الصوتية',
       onCtaClick: () => setMediaViewMode('audio'),
       iconId: 'audio',
-      gradient: 'linear-gradient(125deg, #f5f3ff, #ede9fe, #e0f2fe)',
-      ctaVariant: 'purple',
+      gradient: 'linear-gradient(125deg, #FFF7ED, #CCFBF1, #e0f2fe)',
+      ctaVariant: 'orange',
     },
   ];
 
@@ -469,7 +427,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
           <button
             type="button"
             onClick={() => setReelPlaying((p) => !p)}
-            className="px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-[11px] font-extrabold backdrop-blur-xs"
+            className="min-h-11 px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-[11px] font-extrabold backdrop-blur-xs"
           >
             {reelPlaying ? (isEn ? '⏸ Pause' : '⏸ إيقاف') : isEn ? '▶ Play' : '▶ تشغيل'}
           </button>
@@ -485,7 +443,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 ? 'Full Screen'
                 : 'ملء الشاشة'
             }
-            className="px-2.5 py-1 rounded-full bg-white text-slate-950 hover:bg-indigo-50 text-[11px] font-extrabold shadow-2xs cursor-pointer"
+            className="min-h-11 px-3 py-1 rounded-full bg-white text-slate-950 hover:bg-teal-50 text-[11px] font-extrabold shadow-2xs cursor-pointer"
           >
             {fullScreenMode
               ? '×'
@@ -498,11 +456,11 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
 
       {/* Center Visual & Caption */}
       <div className="my-auto py-4 text-center space-y-3 z-10">
-        <div className="mx-auto w-18 h-18 rounded-3xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shadow-lg">
+        <div className="mx-auto w-18 h-18 rounded-[22px] bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shadow-lg">
           <ThreeDIcon id={currentReel.iconId} size={48} />
         </div>
         <div className="space-y-1.5 px-1">
-          <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold text-indigo-100">
+          <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-extrabold text-teal-100">
             👶 {locText(currentReel.ageStage, language)}
           </span>
           <h3 className="text-base sm:text-lg font-extrabold leading-snug">
@@ -519,9 +477,9 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-extrabold truncate">
-              {isEn ? currentReel.creatorNameEn : currentReel.creatorNameAr} · ✅
+              {isEn ? currentReel.creatorNameEn : currentReel.creatorNameAr}
             </div>
-            <div className="text-[10px] text-white/75 truncate">
+            <div className="text-[11px] text-white truncate">
               {isEn ? currentReel.creatorRoleEn : currentReel.creatorRoleAr}
             </div>
           </div>
@@ -536,8 +494,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   liked ? prev.filter((id) => id !== currentReel.id) : [...prev, currentReel.id]
                 );
               }}
-              aria-label={isEn ? 'Like Reel' : 'إعجاب بالريل'}
-              className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold backdrop-blur-xs cursor-pointer ${
+              aria-label={isEn ? 'Like this clip' : 'إعجاب بالمقطع'}
+              className={`min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold backdrop-blur-xs cursor-pointer ${
                 likedReelIds.includes(currentReel.id)
                   ? 'bg-rose-500 text-white'
                   : 'bg-white/15 text-white hover:bg-white/25'
@@ -557,7 +515,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 )
               }
               aria-label={isEn ? 'Comments' : 'التعليقات'}
-              className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-white/15 text-white hover:bg-white/25 backdrop-blur-xs cursor-pointer"
+              className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-white/15 text-white hover:bg-white/25 backdrop-blur-xs cursor-pointer"
             >
               💬 <span dir="ltr" className="tabular-nums">{currentReelComments.length}</span>
             </button>
@@ -570,8 +528,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   isEn ? currentReel.titleEn : currentReel.titleAr
                 )
               }
-              aria-label={isEn ? 'Share Reel' : 'مشاركة الريل'}
-              className="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-white/15 text-white hover:bg-white/25 backdrop-blur-xs cursor-pointer"
+              aria-label={isEn ? 'Share this clip' : 'مشاركة المقطع'}
+              className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-white/15 text-white hover:bg-white/25 backdrop-blur-xs cursor-pointer"
             >
               📤{' '}
               <span dir="ltr" className="tabular-nums">
@@ -589,14 +547,14 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 onShowToast(
                   saved
                     ? isEn
-                      ? 'Removed Reel from saved list'
-                      : 'تمت إزالة الريل من المحفوظات'
+                      ? 'Removed from your saved clips'
+                      : 'اتشال من المقاطع المحفوظة'
                     : isEn
-                    ? 'Saved Reel for quick reference'
-                    : 'تم حفظ الريل للرجوع إليه لاحقًا'
+                    ? 'Saved so you can find it later'
+                    : 'اتحفظ عشان ترجعوله بعدين'
                 );
               }}
-              className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold backdrop-blur-xs cursor-pointer ${
+              className={`min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold backdrop-blur-xs cursor-pointer ${
                 savedReelIds.includes(currentReel.id)
                   ? 'bg-amber-400 text-slate-950'
                   : 'bg-white/15 text-white hover:bg-white/25'
@@ -613,9 +571,9 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
             onClick={() =>
               setActiveReelIndex((i) => (i - 1 + filteredReels.length) % filteredReels.length)
             }
-            className="flex-1 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold text-center"
+            className="min-h-11 flex-1 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold text-center"
           >
-            ↑ {isEn ? 'Prev Reel' : 'الريل السابق'}
+            ↑ {isEn ? 'Previous clip' : 'المقطع اللي فات'}
           </button>
           <span dir="ltr" className="text-xs font-bold tabular-nums px-2">
             {(activeReelIndex % filteredReels.length) + 1} / {filteredReels.length}
@@ -623,9 +581,9 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
           <button
             type="button"
             onClick={() => setActiveReelIndex((i) => (i + 1) % filteredReels.length)}
-            className="flex-1 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-indigo-50 text-xs font-extrabold text-center"
+            className="min-h-11 flex-1 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-teal-50 text-xs font-extrabold text-center"
           >
-            ↓ {isEn ? 'Next Reel' : 'الريل التالي'}
+            ↓ {isEn ? 'Next clip' : 'المقطع اللي بعده'}
           </button>
         </div>
       </div>
@@ -638,7 +596,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
       <SwipeableBannerCarousel
         slides={mediaBanners}
         language={language}
-        ariaLabel={isEn ? 'Featured Family Content' : 'المحتوى المميز'}
+        ariaLabel={isEn ? 'Family content' : 'محتوى الأسرة'}
       />
 
       <SectionToolsDrawer
@@ -653,44 +611,44 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
         }
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholderAr="🔍 ابحث في الفيديوهات والأدلة التربوية..."
+        searchPlaceholderAr="🔍 دوّروا في الفيديوهات والأدلة..."
         searchPlaceholderEn="🔍 Search videos and parenting guides..."
       >
         <div className="space-y-3">
           {/* Mode Switcher Tabs */}
-          <div className="grid grid-cols-1 gap-1.5 p-1.5 rounded-2xl bg-indigo-50/90 dark:bg-[#101D26] border border-indigo-200/80 dark:border-[#1E3646]">
+          <div className="grid grid-cols-1 gap-1.5 p-1.5 rounded-2xl bg-teal-50/90 dark:bg-[#101D26] border border-teal-200/80 dark:border-[#1E3646]">
             <button
               type="button"
               onClick={() => setMediaViewMode('reels')}
-              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
+              className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
                 mediaViewMode === 'reels'
-                  ? 'bg-indigo-600 text-white shadow-2xs'
-                  : 'text-indigo-950 dark:text-[#F8FAFC] hover:bg-indigo-100/70 dark:hover:bg-[#142430]'
+                  ? 'bg-teal-700 text-white shadow-2xs'
+                  : 'text-teal-950 dark:text-[#F8FAFC] hover:bg-teal-100/70 dark:hover:bg-[#142430]'
               }`}
             >
-              📱 {isEn ? 'Vertical Reels (9:16)' : 'ريلز الأسرة (9:16)'}
+              📱 {isEn ? 'Short clips (9:16)' : 'مقاطع قصيرة (9:16)'}
             </button>
             <button
               type="button"
               onClick={() => setMediaViewMode('audio')}
-              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
+              className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
                 mediaViewMode === 'audio'
-                  ? 'bg-indigo-600 text-white shadow-2xs'
-                  : 'text-indigo-950 dark:text-[#F8FAFC] hover:bg-indigo-100/70 dark:hover:bg-[#142430]'
+                  ? 'bg-teal-700 text-white shadow-2xs'
+                  : 'text-teal-950 dark:text-[#F8FAFC] hover:bg-teal-100/70 dark:hover:bg-[#142430]'
               }`}
             >
-              🎙️ {isEn ? 'Podcasts & Audio Stories' : 'البودكاست والقصص الصوتية'}
+              🎙️ {isEn ? 'Bedtime stories & tones' : 'قصص ونغمات قبل النوم'}
             </button>
             <button
               type="button"
               onClick={() => setMediaViewMode('library')}
-              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
+              className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
                 mediaViewMode === 'library'
-                  ? 'bg-indigo-600 text-white shadow-2xs'
-                  : 'text-indigo-950 dark:text-[#F8FAFC] hover:bg-indigo-100/70 dark:hover:bg-[#142430]'
+                  ? 'bg-teal-700 text-white shadow-2xs'
+                  : 'text-teal-950 dark:text-[#F8FAFC] hover:bg-teal-100/70 dark:hover:bg-[#142430]'
               }`}
             >
-              🎥 {isEn ? 'Videos & Guides' : 'الفيديو والأدلة'}
+              🎥 {isEn ? 'Videos & guides' : 'فيديوهات وأدلة'}
             </button>
           </div>
 
@@ -698,10 +656,10 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
             <button
               type="button"
               onClick={() => setIsFullScreenReel(true)}
-              className="w-full min-h-[38px] px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full min-h-11 px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <span>⛶</span>
-              <span>{isEn ? 'Vertical Reels Player' : 'مشغل المقاطع القصيرة'}</span>
+              <span>{isEn ? 'Short clip player' : 'مشغل المقاطع القصيرة'}</span>
             </button>
           )}
 
@@ -709,7 +667,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
           {mediaViewMode === 'reels' && (
             <div
               role="tablist"
-              aria-label={isEn ? 'Filter Reels by Topic' : 'تصفية الريلز حسب الموضوع'}
+              aria-label={isEn ? 'Choose a clip topic' : 'اختاروا موضوع المقاطع'}
               className="flex flex-wrap items-center gap-1.5"
             >
               {REEL_TOPIC_FILTERS.map((topic) => {
@@ -724,10 +682,10 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                       setReelCategoryFilter(topic.id);
                       setActiveReelIndex(0);
                     }}
-                    className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-extrabold border transition-all cursor-pointer ${
+                    className={`min-h-11 px-3 py-1 rounded-full text-xs font-extrabold border transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-                        : 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-indigo-400'
+                        ? 'bg-teal-700 text-white border-teal-700 shadow-2xs'
+                        : 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-teal-400'
                     }`}
                   >
                     {isEn ? topic.labelEn : topic.labelAr}
@@ -750,9 +708,9 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSelectedType(tab.id as typeof selectedType)}
-                  className={`min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-11 px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
                     selectedType === tab.id
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-teal-700 text-white'
                       : 'bg-[var(--color-surface)] text-[var(--color-muted)]'
                   }`}
                 >
@@ -763,13 +721,13 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
 
             <div className="space-y-1">
               <label className="block text-[11px] font-extrabold text-[var(--color-muted)]">
-                {isEn ? 'Filter by child age' : 'تصفية حسب عمر الطفل'}
+                {isEn ? 'Choose an age' : 'اختاروا العمر'}
               </label>
               <select
                 value={selectedStage}
                 onChange={(e) => setSelectedStage(e.target.value as AgeStage)}
-                aria-label={isEn ? 'Filter by child age' : 'تصفية حسب عمر الطفل'}
-                className="w-full min-h-[38px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
+                aria-label={isEn ? 'Choose an age' : 'اختاروا العمر'}
+                className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
               >
                 <option value="all">{isEn ? 'All Ages (0–8 yrs)' : 'كل الأعمار (0–8)'}</option>
                 <option value="0-2">{isEn ? '0–2 Years' : '0–2 سنوات'}</option>
@@ -787,7 +745,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-3"
           role="dialog"
           aria-modal="true"
-          aria-label={isEn ? 'Full Screen Reels Player' : 'مشغل الريلز بملء الشاشة'}
+          aria-label={isEn ? 'Full-screen clip player' : 'مشغل المقاطع بملء الشاشة'}
         >
           {renderReelPlayerCard(true)}
         </div>
@@ -809,8 +767,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   <span>💬</span>
                   <span>
                     {isEn
-                      ? `Parents Comments & Reactions (${currentReelComments.length})`
-                      : `تعليقات وتفاعل الوالدين (${currentReelComments.length})`}
+                      ? `Parent comments (${currentReelComments.length})`
+                      : `تعليقات الأهل (${currentReelComments.length})`}
                   </span>
                 </h3>
                 <div className="flex items-center gap-1.5">
@@ -822,15 +780,15 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                         isEn ? currentReel.titleEn : currentReel.titleAr
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#142430] border border-rose-200 dark:border-[#1E3646] text-[11px] font-extrabold text-rose-900 dark:text-[#F8FAFC] cursor-pointer"
+                    className="min-h-11 px-2.5 py-1 rounded-lg bg-white dark:bg-[#142430] border border-rose-200 dark:border-[#1E3646] text-[11px] font-extrabold text-rose-900 dark:text-[#F8FAFC] cursor-pointer"
                   >
-                    📤 {isEn ? 'Share Reel' : 'مشاركة الريل'}
+                    📤 {isEn ? 'Share clip' : 'مشاركة المقطع'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowCommentsDrawerFor(null)}
                     aria-label={isEn ? 'Hide comments' : 'إخفاء التعليقات'}
-                    className="w-7 h-7 rounded-lg bg-white dark:bg-[#142430] border border-rose-200 dark:border-[#1E3646] text-xs font-black text-[var(--color-text)] flex items-center justify-center cursor-pointer"
+                    className="w-11 h-11 min-w-11 min-h-11 rounded-xl bg-white dark:bg-[#142430] border border-rose-200 dark:border-[#1E3646] text-xs font-black text-[var(--color-text)] flex items-center justify-center cursor-pointer"
                   >
                     ×
                   </button>
@@ -848,17 +806,17 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   }}
                   placeholder={
                     isEn
-                      ? 'Write a comment or parenting question...'
-                      : 'أضف تعليقك أو تجربتك مع هذا الريل...'
+                      ? 'Write a comment here...'
+                      : 'اكتبوا تعليقكم هنا...'
                   }
-                  className="flex-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"
+                  className="min-h-11 flex-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"
                 />
                 <PrimaryCtaButton
                   variant="orange"
                   size="sm"
                   onClick={() => handleAddComment(currentReel.id)}
                 >
-                  {isEn ? 'Post' : 'إرسال'}
+                  {isEn ? 'Save comment' : 'احفظوا التعليق'}
                 </PrimaryCtaButton>
               </div>
 
@@ -866,7 +824,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
               <div className="space-y-2 max-h-44 overflow-y-auto pe-1">
                 {currentReelComments.length === 0 ? (
                   <div className="text-xs font-semibold text-[var(--color-muted)] text-center py-2">
-                    {isEn ? 'Be the first to comment on this reel!' : 'كن أول من يشارك تعليقه على هذا الريل!'}
+                    {isEn ? 'No comments here yet — write the first one.' : 'لسه مفيش تعليقات هنا، اكتبوا أول تعليق.'}
                   </div>
                 ) : (
                   currentReelComments.map((c) => (
@@ -877,11 +835,11 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="font-extrabold text-[var(--color-text)]">
                           {isEn ? c.authorEn : c.authorAr}{' '}
-                          <span className="text-[10px] font-bold text-rose-700 dark:text-[#FDA4AF]">
+                          <span className="text-[11px] font-bold text-rose-700 dark:text-[#FDA4AF]">
                             · {isEn ? c.roleEn : c.roleAr}
                           </span>
                         </span>
-                        <span className="text-[10px] font-semibold text-[var(--color-muted)]">
+                        <span className="text-[11px] font-semibold text-[var(--color-muted)]">
                           {isEn ? c.timeAgoEn : c.timeAgoAr}
                         </span>
                       </div>
@@ -896,12 +854,12 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
             )}
 
             {/* Quick Actionable Steps */}
-            <div className="rounded-[22px] border border-indigo-200/80 dark:border-[#1E3646] bg-indigo-50/70 dark:bg-[#101D26] p-4 space-y-2.5 shadow-2xs">
+            <div className="rounded-[22px] border border-teal-200/80 dark:border-[#1E3646] bg-teal-50/70 dark:bg-[#101D26] p-4 space-y-2.5 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[var(--color-text)]">
-                  💡 {isEn ? 'Quick Actionable Steps' : 'خطوات عملية سريعة'}
+                  💡 {isEn ? 'Simple steps to try' : 'خطوات بسيطة تجربوها'}
                 </h3>
-                <span className="px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-[#142430] text-indigo-900 dark:text-[#A5F3FC] text-[11px] font-extrabold">
+                <span className="px-2 py-0.5 rounded-lg bg-teal-100 dark:bg-[#142430] text-teal-900 dark:text-[#A5F3FC] text-[11px] font-extrabold">
                   {currentReel.ageStage}
                 </span>
               </div>
@@ -909,7 +867,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 {(isEn ? currentReel.keyTakeawaysEn : currentReel.keyTakeawaysAr).map((step, i) => (
                   <div
                     key={i}
-                    className="rounded-xl bg-white dark:bg-[#142430] border border-indigo-100 dark:border-[#1E3646] p-2.5 text-xs font-bold text-slate-800 dark:text-[#F8FAFC] shadow-2xs"
+                    className="rounded-xl bg-white dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-2.5 text-xs font-bold text-slate-800 dark:text-[#F8FAFC] shadow-2xs"
                   >
                     {step}
                   </div>
@@ -920,7 +878,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
             {/* All Reels Grid Cards */}
             <div className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2.5 shadow-2xs">
               <h3 className="text-sm font-extrabold text-[var(--color-text)]">
-                🎞️ {isEn ? 'Explore All Reels' : 'استكشف كل المقاطع'}
+                🎞️ {isEn ? 'See all the clips' : 'شوفوا كل المقاطع'}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {PARENTING_REELS_FEED.map((reel, idx) => {
@@ -935,8 +893,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                       }}
                       className={`p-3 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
                         isCurrent
-                          ? 'border-indigo-600 bg-indigo-50/80 shadow-2xs'
-                          : 'border-[var(--color-border)] bg-[var(--color-control-bg)] hover:border-indigo-300'
+                          ? 'border-teal-700 bg-teal-50/80 shadow-2xs'
+                          : 'border-[var(--color-border)] bg-[var(--color-control-bg)] hover:border-teal-300'
                       }`}
                     >
                       <div className="w-10 h-10 rounded-xl bg-white shadow-2xs flex items-center justify-center shrink-0">
@@ -946,7 +904,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                         <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] leading-snug">
                           {isEn ? reel.titleEn : reel.titleAr}
                         </div>
-                        <div className="text-[10px] font-bold text-[var(--color-muted)]">
+                        <div className="text-[11px] font-bold text-[var(--color-muted)]">
                           {isEn ? reel.creatorNameEn : reel.creatorNameAr} ·{' '}
                           <span dir="ltr" className="tabular-nums">{reel.duration}</span>
                         </div>
@@ -969,7 +927,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
               id="audio-briefs-mini-player"
               data-testid="audio-briefs-mini-player"
               data-media-player="audio-brief"
-              className="rounded-2xl border border-teal-300/90 dark:border-teal-500/40 bg-gradient-to-r from-teal-900 via-slate-900 to-indigo-950 text-white p-3.5 sm:p-4 shadow-md space-y-2.5"
+              className="rounded-2xl border border-teal-300/90 dark:border-teal-500/40 bg-gradient-to-r from-teal-900 via-slate-900 to-teal-950 text-white p-3.5 sm:p-4 shadow-md space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -985,11 +943,11 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                     aria-label={
                       briefPlaying
                         ? isEn
-                          ? 'Pause 1-minute audio brief'
-                          : 'إيقاف الملخص الصوتي'
+                          ? 'Pause audio preview'
+                          : 'إيقاف المعاينة الصوتية'
                         : isEn
-                        ? 'Play 1-minute audio brief'
-                        : 'تشغيل الملخص الصوتي في دقيقة'
+                        ? 'Play audio preview'
+                        : 'تشغيل المعاينة الصوتية'
                     }
                     className="min-w-[44px] min-h-[44px] rounded-xl bg-[#0d9488] hover:bg-[#14b8a6] text-white font-black text-xs sm:text-sm flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
                   >
@@ -997,8 +955,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-full bg-teal-400/20 border border-teal-300/40 text-teal-200 text-[10.5px] font-extrabold">
-                        🎧 {isEn ? '1-Min Audio Brief' : 'ملخص صوتي في دقيقة (60 ثانية)'}
+                      <span className="px-2 py-0.5 rounded-full bg-teal-400/20 border border-teal-300/40 text-teal-200 text-[11px] font-extrabold">
+                        🎧 {isEn ? 'Short audio preview' : 'معاينة صوتية قصيرة'}
                       </span>
                       <span dir="ltr" className="text-xs font-extrabold text-teal-200 tabular-nums">
                         0:{String(briefProgressSec).padStart(2, '0')} / 1:00
@@ -1025,7 +983,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                     onClick={() => setActiveItem(activeBriefItem)}
                     className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-slate-900 hover:bg-teal-50 text-xs font-extrabold cursor-pointer"
                   >
-                    📖 {isEn ? 'Read Article' : 'قراءة المقال'}
+                    📖 {isEn ? 'Read the article' : 'اقروا المقال'}
                   </button>
                 </div>
               </div>
@@ -1037,8 +995,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   max={60}
                   value={briefProgressSec}
                   onChange={(e) => setBriefProgressSec(Number(e.target.value))}
-                  aria-label={isEn ? '1-minute audio brief progress' : 'شريط تقدم الملخص الصوتي'}
-                  className="w-full accent-teal-400 cursor-pointer"
+                  aria-label={isEn ? 'Audio preview progress' : 'شريط تقدم المعاينة الصوتية'}
+                  className="h-11 w-full accent-teal-400 cursor-pointer"
                 />
                 <p className="text-xs font-semibold text-teal-100/90 leading-relaxed">
                   💡 {isEn ? activeBriefItem.summaryEn : activeBriefItem.summary}
@@ -1049,8 +1007,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
 
           <div className="mb-5 rounded-2xl bg-gradient-to-br from-[#102C38] via-[#123A46] to-[#1B5360] p-3 text-white">
             <div className="mb-3">
-              <h3 className="text-sm font-black">{isEn ? 'Approved Nekbaar videos' : 'فيديوهات نكبر المعتمدة'}</h3>
-              <p className="mt-1 text-[10px] leading-5 text-white/70">{isEn ? 'Only videos stored and approved inside the platform appear here.' : 'المعروض هنا ملفات فيديو داخلية تم رفعها واعتمادها من الإدارة.'}</p>
+              <h3 className="text-sm font-black">{isEn ? 'Nekbaar videos' : 'فيديوهات نكبر'}</h3>
+              <p className="mt-1 text-[12px] leading-5 text-white">{isEn ? 'Videos will appear here after upload and review.' : 'الفيديوهات اللي تترفع وتتراجع هتظهر هنا.'}</p>
             </div>
             <InternalVideoFeed language={isEn ? 'en' : 'ar'} limit={6}/>
           </div>
@@ -1062,7 +1020,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
               return (
                 <MasterPatternCard
                   key={item.id}
-                  tone="indigo"
+                  tone="sky"
                   categoryKey="media"
                   itemIdOrIndex={item.id}
                   onThumbnailClick={() => setActiveItem(item)}
@@ -1095,12 +1053,12 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                           triggerGentleChime(440, audioVolume);
                           onShowToast(
                             isEn
-                              ? `🎧 Playing 1-minute audio summary: "${item.titleEn}"`
-                              : `🎧 جاري تشغيل الملخص الصوتي (دقيقة واحدة): «${item.title}»`
+                              ? `🎧 Playing sample tones: "${item.titleEn}"`
+                              : `🎧 تشغيل نغمات تجريبية: «${item.title}»`
                           );
                         }
                       }}
-                      className={`min-h-[38px] px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
+                      className={`min-h-11 px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
                         isBriefActive
                           ? 'bg-[#0d9488] text-white'
                           : 'bg-teal-50 dark:bg-[#142430] text-[#0d9488] dark:text-[#2DD4BF] border border-teal-200 dark:border-[#1E3646]'
@@ -1108,11 +1066,11 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                     >
                       {isBriefActive
                         ? isEn
-                          ? '⏸ Playing 1m'
-                          : '⏸ يعمل الآن'
+                          ? '⏸ Playing'
+                          : '⏸ شغالة'
                         : isEn
-                        ? '🎧 1m Audio Brief'
-                        : '🎧 ملخص صوتي ١د'}
+                        ? '🎧 Audio preview'
+                        : '🎧 معاينة صوتية'}
                     </button>
                   }
                   bodyContent={
@@ -1122,11 +1080,11 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                   }
                   footerLeft={
                     <PrimaryCtaButton
-                      variant="indigo"
+                      variant="teal"
                       size="sm"
                       onClick={() => setActiveItem(item)}
                     >
-                      {isEn ? 'Open Guide' : 'عرض التفاصيل'}
+                      {isEn ? 'See details' : 'شوفوا التفاصيل'}
                     </PrimaryCtaButton>
                   }
                   footerRight={
@@ -1139,7 +1097,8 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                             isEn ? item.titleEn : item.title
                           )
                         }
-                        className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer"
+                        aria-label={isEn ? 'Share' : 'مشاركة'}
+                        className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer"
                       >
                         📤
                       </button>
@@ -1161,7 +1120,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
 
       {/* MODE 3: CLEAN MODERN PODCAST & BEDTIME AUDIO PLAYER */}
       {mediaViewMode === 'audio' && activeAudioItem && activeAudioItem.audioConfig && (
-        <div data-media-player="audio" className="rounded-[24px] border border-purple-200/90 bg-gradient-to-br from-purple-50/90 via-white to-indigo-50/80 p-4 sm:p-5 space-y-4 shadow-2xs">
+        <div data-media-player="audio" className="rounded-[22px] border border-orange-200/90 bg-gradient-to-br from-orange-50/90 via-white to-teal-50/80 p-4 sm:p-5 space-y-4 shadow-2xs">
           {/* Episode Selector Strip */}
           {audioItems.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1174,10 +1133,10 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                     setAudioProgressSec(0);
                     setAudioPlaying(false);
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-all ${
+                  className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-all ${
                     ep.id === activeAudioItem.id
-                      ? 'border-purple-600 bg-purple-600 text-white'
-                      : 'border-purple-200 bg-white text-purple-950'
+                      ? 'border-orange-700 bg-orange-700 text-white'
+                      : 'border-orange-200 bg-white text-orange-950'
                   }`}
                 >
                   🎙️ {isEn ? ep.titleEn : ep.title}
@@ -1189,12 +1148,12 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
           {/* Podcast Header + Waveform Visualizer */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-14 h-14 rounded-2xl bg-purple-600 text-white shadow-sm flex items-center justify-center shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-orange-700 text-white shadow-sm flex items-center justify-center shrink-0">
                 <ThreeDIcon id="audio" size={38} />
               </div>
               <div>
-                <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 text-[10px] font-extrabold">
-                  {isEn ? 'FAMILY PODCAST & AUDIO STORY' : 'بودكاست الأسرة والقصص الصوتية'}
+                <span className="px-2 py-0.5 rounded-md bg-orange-100 text-orange-900 text-[11px] font-extrabold">
+                  {isEn ? 'BEDTIME STORY — AUDIO PREVIEW' : 'قصة قبل النوم — معاينة صوتية'}
                 </span>
                 <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] mt-0.5">
                   {isEn ? activeAudioItem.titleEn : activeAudioItem.title}
@@ -1204,7 +1163,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 </div>
               </div>
             </div>
-            <span dir="ltr" className="px-3 py-1 rounded-xl bg-white border border-purple-200 text-purple-900 text-xs font-extrabold tabular-nums shadow-2xs">
+            <span dir="ltr" className="px-3 py-1 rounded-xl bg-white border border-orange-200 text-orange-900 text-xs font-extrabold tabular-nums shadow-2xs">
               {formatSec(audioProgressSec)} / {formatSec(activeAudioItem.audioConfig.durationSeconds)}
             </span>
           </div>
@@ -1222,7 +1181,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                     <span
                       key={idx}
                       className={`flex-1 rounded-full transition-all ${
-                        isActiveBar ? 'bg-purple-400' : 'bg-slate-700'
+                        isActiveBar ? 'bg-orange-400' : 'bg-slate-700'
                       }`}
                       style={{
                         height: `${audioPlaying ? Math.max(22, (barHeight + idx * 7) % 95) : barHeight}%`,
@@ -1240,7 +1199,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
               value={audioProgressSec}
               onChange={(e) => setAudioProgressSec(Number(e.target.value))}
               aria-label={isEn ? 'Audio timeline' : 'شريط تقدم القصة الصوتية'}
-              className="w-full accent-purple-400 cursor-pointer"
+              className="h-11 w-full accent-orange-600 cursor-pointer"
             />
 
             {/* Transport Controls: -15s, Play/Pause, +15s, Speed, Social */}
@@ -1249,12 +1208,12 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setAudioProgressSec((p) => Math.max(0, p - 15))}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold tabular-nums"
+                  className="min-h-11 px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold tabular-nums"
                 >
                   ↺ 15s
                 </button>
                 <PrimaryCtaButton
-                  variant="purple"
+                  variant="orange"
                   size="sm"
                   onClick={() => {
                     const nextState = !audioPlaying;
@@ -1269,11 +1228,11 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 >
                   {audioPlaying
                     ? isEn
-                      ? '⏸ Pause Podcast'
+                      ? '⏸ Pause'
                       : '⏸ إيقاف مؤقت'
                     : isEn
-                    ? '▶ Play Podcast'
-                    : '▶ تشغيل البودكاست'}
+                    ? '▶ Play sample tones'
+                    : '▶ تشغيل النغمات'}
                 </PrimaryCtaButton>
                 <button
                   type="button"
@@ -1282,7 +1241,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                       Math.min(activeAudioItem.audioConfig?.durationSeconds || 60, p + 15)
                     )
                   }
-                  className="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold tabular-nums"
+                  className="min-h-11 px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold tabular-nums"
                 >
                   15s ↻
                 </button>
@@ -1294,9 +1253,9 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                     key={spd}
                     type="button"
                     onClick={() => setAudioSpeed(spd)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-extrabold tabular-nums ${
+                    className={`min-h-11 px-2 py-1 rounded-lg text-[11px] font-extrabold tabular-nums ${
                       audioSpeed === spd
-                        ? 'bg-purple-500 text-white'
+                        ? 'bg-orange-700 text-white'
                         : 'bg-white/15 text-slate-200'
                     }`}
                   >
@@ -1314,13 +1273,13 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                         : [...prev, activeAudioItem.id]
                     );
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${
+                  className={`min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${
                     likedAudioIds.includes(activeAudioItem.id)
                       ? 'bg-rose-500 text-white'
                       : 'bg-white/15 text-white'
                   }`}
                 >
-                  ♥ {likedAudioIds.includes(activeAudioItem.id) ? 342 : 341}
+                  ♥ {likedAudioIds.includes(activeAudioItem.id) ? 1 : 0}
                 </button>
 
                 <button
@@ -1331,7 +1290,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                       isEn ? activeAudioItem.titleEn : activeAudioItem.title
                     )
                   }
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white/15 text-white"
+                  className="min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white/15 text-white"
                 >
                   📤 {isEn ? 'Share' : 'مشاركة'}
                 </button>
@@ -1340,7 +1299,7 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
           </div>
 
           {/* Transcript Box */}
-          <div className="rounded-xl bg-white dark:bg-[#142430] border border-purple-100 dark:border-[#1E3646] p-3.5 text-xs font-semibold text-[var(--color-text)] leading-relaxed shadow-2xs">
+          <div className="rounded-xl bg-white dark:bg-[#142430] border border-orange-100 dark:border-[#1E3646] p-3.5 text-xs font-semibold text-[var(--color-text)] leading-relaxed shadow-2xs">
             {isEn ? activeAudioItem.audioConfig.transcriptEn : activeAudioItem.audioConfig.transcriptAr}
           </div>
         </div>
@@ -1362,14 +1321,14 @@ export const MediaPlatformSection: React.FC<MediaPlatformSectionProps> = ({
                 type="button"
                 onClick={() => setActiveItem(null)}
                 aria-label={isEn ? 'Close' : 'إغلاق'}
-                className="w-8 h-8 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] hover:bg-rose-500 hover:text-white text-base font-black text-[var(--color-text)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                className="w-11 h-11 min-w-11 min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] hover:bg-rose-500 hover:text-white text-base font-black text-[var(--color-text)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               >
                 ×
               </button>
             </div>
             <div className="space-y-2 text-xs sm:text-sm text-[var(--color-text)] leading-relaxed">
               {(isEn && activeItem.bodyEn ? activeItem.bodyEn : activeItem.body).map((line, i) => (
-                <p key={i} className="rounded-xl bg-indigo-50/70 dark:bg-[#142430] border border-indigo-100 dark:border-[#1E3646] p-3">
+                <p key={i} className="rounded-xl bg-teal-50/70 dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-3">
                   {line}
                 </p>
               ))}

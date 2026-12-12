@@ -103,13 +103,14 @@ import { HeaderBar } from './components/HeaderBar';
 import {
   ThreeDIcon,
   ThreeDIconId,
-  AiRobotHeadIcon,
 } from './components/ThreeDVisuals';
+import { NekbaarAgentAvatar } from './components/NekbaarAgentAvatar';
 import {
   FullScreenNavigationLoader,
   GlobalToastSnackbar,
   InnerScreenTopBar,
   InteractiveSplashScreen,
+  NEKBAAR_FOCUS_RING,
   PASTEL_CARD_TONES,
   SectionSkeletonLoader,
   TaskFestivalCelebrationOverlay,
@@ -1716,7 +1717,7 @@ export default function App() {
       return;
     }
     if (!booking.id || !booking.serviceId || !booking.serviceName.trim() || !booking.beneficiary.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(booking.date) || !/^\d{2}:\d{2}$/.test(booking.time) || !Number.isFinite(booking.price) || booking.price < 0) {
-      showToast(lang === 'en' ? 'The booking details are incomplete. Please review the form.' : 'بيانات الحجز غير مكتملة. راجع النموذج وحاول مرة أخرى.');
+      showToast(lang === 'en' ? 'The request details are incomplete. Please review the form.' : 'بيانات الطلب غير مكتملة. راجع النموذج وحاول مرة أخرى.');
       return;
     }
     setState((prev) => ({
@@ -1857,8 +1858,8 @@ export default function App() {
       setSettingsOtpStep(true);
       showToast(
         lang === 'en'
-          ? 'Please enter the mobile verification code (OTP) to confirm changes.'
-          : 'يرجى إدخال رمز التحقق المرسل للجوال (OTP) لتأكيد التحديث.'
+          ? 'Confirming the number needs a verification code (OTP) — no new code was sent from this step; enter a code you actually received, if you have one.'
+          : 'تأكيد الرقم محتاج رمز تحقق (OTP) — ما اتبعتش رمز جديد من الخطوة دي؛ دخّل رمز وصلك فعلًا لو موجود عندك.'
       );
       return;
     }
@@ -2121,7 +2122,7 @@ export default function App() {
     { id: 'routine', label: lang === 'en' ? '4. Daily Routine' : '٤. الروتين والمهام', shortLabel: lang === 'en' ? 'Routine' : 'الروتين اليومي', iconId: 'routine' },
     { id: 'services', label: lang === 'en' ? '5. Quick Store' : '٥. المتجر والاحتياجات', shortLabel: lang === 'en' ? 'Store' : 'المتجر السريع', iconId: 'services' },
     { id: 'calendar', label: lang === 'en' ? '6. Calendar & Events' : '٦. المواعيد والتذكيرات', shortLabel: lang === 'en' ? 'Calendar' : 'التقويم والمواعيد', iconId: 'calendar' },
-    { id: 'medical', label: lang === 'en' ? '7. Doctor & Clinic' : '٧. الصحة والأطباء', shortLabel: lang === 'en' ? 'Clinic' : 'الدكتور والعيادة', iconId: 'health' },
+    { id: 'medical', label: lang === 'en' ? '7. Health & Care' : '٧. الصحة والرعاية', shortLabel: lang === 'en' ? 'Health' : 'الصحة', iconId: 'health' },
     { id: 'media', label: lang === 'en' ? '8. Parenting Reels & Videos' : '٨. المحتوى والفيديوهات', shortLabel: lang === 'en' ? 'Reels' : 'ريلز التربية', iconId: 'video' },
     { id: 'community', label: lang === 'en' ? '9. Parents Gathering' : '٩. مجتمع الأهل', shortLabel: lang === 'en' ? 'Community' : 'لمة الآباء', iconId: 'star' },
     { id: 'chat', label: lang === 'en' ? '10. Family Chat' : '١٠. محادثات الأسرة', shortLabel: lang === 'en' ? 'Chat' : 'شات العيلة', iconId: 'shield' },
@@ -2182,6 +2183,14 @@ export default function App() {
         data-testid="mobile-app-viewport-frame"
         className="mobile-app-shell max-w-[430px] mx-auto min-h-dvh w-full pt-safe pb-safe bg-slate-50 dark:bg-gray-900 shadow-2xl border-x border-gray-200/80 dark:border-[#1E3646] relative flex flex-col justify-start overflow-x-hidden pb-24 transition-all duration-300 ease-in-out"
       >
+        {isDashboardUnlocked && (
+          <a
+            href="#nekbaar-main-content"
+            className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:start-3 focus:z-[90] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-[#0f766e] focus:px-4 focus:text-xs focus:font-extrabold focus:text-white"
+          >
+            {lang === 'en' ? 'Skip to main content' : 'تخطي إلى المحتوى الرئيسي'}
+          </a>
+        )}
         {(PREVIEW_ACCESS_BYPASS || isPreviewMode) && (
           <div
             role="status"
@@ -2203,7 +2212,7 @@ export default function App() {
                   setOnboardingModalOpen(true);
                   setActivePage('home');
                 }}
-                className="mt-1.5 min-h-[36px] px-4 rounded-full border border-teal-700/20 bg-white/80 text-teal-800 font-extrabold dark:bg-[#183941] dark:text-teal-100"
+                className={`mt-1.5 min-h-11 px-4 rounded-full border border-teal-700/20 bg-white/80 text-teal-800 text-xs font-extrabold dark:bg-[#183941] dark:text-teal-100 ${NEKBAAR_FOCUS_RING}`}
               >
                 {lang === 'en' ? 'Return to sign in' : 'العودة لتسجيل الدخول'}
               </button>
@@ -2245,7 +2254,7 @@ export default function App() {
             {/* Main Mobile Workspace Container */}
             <div className="w-full max-w-[430px] mx-auto px-3 pt-2.5 pb-28 flex-1">
               {/* Main Viewport */}
-              <main key={activePage} className="min-w-0 space-y-4 animate-page-enter transition-all duration-300 ease-in-out">
+              <main key={activePage} id="nekbaar-main-content" tabIndex={-1} className="min-w-0 space-y-4 animate-page-enter transition-all duration-300 ease-in-out focus:outline-none">
             {/* Unified Top App Bar with Functional Back Button for Sub-Pages Only (not Main Dock Sections) */}
             {(() => {
               const innerScreenMeta: Partial<
@@ -2355,7 +2364,7 @@ export default function App() {
                 contact: {
                   titleAr: 'المساعدة والتواصل',
                   titleEn: 'Help & Contact',
-                  badgeAr: 'قنوات الدعم الرقمي الرسمية',
+                  badgeAr: 'قنوات دعم نكبر الرقمية',
                   badgeEn: 'Official Digital Support',
                   iconId: 'notifications',
                   tone: 'orange',
@@ -2401,7 +2410,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={loadFromSupabase}
-                    className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-extrabold transition cursor-pointer"
+                    className={`min-h-[48px] px-3.5 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white font-extrabold transition cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                   >
                     {lang === 'en' ? 'Retry Sync' : 'إعادة المزامنة'}
                   </button>
@@ -2409,7 +2418,7 @@ export default function App() {
                     type="button"
                     onClick={() => setSupabaseErrorMsg(null)}
                     aria-label={lang === 'en' ? 'Dismiss notice' : 'إغلاق التنبيه'}
-                    className="min-h-[48px] min-w-[48px] px-2 py-1 rounded-lg text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 cursor-pointer"
+                    className={`min-h-[48px] min-w-[48px] px-2 py-1 rounded-lg text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                   >
                     ✕
                   </button>
@@ -2462,7 +2471,7 @@ export default function App() {
                     type="button"
                     data-testid="open-progressive-onboarding-btn"
                     onClick={() => setOnboardingModalOpen(true)}
-                    className="h-9 px-3 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-[11px] font-extrabold transition cursor-pointer"
+                    className={`min-h-11 px-3.5 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white text-xs font-extrabold transition cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                   >
                     {recognizedProfile
                       ? lang === 'en'
@@ -2486,7 +2495,7 @@ export default function App() {
                             : 'تم تسجيل الخروج بنجاح.'
                         );
                       }}
-                      className="h-9 px-2.5 rounded-xl border border-slate-300 dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-gray-900 dark:text-[#F8FAFC] text-[11px] font-semibold transition cursor-pointer"
+                      className={`min-h-11 px-3 rounded-xl border border-slate-300 dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-gray-900 dark:text-[#F8FAFC] text-xs font-semibold transition cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                     >
                       {lang === 'en' ? 'Sign Out' : 'خروج'}
                     </button>
@@ -2495,7 +2504,7 @@ export default function App() {
                     type="button"
                     onClick={() => setShowSmartGreetingBanner(false)}
                     aria-label={lang === 'en' ? 'Dismiss' : 'إخفاء'}
-                    className="h-9 w-8 rounded-lg text-xs font-bold text-[var(--color-muted)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer flex items-center justify-center"
+                    className={`min-h-11 min-w-11 rounded-lg text-xs font-bold text-[var(--color-muted)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer flex items-center justify-center ${NEKBAAR_FOCUS_RING}`}
                   >
                     ✕
                   </button>
@@ -3247,7 +3256,7 @@ export default function App() {
             <footer
               data-testid="minimalist-footer"
               className="mt-2 pt-4 pb-8 border-t border-[var(--color-border)]/70 dark:border-[#1E3646] flex flex-col items-center gap-3 text-xs font-normal text-[var(--color-muted)]"
-              aria-label={lang === 'en' ? 'Nekbaar website, social channels and legal links' : 'الموقع الرسمي وقنوات التواصل والسياسات'}
+              aria-label={lang === 'en' ? 'Nekbaar website, social channels and legal links' : 'موقع نكبر وقنوات التواصل والسياسات'}
             >
                             <div
                               data-testid="social-media-footer-links"
@@ -3365,12 +3374,12 @@ export default function App() {
                                     showToast(
                                       lang === 'en'
                                         ? `Nekbaar official ${social.name} channel — ready for link customization`
-                                        : `قناة نكبر الرسمية على ${social.labelAr} (${social.name})`
+                                        : `قناة نكبر على ${social.labelAr} (${social.name})`
                                     );
                                   }}
                                   title={lang === 'en' ? social.name : social.labelAr}
                                   aria-label={lang === 'en' ? social.name : social.labelAr}
-                                  className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl border border-teal-500/25 dark:border-[#1E3646] bg-teal-50/60 dark:bg-[#101D26] text-[#0d9488] dark:text-[#2DD4BF] hover:bg-[#0d9488] hover:text-white dark:hover:bg-[#0d9488] dark:hover:text-white flex items-center justify-center shadow-2xs transition-all active:scale-90"
+                                  className={`w-11 h-11 shrink-0 rounded-xl border border-teal-500/25 dark:border-[#1E3646] bg-teal-50/60 dark:bg-[#101D26] text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0f766e] hover:text-white dark:hover:bg-[#0f766e] dark:hover:text-white flex items-center justify-center shadow-2xs transition-all active:scale-90 ${NEKBAAR_FOCUS_RING}`}
                                 >
                                   {social.svg}
                                 </a>
@@ -3391,8 +3400,8 @@ export default function App() {
                   rel="noopener noreferrer"
                   dir="ltr"
                   data-testid="footer-official-website"
-                  className="font-extrabold text-teal-700 dark:text-teal-300 hover:underline underline-offset-4"
-                  aria-label={lang === 'en' ? 'Visit the official Nekbaar website' : 'زيارة الموقع الرسمي لنكبر'}
+                  className={`inline-flex min-h-11 items-center rounded-lg px-1 font-extrabold text-teal-700 dark:text-teal-300 hover:underline underline-offset-4 ${NEKBAAR_FOCUS_RING}`}
+                  aria-label={lang === 'en' ? 'Visit the Nekbaar website' : 'زيارة موقع نكبر'}
                 >
                   www.nekbaar.com
                 </a>
@@ -3402,7 +3411,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateTo('privacy')}
-                  className={`hover:text-[var(--color-text)] hover:underline underline-offset-4 transition-colors cursor-pointer ${
+                  className={`inline-flex min-h-11 items-center rounded-lg px-2 hover:text-[var(--color-text)] hover:underline underline-offset-4 transition-colors cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                     activePage === 'privacy' ? 'text-[var(--color-text)] underline font-extrabold' : ''
                   }`}
                 >
@@ -3411,7 +3420,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateTo('terms')}
-                  className={`hover:text-[var(--color-text)] hover:underline underline-offset-4 transition-colors cursor-pointer ${
+                  className={`inline-flex min-h-11 items-center rounded-lg px-2 hover:text-[var(--color-text)] hover:underline underline-offset-4 transition-colors cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                     activePage === 'terms' ? 'text-[var(--color-text)] underline font-extrabold' : ''
                   }`}
                 >
@@ -3423,7 +3432,7 @@ export default function App() {
                 type="button"
                 data-testid="footer-contact-cta"
                 onClick={() => navigateTo('contact')}
-                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-teal-600/30 bg-teal-50 px-5 py-2 font-extrabold text-teal-800 shadow-sm transition-colors hover:bg-teal-100 dark:border-teal-500/30 dark:bg-[#102b30] dark:text-teal-200 dark:hover:bg-[#153b40] ${
+                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-teal-600/30 bg-teal-50 px-5 py-2 font-extrabold text-teal-800 shadow-sm transition-colors hover:bg-teal-100 dark:border-teal-500/30 dark:bg-[#102b30] dark:text-teal-200 dark:hover:bg-[#153b40] ${NEKBAAR_FOCUS_RING} ${
                   activePage === 'contact' ? 'ring-2 ring-teal-500/30' : ''
                 }`}
               >
@@ -3463,7 +3472,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('home')}
                     aria-current={activePage === 'home' ? 'page' : undefined}
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       isHomeBranch
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3484,7 +3493,14 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('services')}
                     aria-current={activePage === 'services' ? 'page' : undefined}
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    aria-label={
+                      cartItemCount > 0
+                        ? lang === 'en'
+                          ? `Store, ${cartItemCount} in cart`
+                          : `المتجر، ${cartItemCount} في السلة`
+                        : undefined
+                    }
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       activePage === 'services'
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3499,7 +3515,7 @@ export default function App() {
                     <div className="relative">
                       <ThreeDIcon id="services" size={17} />
                       {cartItemCount > 0 && (
-                        <span className="absolute -top-1 -end-2 px-1 min-w-[14px] h-[14px] rounded-full bg-orange-600 text-white text-[8.5px] font-extrabold flex items-center justify-center tabular-nums">
+                        <span className="absolute -top-1 -end-2 px-1 min-w-[18px] h-[18px] rounded-full bg-orange-700 text-white text-[11px] font-extrabold flex items-center justify-center tabular-nums">
                           {cartItemCount}
                         </span>
                       )}
@@ -3507,27 +3523,25 @@ export default function App() {
                     <span className="truncate max-w-full">{lang === 'en' ? 'Store' : 'المتجر'}</span>
                   </button>
 
-                  {/* 3. Central AI Robot Assistant FAB */}
+                  {/* 3. Central Nekbaar Helper FAB — شخصية المساعد الجديدة */}
                   <div className="flex flex-col items-center justify-end min-w-0">
                     <button
                       id="mobile-ai-robot-fab"
                       type="button"
                       onClick={() => navigateTo('assistant')}
                       aria-current={activePage === 'assistant' ? 'page' : undefined}
-                      aria-label={lang === 'en' ? 'AI Agent' : 'مساعد الذكاء الاصطناعي'}
-                      className="-mt-4 min-h-12 flex flex-col items-center justify-center group focus:outline-none active:scale-95 transition-all duration-200 max-w-full"
+                      aria-label={lang === 'en' ? 'Nekbaar Helper' : 'مساعد نكبر'}
+                      className="-mt-4 min-h-12 min-w-[44px] flex flex-col items-center justify-center group rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 active:scale-95 motion-reduce:transition-none transition-all duration-200 max-w-full"
                     >
                       <span
-                        className={`ai-robot-fab-pulse w-10 h-10 rounded-full flex items-center justify-center border-2 border-[var(--color-surface)] transition-all duration-200 active:scale-95 ${
-                          activePage === 'assistant'
-                            ? 'bg-gradient-to-tr from-[#0d9488] via-[#0e7490] to-[#FF8C61] ring-2 ring-[var(--color-accent-soft)] scale-105'
-                            : 'bg-gradient-to-tr from-[#0d9488] via-[#0e7490] to-[#FF8C61] hover:scale-105'
+                        className={`rounded-full border-2 border-[var(--color-surface)] transition-transform duration-200 motion-reduce:transition-none ${
+                          activePage === 'assistant' ? 'scale-105' : 'group-hover:scale-105'
                         }`}
                       >
-                        <AiRobotHeadIcon size={22} onDarkSurface={true} />
+                        <NekbaarAgentAvatar size={42} />
                       </span>
                       <span
-                        className={`mt-0.5 px-1 py-0.2 rounded-full text-[9px] tracking-tight font-extrabold leading-tight text-center whitespace-nowrap truncate max-w-full transition-colors ${
+                        className={`mt-0.5 px-1 py-0.5 rounded-full text-[11px] tracking-tight font-extrabold leading-tight text-center whitespace-nowrap truncate max-w-full transition-colors ${
                           activePage === 'assistant'
                             ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)]'
                             : 'text-[var(--color-text)]'
@@ -3543,7 +3557,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('community')}
                     aria-current={activePage === 'community' ? 'page' : undefined}
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       activePage === 'community'
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3566,7 +3580,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('settings')}
                     aria-current={activePage === 'settings' ? 'page' : undefined}
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       isProfileBranch
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3730,8 +3744,9 @@ export default function App() {
           }}
         />
 
-        {/* Modular Modals Collection (Modals 1–11) */}
-        <React.Suspense fallback={<SectionSkeletonLoader section="FamilyAppModals" language={state.language} />}><FamilyAppModals
+        {/* Modular Modals Collection (Modals 1–11) — mounted only when one is open so its chunk is not fetched on first load */}
+        {(childModalOpen || childToDelete || taskModalOpen || eventModalOpen || wishModalOpen || personModalOpen || permModalMember || roleModalOpen || activeMediaModal || activeCommercialModal || confirmResetModal) && (
+        <React.Suspense fallback={null}><FamilyAppModals
           state={state}
           todayISO={todayISO}
           todayFormattedCombined={todayFormatted.combined}
@@ -3830,6 +3845,7 @@ export default function App() {
           onCloseConfirmResetModal={() => setConfirmResetModal(false)}
           onResetAllData={handleResetAllData}
         /></React.Suspense>
+        )}
 
         {/* Dedicated Smart Family Calendar & To-Do List Modal ("مفكرة العيلة الذكية") */}
         {smartPlannerModalOpen && (
@@ -3973,7 +3989,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleBedtimeMode}
-                className="ms-1 px-2 py-0.5 rounded-full bg-amber-500/25 hover:bg-amber-500 text-amber-100 hover:text-slate-950 transition-all cursor-pointer font-black"
+                className={`ms-1 inline-flex min-h-11 items-center px-3.5 rounded-full bg-amber-500/25 hover:bg-amber-500 text-amber-100 hover:text-slate-950 transition-all cursor-pointer font-black ${NEKBAAR_FOCUS_RING}`}
               >
                 {lang === 'en' ? 'Turn Off' : 'إيقاف'}
               </button>

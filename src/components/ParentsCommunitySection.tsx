@@ -56,8 +56,8 @@ const TOPIC_TONE_MAP: Record<CommunityPost['topicId'], PastelTone> = {
 const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
   {
     id: 501,
-    authorAr: 'نهى محمود (ماما عمر وليلى)',
-    authorEn: 'Noha Mahmoud (Mom of Omar & Laila)',
+    authorAr: 'ماما (مثال للمعاينة)',
+    authorEn: 'A mom (preview example)',
     authorCityAr: 'القاهرة الجديدة',
     authorCityEn: 'New Cairo',
     childAgeLabelAr: '3 سنوات و 5 سنوات',
@@ -65,46 +65,46 @@ const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     topicId: 'nursery',
     topicLabelAr: 'الحضانات والمدارس',
     topicLabelEn: 'Nurseries & Schools',
-    titleAr: 'تجربتي مع أول أسبوع حضانة لطفلتي (3 سنوات) وكيف تجاوزنا قلق الصباح بسهولة',
-    titleEn: 'Our first week of nursery at age 3 and how we overcame separation anxiety',
+    titleAr: 'أول أسبوع حضانة لبنتي (3 سنوات) وإزاي هدّينا قلق الصباح',
+    titleEn: 'Our first nursery week at age 3 and easing morning worries',
     bodyAr:
-      'أهلًا بكم جميعًا، خطوة الوداع السريع الواضح (حضن مطمئن + وعد واضح بالحضور بعد الغداء مباشرة + اصطحاب دمية صغيرة مفضلة في الحقيبة) أحدثت فارقًا كبيرًا معنا منذ اليوم الرابع!',
+      'جرّبنا وداع قصير وواضح: حضن، وكلمة ثابتة عن معاد الرجوع بعد الغدا، ولعبة صغيرة بتحبها في الشنطة. من رابع يوم حسّينا إن الصبح بقى أهدى علينا.',
     bodyEn:
-      'Keeping a short, predictable goodbye ritual (hug + clear pickup promise after lunch) made a huge difference by day 4!',
+      'A short, clear goodbye — a hug, a steady pickup time after lunch, and a favorite small toy in the bag — helped our mornings feel calmer by day four.',
     timeAgoAr: 'منذ ساعتين',
     timeAgoEn: '2h ago',
-    likes: 84,
-    helpfulCount: 62,
+    likes: 0,
+    helpfulCount: 0,
     comments: [
       {
         id: 1,
         authorAr: 'مساهم من المجتمع',
         authorEn: 'Community contributor',
-        roleBadgeAr: '🩺 مساهمة مجتمعية',
-        roleBadgeEn: '🩺 Community contributor',
+        roleBadgeAr: '💬 مساهمة مجتمعية',
+        roleBadgeEn: '💬 Community contributor',
         isVerifiedExpert: false,
         textAr:
-          'خطوة ممتازة يا نهى! ثبات موعد الاستلام وتوديع الطفل بوضوح بدل الانصراف المفاجئ يبني أمانًا وثقة كبيرة في الحضانة.',
+          'خطوة حلوة! ثبات معاد الاستلام والوداع الواضح بدل ما نمشي فجأة ممكن يساعد الطفل يحس بأمان أكتر في الحضانة.',
         textEn:
-          'Wonderful approach! Predictable pickup times and never sneaking away build lasting trust.',
+          'Lovely step! A steady pickup time and a clear goodbye, instead of slipping away, can help a child feel safer at nursery.',
         timeLabel: '1h ago',
       },
       {
         id: 2,
-        authorAr: 'أحمد سامي (أبو زين)',
-        authorEn: 'Ahmed Samy (Dad of Zain)',
+        authorAr: 'مساهم من المجتمع',
+        authorEn: 'Community contributor',
         roleBadgeAr: 'ولي أمر',
         roleBadgeEn: 'Parent',
-        textAr: 'شكرًا جزيلًا على هذه النصيحة، جربناها اليوم مع زين وأحدثت فرقًا واضحًا عند البوابة.',
-        textEn: 'Thank you for sharing! We tried the same step with Zain and it really helped.',
+        textAr: 'شكرًا على الفكرة، جرّبناها النهارده وحسّينا بفرق عند البوابة.',
+        textEn: 'Thanks for sharing! We tried it today and mornings at the gate felt easier.',
         timeLabel: '35m ago',
       },
     ],
   },
   {
     id: 502,
-    authorAr: 'كريم الشافعي (أبو آدم)',
-    authorEn: 'Karim El-Shafei (Dad of Adam)',
+    authorAr: 'بابا (مثال للمعاينة)',
+    authorEn: 'A dad (preview example)',
     authorCityAr: 'الشيخ زايد',
     authorCityEn: 'Sheikh Zayed',
     childAgeLabelAr: '5 سنوات',
@@ -112,36 +112,36 @@ const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     topicId: 'behavior',
     topicLabelAr: 'السلوك والمشاعر',
     topicLabelEn: 'Behavior & Emotions',
-    titleAr: 'سؤال للآباء والأمهات: كيف تنظمون وقت الأجهزة والشاشات في عطلة نهاية الأسبوع؟',
+    titleAr: 'سؤال للأهل: إزاي بتنظموا وقت الشاشات في الويك إند؟',
     titleEn: 'Question for parents: How do you structure screen time on weekends?',
     bodyAr:
-      'اتفقنا في المنزل على نصف ساعة فقط بعد الغداء بشرط أن نلعب بعدها بازل أو نخرج لركوب الدراجة في النادي. ما الأفكار والبدائل التي نجحت مع أطفالكم بهدوء؟',
+      'اتفقنا في البيت على نص ساعة بعد الغدا، وبعدها بازل أو عجلة بره. إيه البدائل اللي نفعّت مع أطفالكم بهدوء؟',
     bodyEn:
       'We agreed on 30 minutes after lunch followed by physical play or building blocks. What alternatives worked well for your 5-year-olds?',
     timeAgoAr: 'منذ 4 ساعات',
     timeAgoEn: '4h ago',
-    likes: 73,
-    helpfulCount: 51,
+    likes: 0,
+    helpfulCount: 0,
     comments: [
       {
         id: 3,
         authorAr: 'مساهمة من المجتمع',
         authorEn: 'Community contributor',
-        roleBadgeAr: '🩺 مساهمة مجتمعية',
-        roleBadgeEn: '🩺 Community contributor',
+        roleBadgeAr: '💬 مساهمة مجتمعية',
+        roleBadgeEn: '💬 Community contributor',
         isVerifiedExpert: false,
         textAr:
-          'استخدام مؤقت مرئي (ساعة رملية أو منبه لطيف) وتنبيه الطفل قبل انتهاء الوقت بـ 5 دقائق يمنع نوبات الغضب عند إغلاق الشاشة.',
+          'مؤقت باين قدام الطفل وتنبيه قبل ما الوقت يخلص بـ 5 دقايق ممكن يقلل الزعل وقت قفل الشاشة.',
         textEn:
-          'Using a visual timer 5 minutes before screen time ends prevents frustration.',
+          'A visible timer and a five-minute warning can make switching screens off feel easier.',
         timeLabel: '3h ago',
       },
     ],
   },
   {
     id: 503,
-    authorAr: 'ياسمين فؤاد (أم ليان)',
-    authorEn: 'Yasmine Fouad (Mom of Layan)',
+    authorAr: 'ماما (مثال للمعاينة)',
+    authorEn: 'A mom (preview example)',
     authorCityAr: 'الإسكندرية',
     authorCityEn: 'Alexandria',
     childAgeLabelAr: 'سنة وشهران',
@@ -149,35 +149,35 @@ const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     topicId: 'nutrition',
     topicLabelAr: 'التغذية واللانش بوكس',
     topicLabelEn: 'Child Nutrition',
-    titleAr: 'أفكار فطور سريعة وغنية بالحديد والكالسيوم للطفل بعد عمر السنة',
-    titleEn: 'Iron & calcium-rich breakfast ideas for toddlers after 12 months',
+    titleAr: 'أفكار فطور بسيطة بالشوفان والسمسم بعد عمر السنة',
+    titleEn: 'Simple oat and sesame breakfast ideas after 12 months',
     bodyAr:
-      'جربت الشوفان المطبوخ بالحليب مع التمر المهروس وملعقة سمسم مطحون وموزة دون أي سكر مضاف، وأحبتها ليان كثيرًا ومنحتها طاقة طوال الصباح!',
+      'جرّبت الشوفان باللبن مع تمر مهروس ومعلقة سمسم مطحون وموزة من غير سكر مضاف، وبنتي حبّته وشبّعها الصبح.',
     bodyEn:
       'Oats with mashed dates and ground sesame with zero added sugar worked great for us.',
     timeAgoAr: 'منذ 6 ساعات',
     timeAgoEn: '6h ago',
-    likes: 96,
-    helpfulCount: 79,
+    likes: 0,
+    helpfulCount: 0,
     comments: [
       {
         id: 4,
         authorAr: 'مساهمة من المجتمع',
         authorEn: 'Community contributor',
-        roleBadgeAr: '🩺 مساهمة مجتمعية',
-        roleBadgeEn: '🩺 Community contributor',
+        roleBadgeAr: '💬 مساهمة مجتمعية',
+        roleBadgeEn: '💬 Community contributor',
         isVerifiedExpert: false,
         textAr:
-          'اختيار ممتاز يا ياسمين! السمسم المطحون مع التمر مصدر غني بالكالسيوم والحديد، ويمكن إضافة رشة قرفة خفيفة لتحسين النكهة.',
-        textEn: 'Great choice! Ground sesame with dates is rich in calcium and iron.',
+          'فكرة حلوة! جرّبوا رشة قرفة خفيفة، وخلي بالكم من أي حساسية عند طفلكم.',
+        textEn: 'Lovely idea! Try a pinch of cinnamon, and watch for any allergies.',
         timeLabel: '4h ago',
       },
     ],
   },
   {
     id: 504,
-    authorAr: 'مروة عادل (أم يونس)',
-    authorEn: 'Marwa Adel (Mom of Younis)',
+    authorAr: 'ماما (مثال للمعاينة)',
+    authorEn: 'A mom (preview example)',
     authorCityAr: 'المعادي',
     authorCityEn: 'Maadi',
     childAgeLabelAr: 'سنتان ونصف',
@@ -185,35 +185,35 @@ const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     topicId: 'sleep',
     topicLabelAr: 'نوم الرضع والروتين',
     topicLabelEn: 'Sleep & Routine',
-    titleAr: 'كيف ثبّتنا موعد النوم الساعة 8:30 مساءً وودعنا السهر!',
-    titleEn: 'How we fixed our 8:30 PM bedtime routine and said goodbye to late nights',
+    titleAr: 'روتين نومنا الساعة 8:30 بالليل بقى أهدى',
+    titleEn: 'Our 8:30 PM bedtime routine feels calmer now',
     bodyAr:
-      'السر كان في تثبيت ٣ خطوات هادئة كل يوم: حمام دافئ، إضاءة صفراء خافتة في الغرفة، وقصة مصورة بدون أي شاشات قبل النوم بساعة كاملة.',
+      'اللي ساعدنا ٣ خطوات هادية بنفس الترتيب كل يوم: حمّام دافئ، إضاءة خافتة، وقصة مصورة من غير شاشات قبل النوم.',
     bodyEn:
-      'The secret was a consistent 3-step wind-down: warm bath, dim warm lighting, and a picture book with zero screens an hour before bed.',
+      'What helped us was a steady three-step wind-down: a warm bath, dim light, and a picture book with no screens before bed.',
     timeAgoAr: 'أمس',
     timeAgoEn: 'Yesterday',
-    likes: 112,
-    helpfulCount: 94,
+    likes: 0,
+    helpfulCount: 0,
     comments: [
       {
         id: 5,
         authorAr: 'مساهم من المجتمع',
         authorEn: 'Community contributor',
-        roleBadgeAr: '🩺 مساهمة مجتمعية',
-        roleBadgeEn: '🩺 Community contributor',
+        roleBadgeAr: '💬 مساهمة مجتمعية',
+        roleBadgeEn: '💬 Community contributor',
         isVerifiedExpert: false,
         textAr:
-          'روتين النوم المبكر يصنع فارقًا كبيرًا في إفراز هرمون النمو والتركيز وتقوية المناعة. استمروا على نفس التوقيت حتى في الإجازات.',
-        textEn: 'Early bedtime routines significantly boost growth hormone and immunity.',
+          'ثبات الروتين بيخلي وقت النوم أهدى على الطفل والأهل. كمّلوا على نفس الترتيب كل ليلة.',
+        textEn: 'A steady routine makes bedtime calmer for everyone. Keep the same order nightly.',
         timeLabel: '20h ago',
       },
     ],
   },
   {
     id: 505,
-    authorAr: 'محمود درويش (أبو فريدة وعلي)',
-    authorEn: 'Mahmoud Darwish (Dad of Farida & Ali)',
+    authorAr: 'بابا (مثال للمعاينة)',
+    authorEn: 'A dad (preview example)',
     authorCityAr: 'مصر الجديدة',
     authorCityEn: 'Heliopolis',
     childAgeLabelAr: '4 سنوات وسنة',
@@ -221,39 +221,39 @@ const INITIAL_COMMUNITY_POSTS: CommunityPost[] = [
     topicId: 'behavior',
     topicLabelAr: 'السلوك والمشاعر',
     topicLabelEn: 'Behavior & Emotions',
-    titleAr: 'التعامل التربوي مع غيرة الطفل الأكبر بعد قدوم المولود الجديد',
-    titleEn: 'Handling older sibling jealousy after welcoming a new baby',
+    titleAr: 'إزاي ساعدنا بنتنا الكبيرة بعد قدوم أخوها الصغير',
+    titleEn: 'Helping our older daughter after her baby brother arrived',
     bodyAr:
-      'خصصنا يوميًا نصف ساعة اسمها «وقت فريدة الخاص» مع الأب أو الأم بمفردها دون الرضيع، وأشركناها في اختيار ملابس أخيها الصغير؛ فتراجعت الغيرة بشكل ملحوظ.',
+      'خصصنا كل يوم نص ساعة «وقتها الخاص» مع بابا أو ماما لوحدها، وخلّيناها تختار هدوم أخوها الصغير؛ وحسّينا إن الغيرة قلّت شوية بشوية.',
     bodyEn:
-      'Dedicating 30 minutes of special 1-on-1 time every day for our older daughter reduced jealousy dramatically.',
+      'Thirty minutes of one-on-one time each day, plus letting her choose her brother’s clothes, seemed to ease the jealousy little by little.',
     timeAgoAr: 'منذ يومين',
     timeAgoEn: '2d ago',
-    likes: 68,
-    helpfulCount: 55,
+    likes: 0,
+    helpfulCount: 0,
     comments: [],
   },
   {
     id: 506,
-    authorAr: 'رانيا الشربيني (أم سليم)',
-    authorEn: 'Rania El-Sherbiny (Mom of Selim)',
+    authorAr: 'ماما (مثال للمعاينة)',
+    authorEn: 'A mom (preview example)',
     authorCityAr: 'المنصورة',
     authorCityEn: 'Mansoura',
     childAgeLabelAr: 'سنتان',
     childAgeLabelEn: '2 yrs',
     topicId: 'experiences',
-    topicLabelAr: 'تجارب الأمهات والآباء',
+    topicLabelAr: 'تجارب الأهل',
     topicLabelEn: 'Parent Experiences',
-    titleAr: 'ألعاب مونتيسوري الخشبية طورت تركيز طفلي وحصيلته اللغوية',
-    titleEn: 'Wooden Montessori toys transformed my toddler’s focus and speech',
+    titleAr: 'ألعاب خشبية بسيطة لوقت لعب هادي مع طفلي',
+    titleEn: 'Simple wooden toys for calm playtime with my toddler',
     bodyAr:
-      'عندما قللنا وقت الشاشات واعتمدنا على بازل الحروف والأشكال الخشبية مع تسمية كل شكل يوميًا لمدة ١٥ دقيقة، زادت حصيلة الكلمات لدى سليم بشكل ملحوظ خلال شهر واحد.',
+      'قللنا وقت الشاشات وبقينا نلعب ببازل الحروف والأشكال الخشبية ربع ساعة في اليوم، ونسمي كل شكل سوا.',
     bodyEn:
-      'Replacing cartoons with wooden shape puzzles and naming objects together for 15 minutes daily boosted his vocabulary in just one month.',
+      'We swapped some screen time for wooden puzzles, naming shapes together for 15 minutes a day.',
     timeAgoAr: 'منذ 3 أيام',
     timeAgoEn: '3d ago',
-    likes: 91,
-    helpfulCount: 74,
+    likes: 0,
+    helpfulCount: 0,
     comments: [],
   },
 ];
@@ -283,8 +283,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
   );
   const [topicFilter, setTopicFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [likedIds, setLikedIds] = useState<number[]>([501]);
-  const [helpfulIds, setHelpfulIds] = useState<number[]>([503]);
+  const [likedIds, setLikedIds] = useState<number[]>([]);
+  const [helpfulIds, setHelpfulIds] = useState<number[]>([]);
   const [expandedPostId, setExpandedPostId] = useState<number | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<number, string>>({});
 
@@ -328,45 +328,45 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
   const defaultStoryReels = [
     {
       id: 'reel-maryam-ahmed-family',
-      authorAr: 'مريم وأحمد (عائلة حمزة وليلى ويوسف)',
-      authorEn: 'Maryam & Ahmed (Hamza, Laila & Youssef)',
-      roleAr: '💛 يوميات عيلتنا في نكبر',
-      roleEn: '💛 Our Family Daily Moment',
+      authorAr: 'عيلة (مثال للمعاينة)',
+      authorEn: 'A family (preview example)',
+      roleAr: '💛 مثال ليوميات عيلة',
+      roleEn: '💛 Sample family moment',
       isExpert: false,
       duration: '0:35',
       emoji: '👨‍👩‍👧‍👦',
-      titleAr: 'كيف ننسق يومنا بين نوم حمزة (٦ شهور)، حضانة ليلى (٤ س)، ومدرسة يوسف (٨ س)',
-      titleEn: 'Balancing Hamza (6m), Laila (4y) nursery & Youssef (8y) school as a team',
-      summaryAr: 'توزيع الصباح بين أحمد (شنطة يوسف وتمرين حمزة) ومريم (بطاقات مشاعر ليلى وتغذية حمزة) خلى البيت هادي ومتناغم!',
-      summaryEn: 'Splitting morning duties between Ahmed and Maryam keeps our 3-stage household calm and joyful!',
+      titleAr: 'إزاي بنقسّم يومنا بين بيبي وحضانة ومدرسة',
+      titleEn: 'How we split our day between a baby, nursery and school',
+      summaryAr: 'تقسيم مهام الصبح بينا بيخلي بداية اليوم أهدى علينا كلنا.',
+      summaryEn: 'Splitting morning duties between us makes the start of the day calmer for everyone.',
       imageUrl: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=600&q=80',
     },
     {
       id: 'reel-expert-sleep',
       authorAr: 'مساهم من المجتمع',
       authorEn: 'Community contributor',
-      roleAr: '🏅 مساهمة مجتمعية',
-      roleEn: '🏅 Community contributor',
+      roleAr: '💛 مثال للمعاينة',
+      roleEn: '💛 Preview example',
       isExpert: false,
       duration: '0:45',
       emoji: '🌙',
-      titleAr: 'سر الـ ٢٠ دقيقة الذهبية قبل نوم الطفل بدون سهر',
-      titleEn: 'The Golden 20-Minute Wind-Down Before Bedtime',
-      summaryAr: 'إطفاء الشاشات + إضاءة صفراء دافئة + قصة قصيرة يضبط الساعة البيولوجية لطفلك من ثالث يوم.',
-      summaryEn: 'Zero screens + warm amber lighting + a short story resets your toddler’s sleep cycle in 3 days.',
+      titleAr: '٢٠ دقيقة هادية قبل النوم',
+      titleEn: 'A calm 20 minutes before bedtime',
+      summaryAr: 'شاشات أقل + إضاءة هادية + قصة قصيرة قبل النوم.',
+      summaryEn: 'Fewer screens, dim warm light, and a short bedtime story.',
       imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=600&q=80',
     },
     {
       id: 'reel-lunchbox',
       authorAr: 'مساهمة من المجتمع',
       authorEn: 'Community contributor',
-      roleAr: '🏅 مساهمة مجتمعية',
-      roleEn: '🏅 Community contributor',
+      roleAr: '💛 مثال للمعاينة',
+      roleEn: '💛 Preview example',
       isExpert: false,
       duration: '0:38',
       emoji: '🍱',
-      titleAr: '٣ أفكار لانش بوكس غنية بالحديد والتركيز للمدرسة',
-      titleEn: '3 Iron-Rich School Lunchbox Combos Kids Love',
+      titleAr: '٣ أفكار لانش بوكس بسيطة للمدرسة',
+      titleEn: '3 simple school lunchbox ideas',
       summaryAr: 'شوفان بالتمر والسمسم + شرائح تفاح بالقرفة + ساندوتش جبنة قريش بالخضار الملون.',
       summaryEn: 'Date-sesame oat bites + cinnamon apple slices + colorful veggie cottage cheese wraps.',
       imageUrl: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80',
@@ -375,30 +375,30 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       id: 'reel-montessori',
       authorAr: 'مساهمة من المجتمع',
       authorEn: 'Community contributor',
-      roleAr: '🏅 مساهمة مجتمعية',
-      roleEn: '🏅 Community contributor',
+      roleAr: '💛 مثال للمعاينة',
+      roleEn: '💛 Preview example',
       isExpert: false,
       duration: '0:52',
       emoji: '🧸',
-      titleAr: 'نشاط مونتيسوري منزلي بأدوات المطبخ لتنمية التركيز',
-      titleEn: '5-Minute Kitchen Montessori Sorting Activity',
-      summaryAr: 'تصنيف البقوليات أو الأغطية الملونة ينمي العضلات الدقيقة والانتباه بدون تكلفة.',
-      summaryEn: 'Sorting colorful lids or pasta shapes builds fine motor skills and calm focus.',
+      titleAr: 'نشاط فرز بسيط بأدوات المطبخ',
+      titleEn: 'A simple kitchen sorting activity',
+      summaryAr: 'فرز الأغطية الملونة لعبة هادية نلعبها سوا بأدوات موجودة في البيت.',
+      summaryEn: 'Sorting colorful lids is a calm game to play together with things already at home.',
       imageUrl: 'https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=600&q=80',
     },
     {
       id: 'reel-nursery-mom',
-      authorAr: 'نهى محمود (ماما عمر)',
-      authorEn: 'Noha Mahmoud (Mom of Omar)',
-      roleAr: '🌟 تجربة أم مميزة',
-      roleEn: '🌟 Featured Parent Story',
+      authorAr: 'ماما (مثال للمعاينة)',
+      authorEn: 'A mom (preview example)',
+      roleAr: '🌟 مثال للمعاينة',
+      roleEn: '🌟 Preview example',
       isExpert: false,
       duration: '0:30',
       emoji: '🎒',
-      titleAr: 'روتيني الصباحي السريع لتجهيز الأولاد للحضانة في ١٥ دقيقة',
-      titleEn: 'Our 15-Minute Calm Morning Nursery Prep Routine',
-      summaryAr: 'تجهيز الشنط والملابس من بالليل واختيار الطفل لفاكهته المفضلة بيوفر نص الوقت الصبح!',
-      summaryEn: 'Prepping bags at night and letting kids pick their fruit saves half the morning rush!',
+      titleAr: 'روتين صباحي هادي قبل الحضانة',
+      titleEn: 'A calmer morning routine before nursery',
+      summaryAr: 'تجهيز الشنط والهدوم من بالليل بيخلي الصبح أهدى وأسهل.',
+      summaryEn: 'Prepping bags and clothes the night before makes mornings calmer and easier.',
       imageUrl: 'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=600&q=80',
     },
   ];
@@ -413,7 +413,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     const cleanText = sanitizeUserText(newStoryText, 220);
     if (!cleanText) {
       onShowToast(
-        isEn ? 'Please enter a short status or parenting moment' : 'يرجى كتابة لحظة أو حالة يومية قصيرة'
+        isEn ? 'Please write a short family moment' : 'اكتبوا لحظة قصيرة من يومكم'
       );
       return;
     }
@@ -421,14 +421,14 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       id: `story-user-${Date.now()}`,
       authorAr: sanitizeUserText(parentName, 60) || 'ولي أمر',
       authorEn: sanitizeUserText(parentName, 60) || 'Parent',
-      roleAr: '✨ حالتي اليوم',
-      roleEn: '✨ My Daily Story',
+      roleAr: '✨ لحظة من يومنا',
+      roleEn: '✨ A moment from our day',
       isExpert: false,
       duration: '0:15',
       emoji: newStoryEmoji,
       titleAr: cleanText,
       titleEn: cleanText,
-      summaryAr: `لحظة عائلية مشاركة من ${sanitizeUserText(city, 40)}.`,
+      summaryAr: `لحظة من يوم أسرة في ${sanitizeUserText(city, 40)}.`,
       summaryEn: `Shared family moment from ${sanitizeUserText(city, 40)}.`,
       imageUrl:
         'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=600&q=80',
@@ -440,17 +440,14 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     setAddStoryModalOpen(false);
     setStoryModalId(createdStory.id);
     onShowToast(
-      isEn ? '✨ Your moment was saved to your family space.' : '✨ تم حفظ لحظتك في مساحة أسرتك.'
+      isEn ? '✨ Your moment was saved to your family space.' : '✨ اتحفظت لحظتكم في مساحة أسرتكم.'
     );
   };
 
   const filteredPosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return posts.filter((p) => {
-      if (topicFilter === 'experts') {
-        const hasExpert = p.comments.some((c) => c.isVerifiedExpert);
-        if (!hasExpert) return false;
-      } else if (topicFilter !== 'all' && p.topicId !== topicFilter) {
+      if (topicFilter !== 'all' && p.topicId !== topicFilter) {
         return false;
       }
       if (!q) return true;
@@ -464,7 +461,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     const safeTitle = sanitizeUserText(newPostTitle, 140);
     const safeBody = sanitizeUserText(newPostBody, 800);
     if (!safeTitle || !safeBody) {
-      onShowToast(isEn ? 'Please enter a title and post content' : 'يرجى كتابة عنوان ومحتوى المشاركة');
+      onShowToast(isEn ? 'Please write a title and a few details' : 'اكتبوا عنوان وشوية تفاصيل');
       return;
     }
 
@@ -473,7 +470,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       nutrition: { ar: 'التغذية واللانش بوكس', en: 'Child Nutrition' },
       nursery: { ar: 'الحضانات والمدارس', en: 'Nurseries & Schools' },
       behavior: { ar: 'السلوك والمشاعر', en: 'Behavior & Emotions' },
-      experiences: { ar: 'تجارب الأمهات والآباء', en: 'Parent Experiences' },
+      experiences: { ar: 'تجارب الأهل', en: 'Parent experiences' },
     };
 
     const created: CommunityPost = {
@@ -493,8 +490,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       bodyEn: safeBody,
       timeAgoAr: 'الآن',
       timeAgoEn: 'Just now',
-      likes: 1,
-      helpfulCount: 1,
+      likes: 0,
+      helpfulCount: 0,
       comments: [],
     };
 
@@ -505,7 +502,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     setNewPostBody('');
     setComposerOpen(false);
     setExpandedPostId(created.id);
-    onShowToast(isEn ? 'Your post was saved to your family space.' : 'تم حفظ مشاركتك في مساحة الأسرة.');
+    onShowToast(isEn ? 'Your post was saved to your family space.' : 'اتحفظت مشاركتكم في مساحة أسرتكم.');
   };
 
   const handleAddComment = (postId: number) => {
@@ -534,7 +531,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     setPosts(nextPosts);
     onPersistState?.({ ...(initialPersistedState || {}), posts: nextPosts });
     setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
-    onShowToast(isEn ? 'Comment added' : 'تمت إضافة تعليقك');
+    onShowToast(isEn ? 'Your comment was saved here.' : 'اتضاف تعليقكم هنا.');
   };
 
   const communityBanners: BannerSlideItem[] = [
@@ -542,12 +539,12 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       id: 'comm-slide-share',
       badge: isEn ? '🤝 Parents Community' : '🤝 مجتمع الأهل',
       title: isEn
-        ? 'Share experiences and learn from the community'
-        : 'شارك تجربتك اليومية واحصل على مساهمات وتجارب المجتمع',
+        ? 'See examples and share your own'
+        : 'شوفوا أمثلة، وشاركوا تجربتكم',
       subtitle: isEn
-        ? `${posts.length} Active Discussions · Grouped by Age (0–8 Yrs)`
-        : `أمثلة توضيحية ونقاشات الأهل · ${posts.length} مشاركة`,
-      ctaLabel: isEn ? '+ Publish Post or Question' : '+ انشر تجربة أو سؤال الآن',
+        ? 'Your post is saved to your family space'
+        : 'مشاركتكم بتتحفظ في مساحة أسرتكم',
+      ctaLabel: isEn ? '+ Share or ask' : '+ شاركوا تجربة أو سؤال',
       onCtaClick: () => setComposerOpen(true),
       iconId: 'star',
       gradient: 'linear-gradient(125deg, #fff7ed, #ffedd5, #fde8ef)',
@@ -557,12 +554,12 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       id: 'comm-slide-nursery',
       badge: isEn ? '🏫 Nursery & School Tips' : '🏫 تجارب الحضانات والمدارس',
       title: isEn
-        ? 'How Parents Overcame First-Week Nursery Anxiety'
-        : 'كيف تغلب الآباء على قلق الأسبوع الأول في الحضانة؟',
+        ? 'Easing first-week nursery nerves'
+        : 'تهدئة قلق أول أسبوع حضانة',
       subtitle: isEn
-        ? 'Real Parent Tips · Parent Experiences'
-        : 'تجارب واقعية · تجارب وملاحظات أولياء الأمور',
-      ctaLabel: isEn ? 'Filter Nursery Topics' : 'استعرض تجارب الحضانات',
+        ? 'Preview examples about the first nursery week'
+        : 'أمثلة للمعاينة عن أول أسبوع حضانة',
+      ctaLabel: isEn ? 'See nursery examples' : 'شوفوا أمثلة الحضانات',
       onCtaClick: () => setTopicFilter('nursery'),
       iconId: 'children',
       gradient: 'linear-gradient(125deg, #eef2ff, #e0e7ff, #fae8ff)',
@@ -572,12 +569,12 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       id: 'comm-slide-nutrition',
       badge: isEn ? '🍎 Nutrition & Sleep' : '🍎 التغذية والروتين اليومي',
       title: isEn
-        ? 'Healthy Toddler Breakfasts & Calm Bedtime Routines'
-        : 'أفكار فطور صحية للرضع وروتين نوم هادئ بدون شاشات',
+        ? 'Simple breakfasts & calm bedtime routines'
+        : 'فطور بسيط وروتين نوم هادي',
       subtitle: isEn
-        ? 'No Added Sugar · Practical Daily Ideas'
-        : 'بدون سكر مضاف · وصفات مجربة من الأمهات',
-      ctaLabel: isEn ? 'Explore Nutrition Tips' : 'تصفح نقاشات التغذية',
+        ? 'Simple ideas, no added sugar'
+        : 'أفكار بسيطة من غير سكر مضاف',
+      ctaLabel: isEn ? 'See food examples' : 'شوفوا أمثلة الأكل',
       onCtaClick: () => setTopicFilter('nutrition'),
       iconId: 'routine',
       gradient: 'linear-gradient(125deg, #ecfdf5, #d1fae5, #fef3c7)',
@@ -602,10 +599,10 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               <h3 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
                 {isEn ? 'Parents Daily Stories & Moments' : 'لحظات ويوميات الأسرة'}
               </h3>
-              <p className="text-[10.5px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
+              <p className="text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
                 {isEn
-                  ? 'Tap any ring to view daily parenting highlights or share your own'
-                  : 'اضغط على أي دائرة لمشاهدة يوميات العائلات والخبراء أو شارك لحظتك الآن'}
+                  ? 'Tap a ring, or share your moment'
+                  : 'دوسوا على أي دائرة أو شاركوا لحظتكم'}
               </p>
             </div>
           </div>
@@ -613,9 +610,9 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
             type="button"
             data-testid="community-open-add-story-btn"
             onClick={() => setAddStoryModalOpen(true)}
-            className="min-h-[34px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#FF8C61] to-[#0d9488] text-white text-[11px] font-extrabold shadow-2xs hover:opacity-95 active:scale-95 transition-all cursor-pointer shrink-0"
+            className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#FF8C61] to-[#0d9488] text-white text-[11px] font-extrabold shadow-2xs hover:opacity-95 active:scale-95 transition-all cursor-pointer shrink-0"
           >
-            + {isEn ? 'Share a Moment' : 'شارك لحظة'}
+            + {isEn ? 'Share a Moment' : 'شاركوا لحظة'}
           </button>
         </div>
 
@@ -636,8 +633,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 +
               </span>
             </div>
-            <span className="text-[10.5px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] truncate w-full text-center">
-              {isEn ? 'Share a Moment' : 'شارك لحظة'}
+            <span className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] truncate w-full text-center">
+              {isEn ? 'Share a Moment' : 'شاركوا لحظة'}
             </span>
           </button>
 
@@ -699,7 +696,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="min-w-0 flex-1 text-sm sm:text-base font-black leading-snug break-words text-[var(--color-text)] dark:text-[#F8FAFC]">
-                📸 {isEn ? 'Share a Family Moment' : 'شارك لحظة من يومكم'}
+                📸 {isEn ? 'Share a Family Moment' : 'شاركوا لحظة من يومكم'}
               </h3>
               <button
                 type="button"
@@ -712,7 +709,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
 
             <div className="space-y-2">
               <label className="block text-xs font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                {isEn ? 'Pick a Mood Icon' : 'اختر رمز اللحظة'}
+                {isEn ? 'Pick a mood icon' : 'اختاروا رمز اللحظة'}
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 {['🌟', '🧸', '🍱', '🏅', '❤️', '🌙'].map((em) => (
@@ -720,7 +717,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                     key={em}
                     type="button"
                     onClick={() => setNewStoryEmoji(em)}
-                    className={`w-10 h-10 rounded-xl text-lg flex items-center justify-center border transition-all cursor-pointer ${
+                    className={`w-11 h-11 min-w-11 min-h-11 rounded-xl text-lg flex items-center justify-center border transition-all cursor-pointer ${
                       newStoryEmoji === em
                         ? 'border-[#0d9488] bg-teal-500/15 scale-105'
                         : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430]'
@@ -734,7 +731,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
 
             <div className="space-y-1.5">
               <label className="block text-xs font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                {isEn ? 'Your Family Moment' : 'اكتب لحظة أو إنجازاً تحب مشاركته'}
+                {isEn ? 'Your family moment' : 'اكتبوا لحظة حلوة من يومكم'}
               </label>
               <textarea
                 rows={3}
@@ -744,7 +741,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 placeholder={
                   isEn
                     ? 'e.g., Today Hamza smiled during tummy time, Laila painted a rainbow, and Youssef built a robot!'
-                    : 'مثال: الحمد لله اليوم حمزة ابتسم في تمارين البطن، وليلى رسمت قوس قزح، ويوسف خلص تمرين الكرة!'
+                    : 'مثال: النهارده رسمنا سوا، ولعبنا بالكرة شوية قبل العشا.'
                 }
                 className="w-full rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] p-3 text-xs sm:text-sm font-bold text-[var(--color-text)] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488]"
               />
@@ -754,15 +751,15 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               <button
                 type="button"
                 onClick={() => setAddStoryModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] text-xs font-extrabold text-[var(--color-muted)] cursor-pointer"
+                className="min-h-11 px-4 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] text-xs font-extrabold text-[var(--color-muted)] cursor-pointer"
               >
                 {isEn ? 'Cancel' : 'إلغاء'}
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-extrabold shadow-sm cursor-pointer"
+                className="min-h-11 px-5 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-extrabold shadow-sm cursor-pointer"
               >
-                {isEn ? 'Publish Story ✨' : 'نشر الحالة الآن ✨'}
+                {isEn ? 'Save moment ✨' : 'احفظوا اللحظة ✨'}
               </button>
             </div>
           </form>
@@ -845,7 +842,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                     (modalStoryIndex - 1 + familyStoryReels.length) % familyStoryReels.length;
                   setStoryModalId(familyStoryReels[prevIdx].id);
                 }}
-                className="absolute start-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center text-sm font-black cursor-pointer"
+                className="absolute start-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 min-w-11 min-h-11 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center text-sm font-black cursor-pointer"
               >
                 {isEn ? '‹' : '›'}
               </button>
@@ -856,7 +853,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   const nextIdx = (modalStoryIndex + 1) % familyStoryReels.length;
                   setStoryModalId(familyStoryReels[nextIdx].id);
                 }}
-                className="absolute end-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center text-sm font-black cursor-pointer"
+                className="absolute end-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 min-w-11 min-h-11 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center text-sm font-black cursor-pointer"
               >
                 {isEn ? '›' : '‹'}
               </button>
@@ -882,11 +879,11 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                       onClick={() =>
                         onShowToast(
                           isEn
-                            ? `Sent ${reactEmoji} reaction to ${activeModalStory.authorEn}!`
-                            : `تم إرسال تفاعل ${reactEmoji} على حالة ${activeModalStory.authorAr}!`
+                            ? `Reaction ${reactEmoji} noted here.`
+                            : `اتسجل تفاعلكم ${reactEmoji} هنا.`
                         )
                       }
-                      className="min-h-[42px] min-w-[42px] rounded-full bg-white/15 hover:bg-white/25 text-base flex items-center justify-center transition-transform active:scale-125 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] rounded-full bg-white/15 hover:bg-white/25 text-base flex items-center justify-center transition-transform active:scale-125 cursor-pointer"
                     >
                       {reactEmoji}
                     </button>
@@ -901,7 +898,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                         (modalStoryIndex - 1 + familyStoryReels.length) % familyStoryReels.length;
                       setStoryModalId(familyStoryReels[prevIdx].id);
                     }}
-                    className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold cursor-pointer"
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold cursor-pointer"
                   >
                     {isEn ? 'Prev' : 'السابق'}
                   </button>
@@ -911,7 +908,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                       const nextIdx = (modalStoryIndex + 1) % familyStoryReels.length;
                       setStoryModalId(familyStoryReels[nextIdx].id);
                     }}
-                    className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-xs font-extrabold cursor-pointer"
+                    className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-xs font-extrabold cursor-pointer"
                   >
                     {isEn ? 'Next' : 'التالي'}
                   </button>
@@ -926,7 +923,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       <SwipeableBannerCarousel
         slides={communityBanners}
         language={language}
-        ariaLabel={isEn ? 'Featured Community Stories' : 'قصص وتجارب من مجتمع الأهل'}
+        ariaLabel={isEn ? 'Community examples and stories' : 'أمثلة وقصص من المجتمع'}
       />
 
       <SectionToolsDrawer
@@ -937,7 +934,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
         badgeCount={filteredPosts.length}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholderAr="🔍 ابحث في نقاشات وتجارب الوالدين..."
+        searchPlaceholderAr="🔍 دوّروا في المشاركات..."
         searchPlaceholderEn="🔍 Search parent discussions..."
         quickActions={[
           {
@@ -955,14 +952,6 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
             badge: posts.length,
             active: topicFilter === 'all',
             onClick: () => setTopicFilter('all'),
-          },
-          {
-            id: 'topic-experts',
-            icon: '🏅',
-            labelAr: 'الخبراء',
-            labelEn: 'Experts',
-            active: topicFilter === 'experts',
-            onClick: () => setTopicFilter(topicFilter === 'experts' ? 'all' : 'experts'),
           },
           {
             id: 'topic-nursery',
@@ -1011,15 +1000,15 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       {composerOpen && (
         <CollapsibleSectionCard
           id="community-post-composer-accordion"
-          title={isEn ? 'Share an Experience or Ask a Question' : 'شارك تجربتك أو اطرح سؤالاً'}
+          title={isEn ? 'Share an experience or ask a question' : 'شاركوا تجربة أو سؤال'}
           subtitle={
             isEn
-              ? 'Connect with parents and share family experiences across Egypt & Saudi Arabia'
-              : 'تواصل مع أولياء الأمور وتبادل الخبرات الأسرية في مصر والسعودية'
+              ? 'Write your experience or question'
+              : 'اكتبوا تجربتكم أو سؤالكم بهدوء'
           }
           iconId="star"
           cardTone="amber"
-          badgeLabel={isEn ? 'Write Post' : 'إنشاء مشاركة'}
+          badgeLabel={isEn ? 'New post' : 'مشاركة جديدة'}
           badgeTone="amber"
           isOpen={composerOpen}
           onToggle={(next) => setComposerOpen(next)}
@@ -1033,9 +1022,9 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 <select
                   value={newPostTopic}
                   onChange={(e) => setNewPostTopic(e.target.value as CommunityPost['topicId'])}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
                 >
-                  <option value="experiences">{isEn ? 'Parent Experiences' : 'تجارب الأمهات والآباء'}</option>
+                  <option value="experiences">{isEn ? 'Parent experiences' : 'تجارب الأهل'}</option>
                   <option value="sleep">{isEn ? 'Sleep & Routine' : 'نوم الرضع والروتين'}</option>
                   <option value="nutrition">{isEn ? 'Child Nutrition' : 'التغذية واللانش بوكس'}</option>
                   <option value="nursery">{isEn ? 'Nurseries & Schools' : 'الحضانات والمدارس'}</option>
@@ -1049,7 +1038,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 <select
                   value={newPostAge}
                   onChange={(e) => setNewPostAge(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
                 >
                   <option value="0–2 سنوات">{isEn ? '0–2 Years' : 'من أول يوم لـ سنتين (0–2)'}</option>
                   <option value="2–5 سنوات">{isEn ? '2–5 Years' : 'من 2 إلى 5 سنوات'}</option>
@@ -1071,7 +1060,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                     ? 'e.g., How did you transition your toddler to a big bed?'
                     : 'مثال: إزاي شجعتم أطفالكم على ترتيب ألعابهم بعد اللعب؟'
                 }
-                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3.5 py-2 text-sm text-[var(--color-text)]"
+                className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3.5 py-2 text-sm text-[var(--color-text)]"
               />
             </div>
 
@@ -1084,8 +1073,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 onChange={(e) => setNewPostBody(e.target.value)}
                 placeholder={
                   isEn
-                    ? 'Share context so other parents and specialists can help...'
-                    : 'اكتب تفاصيل سؤالك أو تجربتك ليستفيد باقي الآباء والأمهات...'
+                    ? 'Write the details here — your post is saved to your family space...'
+                    : 'اكتبوا التفاصيل هنا، والمشاركة هتتحفظ في مساحة أسرتكم...'
                 }
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] p-3.5 text-sm text-[var(--color-text)] min-h-[84px]"
               />
@@ -1095,7 +1084,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               <button
                 type="button"
                 onClick={() => setComposerOpen(false)}
-                className="min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-muted)]"
+                className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-muted)]"
               >
                 {isEn ? 'Cancel' : 'إلغاء'}
               </button>
@@ -1107,48 +1096,28 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
         </CollapsibleSectionCard>
       )}
 
-      {/* Short-Form Family Story Reels Preview Strip & Verified Golden Experts Highlight */}
+      {/* Short-Form Family Story Reels Preview Strip & Community Tips */}
       <div
         id="community-story-reels-strip"
         className="rounded-2xl sm:rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-2.5 soft-card-surface shadow-xs"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5 min-w-0">
-            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-800 dark:text-amber-300 text-[9.5px] font-extrabold">
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold">
               <span>🎬</span>
               <span>
                 {isEn
-                  ? 'Family Stories & Community Tips'
-                  : 'قصص قصيرة ونصائح مجتمعية'}
+                  ? 'Short family stories'
+                  : 'قصص عائلية قصيرة'}
               </span>
             </div>
             <h3 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
               {isEn
-                ? 'Quick Parenting Ideas & Family Stories'
-                : 'أفكار عملية وتجارب أسرية قصيرة'}
+                ? 'Simple ideas and short family moments'
+                : 'أفكار بسيطة ولحظات عائلية قصيرة'}
             </h3>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setTopicFilter(topicFilter === 'experts' ? 'all' : 'experts')}
-            className={`min-h-[32px] px-3 py-1 rounded-xl text-[10.5px] font-extrabold border transition-all flex items-center gap-1 cursor-pointer ${
-              topicFilter === 'experts'
-                ? 'border-amber-500 bg-amber-500 text-slate-950 shadow-sm'
-                : 'border-amber-400/50 bg-amber-50/90 dark:bg-[#142430] text-amber-900 dark:text-amber-300 hover:border-amber-400'
-            }`}
-          >
-            <span>🏅</span>
-            <span>
-              {topicFilter === 'experts'
-                ? isEn
-                  ? 'Community replies'
-                  : 'ردود الخبراء ✓'
-                : isEn
-                ? 'Expert Replies'
-                : 'منشورات الأطباء'}
-            </span>
-          </button>
         </div>
 
         {/* Horizontal Story Reels Strip */}
@@ -1184,18 +1153,14 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
 
                 <div className="relative z-10 flex flex-wrap items-center justify-between gap-1 w-full">
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black inline-flex items-center gap-1 leading-snug break-words ${
-                      reel.isExpert
-                        ? 'bg-amber-400 text-slate-950 shadow-2xs'
-                        : 'bg-teal-500 text-white'
-                    }`}
+                    className="px-2 py-0.5 rounded-full text-[11px] font-black inline-flex items-center gap-1 leading-snug break-words bg-teal-500 text-white"
                   >
-                    <span>{reel.isExpert ? '🏅' : '🌟'}</span>
+                    <span>🌟</span>
                     <span>
                       {isEn ? reel.roleEn.replace('🏅 ', '') : reel.roleAr.replace('🏅 ', '')}
                     </span>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-extrabold tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded-full bg-black/65 text-white text-[11px] font-extrabold tabular-nums">
                     ▶ {reel.duration}
                   </span>
                 </div>
@@ -1218,7 +1183,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
           <div className="rounded-2xl border border-amber-400/50 bg-amber-50/85 dark:bg-[#142430] p-3.5 flex items-start justify-between gap-3 animate-fade-in">
             <div className="space-y-1 flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-black">
+                <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black">
                   {isEn ? activeStoryReel.roleEn : activeStoryReel.roleAr}
                 </span>
                 <span className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
@@ -1236,7 +1201,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               type="button"
               onClick={() => setActiveStoryReelId(null)}
               aria-label={isEn ? 'Close story reel' : 'إغلاق القصة'}
-              className="w-8 h-8 rounded-xl text-lg font-black leading-none bg-[#0B131A] text-white flex items-center justify-center cursor-pointer shrink-0"
+              className="w-11 h-11 min-w-11 min-h-11 rounded-xl text-lg font-black leading-none bg-[#0B131A] text-white flex items-center justify-center cursor-pointer shrink-0"
             >
               ×
             </button>
@@ -1252,15 +1217,15 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
           tone="purple"
           title={
             isEn
-              ? 'No items here yet — No matching discussions'
-              : 'لا توجد عناصر هنا بعد — لا توجد مشاركات مطابقة'
+              ? 'No matching posts'
+              : 'مفيش مشاركات مطابقة'
           }
           subtitle={
             isEn
-              ? 'Try clearing the search box or start a new discussion with parents.'
-              : 'جرّب مسح كلمات البحث أو ابدأ نقاشًا جديدًا مع الآباء والأمهات.'
+              ? 'Try clearing the search to see all the examples again.'
+              : 'جرّبوا تمسحوا البحث عشان تشوفوا كل الأمثلة تاني.'
           }
-          actionLabel={isEn ? 'Show All Discussions' : 'عرض كل النقاشات'}
+          actionLabel={isEn ? 'Show all posts' : 'شوفوا كل المشاركات'}
           onAction={() => {
             setSearchQuery('');
             setTopicFilter('all');
@@ -1279,6 +1244,17 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               : post.topicId === 'nutrition'
               ? 'nutrition'
               : 'consultation';
+          // Seed posts (ids 501-506) are preview examples, including any
+          // older persisted copy: never present them as real named parents
+          // in a real city at a real time.
+          const isSamplePost = post.id >= 501 && post.id <= 506;
+          const displayAuthor = isSamplePost
+            ? isEn
+              ? 'A parent (preview example)'
+              : 'ولي أمر (مثال للمعاينة)'
+            : isEn
+              ? post.authorEn
+              : post.authorAr;
 
           return (
             <MasterPatternCard
@@ -1294,21 +1270,28 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 </span>
               }
               titlePrefixSlot={
-                <div className="w-6 h-6 rounded-lg bg-white/95 dark:bg-[#142430] border border-orange-200 dark:border-[#1E3646] text-orange-900 dark:text-[#FDBA74] text-[10.5px] font-extrabold flex items-center justify-center shrink-0 shadow-2xs">
-                  {(isEn ? post.authorEn : post.authorAr).slice(0, 1)}
+                <div className="w-6 h-6 rounded-lg bg-white/95 dark:bg-[#142430] border border-orange-200 dark:border-[#1E3646] text-orange-900 dark:text-[#FDBA74] text-[11px] font-extrabold flex items-center justify-center shrink-0 shadow-2xs">
+                  {displayAuthor.slice(0, 1)}
                 </div>
               }
               title={isEn ? post.titleEn : post.titleAr}
               metaLeft={
-                <span>
-                  📍 {isEn ? post.authorCityEn : post.authorCityAr} · 👶{' '}
-                  {isEn ? post.childAgeLabelEn : post.childAgeLabelAr} ·{' '}
-                  {isEn ? post.timeAgoEn : post.timeAgoAr}
-                </span>
+                isSamplePost ? (
+                  <span>
+                    💛 {isEn ? 'Preview example' : 'مثال للمعاينة'} · 👶{' '}
+                    {isEn ? post.childAgeLabelEn : post.childAgeLabelAr}
+                  </span>
+                ) : (
+                  <span>
+                    📍 {isEn ? post.authorCityEn : post.authorCityAr} · 👶{' '}
+                    {isEn ? post.childAgeLabelEn : post.childAgeLabelAr} ·{' '}
+                    {isEn ? post.timeAgoEn : post.timeAgoAr}
+                  </span>
+                )
               }
               metaRightAction={
-                <span className="text-[10px] font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
-                  {isEn ? post.authorEn : post.authorAr}
+                <span className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
+                  {displayAuthor}
                 </span>
               }
               bodyContent={
@@ -1373,31 +1356,35 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   {post.comments.map((c) => (
                     <div
                       key={c.id}
-                      className={`rounded-2xl p-3 text-xs space-y-1.5 ${
-                        c.isVerifiedExpert
-                          ? 'bg-gradient-to-r from-amber-50/95 via-emerald-50/85 to-amber-50/90 dark:from-[#142430] dark:to-[#182C3A] border-2 border-amber-400/60 dark:border-amber-400/50 shadow-2xs'
-                          : 'bg-[var(--color-control-bg)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646]'
-                      }`}
+                      className="rounded-2xl p-3 text-xs space-y-1.5 bg-[var(--color-control-bg)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                            {isEn ? c.authorEn : c.authorAr}
+                            {isSamplePost
+                              ? isEn
+                                ? 'Community contributor'
+                                : 'مساهم من المجتمع'
+                              : isEn
+                                ? c.authorEn
+                                : c.authorAr}
                           </span>
-                          {c.isVerifiedExpert ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shadow-2xs">
-                              <span>🏅</span>
-                              <span>{isEn ? c.roleBadgeEn : c.roleBadgeAr}</span>
-                            </span>
-                          ) : (
-                            <span className="font-bold text-emerald-800 dark:text-[#2DD4BF]">
-                              · {isEn ? c.roleBadgeEn : c.roleBadgeAr}
-                            </span>
-                          )}
+                          <span className="font-bold text-emerald-800 dark:text-[#2DD4BF]">
+                            ·{' '}
+                            {isSamplePost
+                              ? isEn
+                                ? 'Preview example'
+                                : 'مثال للمعاينة'
+                              : isEn
+                                ? c.roleBadgeEn
+                                : c.roleBadgeAr}
+                          </span>
                         </div>
-                        <span dir="ltr" className="text-[11px] text-[var(--color-muted)] dark:text-[#94A3B8] tabular-nums">
-                          {c.timeLabel}
-                        </span>
+                        {!isSamplePost && (
+                          <span dir="ltr" className="text-[11px] text-[var(--color-muted)] dark:text-[#94A3B8] tabular-nums">
+                            {c.timeLabel}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[var(--color-text)] dark:text-[#F8FAFC] leading-relaxed font-semibold">
                         {isEn ? c.textEn : c.textAr}
@@ -1420,17 +1407,17 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                       }}
                       placeholder={
                         isEn
-                          ? 'Write a supportive reply...'
-                          : 'اكتب رد أو شاركنا تجربتك...'
+                          ? 'Write a kind reply...'
+                          : 'اكتبوا رد لطيف...'
                       }
-                      className="flex-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
+                      className="min-h-11 flex-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
                     />
                     <PrimaryCtaButton
                       variant="orange"
                       size="sm"
                       onClick={() => handleAddComment(post.id)}
                     >
-                      {isEn ? 'Reply' : 'ابعت الرد'}
+                      {isEn ? 'Save reply' : 'احفظوا الرد'}
                     </PrimaryCtaButton>
                   </div>
                 </div>

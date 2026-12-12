@@ -14,7 +14,6 @@ import {
   FriendlyEmptyState,
   MasterPatternCard,
   PrimaryCtaButton,
-  UnifiedBadge,
 } from '../components/DesignSystem';
 import { SectionToolsDrawer } from '../components/SectionToolsDrawer';
 
@@ -74,9 +73,14 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
   onDeleteTask,
 }) => {
   const isEn = lang === 'en';
+  const nextOpenTask = state.tasks
+    .filter((task) => !task.done)
+    .slice()
+    .sort((a, b) => (a.time || '').localeCompare(b.time || ''))[0];
+  const allTasksDone = state.tasks.length > 0 && !nextOpenTask;
 
   return (
-    <section className="space-y-4" aria-label={isEn ? 'Daily Routine' : 'الروتين اليومي'}>
+    <section className="space-y-5" aria-label={isEn ? 'Daily Routine' : 'الروتين اليومي'}>
       {/* Top Action & Smart Reminders Warm Image Card */}
       <div
         className="image-bg-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 space-y-2.5 shadow-sm"
@@ -86,29 +90,33 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
         aria-label={isEn ? 'Daily Routine Reminders' : 'تذكيرات الروتين اليومي'}
       >
         <div className="image-card-glass-panel rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-0.5 text-start">
-            <span className="image-card-badge px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums">
-              {isEn ? 'Done:' : 'خلصتوا:'} {completedTasksCount}/{state.tasks.length}
-            </span>
-            <h2 className="image-card-title text-sm sm:text-base font-extrabold">
+          <div className="min-w-0 text-start">
+            <h2 className="image-card-title text-lg sm:text-xl font-extrabold">
               {isEn ? 'Your family routine' : 'روتين الأسرة'}
             </h2>
+            <p className="mt-0.5 break-words text-xs font-bold leading-relaxed text-[var(--color-muted)] tabular-nums" role="status">
+              {state.tasks.length === 0
+                ? isEn
+                  ? 'No tasks here yet'
+                  : 'لسه مفيش مهام هنا'
+                : allTasksDone
+                ? isEn
+                  ? 'Well done — everything here is done 💚'
+                  : 'برافو عليكم، خلصتوا كل المهام اللي هنا 💚'
+                : isEn
+                ? `Done ${completedTasksCount} of ${state.tasks.length} · Next: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`
+                : `خلصتوا ${completedTasksCount} من ${state.tasks.length} · الخطوة الجاية: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`}
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onResetTasks}
-              className="min-h-[44px] px-3 py-1 rounded-xl text-[11px] font-extrabold border border-white/80 dark:border-[#1E3646] bg-white/90 dark:bg-[#142430] text-slate-900 dark:text-[#F8FAFC] whitespace-nowrap transition-all active:scale-95 cursor-pointer"
-            >
-              {isEn ? 'See everything' : 'شوفوا الكل'}
-            </button>
+          {state.tasks.length > 0 && (
             <PrimaryCtaButton variant="orange" size="sm" onClick={onOpenAddTask}>
               {isEn ? '+ Add a task' : '+ إضافة مهمة'}
             </PrimaryCtaButton>
-          </div>
+          )}
         </div>
       </div>
 
+      {state.tasks.length > 0 && (
       <SectionToolsDrawer
         language={lang}
         sectionId="routine"
@@ -122,6 +130,13 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
         }
       >
         <div className="space-y-3">
+          <button
+            type="button"
+            onClick={onResetTasks}
+            className="min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+          >
+            {isEn ? 'See everything' : 'شوفوا الكل'}
+          </button>
           {/* Quick Reminder Status Filter Pills */}
           <div className="rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] p-2.5 space-y-2.5">
             <div
@@ -132,6 +147,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setRoutineReminderFilter('all')}
+                aria-pressed={routineReminderFilter === 'all'}
                 className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out cursor-pointer ${
                   routineReminderFilter === 'all'
                     ? 'bg-[var(--color-accent)] text-[var(--color-accent-contrast)] border-transparent'
@@ -143,6 +159,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setRoutineReminderFilter('overdue')}
+                aria-pressed={routineReminderFilter === 'overdue'}
                 className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
                   routineReminderFilter === 'overdue'
                     ? 'bg-red-700 text-white border-red-700'
@@ -156,6 +173,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setRoutineReminderFilter('approaching')}
+                aria-pressed={routineReminderFilter === 'approaching'}
                 className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
                   routineReminderFilter === 'approaching'
                     ? 'bg-amber-600 text-white border-amber-600'
@@ -202,7 +220,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
           <div className="rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] p-2.5 space-y-2.5">
             <div
               className="grid grid-cols-2 gap-1.5"
-              role="tablist"
+              role="group"
               aria-label={isEn ? 'Routine cadence' : 'عرض المهام حسب الفترة'}
             >
               {[
@@ -215,6 +233,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setRoutineCadenceFilter(tab.id as 'all' | TaskCadence)}
+                  aria-pressed={routineCadenceFilter === tab.id}
                   className={`min-h-[44px] px-3 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out cursor-pointer ${
                     routineCadenceFilter === tab.id
                       ? 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] shadow-xs'
@@ -256,8 +275,9 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
           </div>
         </div>
       </SectionToolsDrawer>
+      )}
 
-      <div className="rounded-2xl sm:rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 soft-card-surface space-y-3.5">
+      <div className="rounded-2xl sm:rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 soft-card-surface space-y-3.5">
 
         {/* Tasks Grid Cards with Standardized SoftFilledIcon & Visual Reminder Badges */}
         {filteredTasks.length === 0 ? (
@@ -265,24 +285,46 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
             id="empty-routine-state"
             iconId="routine"
             tone="teal"
-            title={isEn ? 'No tasks here yet' : 'لسه مفيش مهام هنا'}
-            subtitle={
-              isEn
-                ? 'Start with one small task. If you changed the view options, seeing everything may help.'
-                : 'ابدأوا بمهمة واحدة صغيرة. ولو غيّرتوا اختيارات العرض، جرّبوا تشوفوا الكل.'
+            title={
+              state.tasks.length === 0
+                ? isEn
+                  ? 'No tasks here yet'
+                  : 'لسه مفيش مهام هنا'
+                : isEn
+                ? 'No tasks match these choices'
+                : 'مفيش مهام بالاختيارات دي'
             }
-            actionLabel={isEn ? '+ Add a task' : '+ إضافة مهمة'}
-            onAction={onOpenAddTask}
-            secondaryCtaLabel={isEn ? 'See all tasks' : 'شوفوا كل المهام'}
-            onSecondaryCtaClick={() => {
-              setRoutineReminderFilter('all');
-              setRoutineCadenceFilter('all');
-              setRoutineKidFilter('all');
-              setRoutineStatusFilter('all');
-            }}
+            subtitle={
+              state.tasks.length === 0
+                ? isEn
+                  ? 'Start with one small task, and the rest can come later.'
+                  : 'ابدأوا بمهمة واحدة صغيرة، والباقي ييجي بعدين على مهلكم.'
+                : isEn
+                ? 'Your tasks are still here — see them all again with one tap.'
+                : 'مهامكم لسه موجودة، شوفوها كلها تاني بضغطة واحدة.'
+            }
+            actionLabel={
+              state.tasks.length === 0
+                ? isEn
+                  ? '+ Add a task'
+                  : '+ إضافة مهمة'
+                : isEn
+                ? 'See all tasks'
+                : 'شوفوا كل المهام'
+            }
+            onAction={
+              state.tasks.length === 0
+                ? onOpenAddTask
+                : () => {
+                    setRoutineReminderFilter('all');
+                    setRoutineCadenceFilter('all');
+                    setRoutineKidFilter('all');
+                    setRoutineStatusFilter('all');
+                  }
+            }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredTasks.map((task) => {
               const assignedKid = task.kidId ? kidMap[String(task.kidId)] : null;
               const reminder = getRoutineTaskReminder(
@@ -336,7 +378,6 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                   metaLeft={
                     <span>
                       👶 {assignedKid ? locText(assignedKid.name, lang) : locText('الأسرة', lang)} ·{' '}
-                      {locText(task.category, lang)} ·{' '}
                       {task.cadence === 'monthly'
                         ? isEn
                           ? `Monthly (Day ${task.dayOfMonth || 1})`
@@ -351,23 +392,12 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                     </span>
                   }
                   metaRightAction={renderReminderBadge(reminder)}
-                  footerLeft={
-                    <UnifiedBadge tone="teal" iconId={task.done ? 'star' : 'routine'}>
-                      {task.done
-                        ? isEn
-                          ? 'Done ✓'
-                          : 'خلصت ✓'
-                        : isEn
-                        ? 'Not done yet'
-                        : 'لسه ما خلصتش'}
-                    </UnifiedBadge>
-                  }
                   footerRight={
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => onOpenEditTask(task)}
-                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-200 ease-in-out active:scale-95 cursor-pointer"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-200 ease-in-out active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                       >
                         {isEn ? 'Edit' : 'تعديل'}
                       </button>
@@ -375,7 +405,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                         type="button"
                         onClick={() => onDeleteTask(task.id)}
                         aria-label={`${isEn ? 'Delete task' : 'حذف المهمة'} ${locText(task.name, lang)}`}
-                        className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-sm font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-200 ease-in-out active:scale-95 cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-sm font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-200 ease-in-out active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
                       >
                         ×
                       </button>

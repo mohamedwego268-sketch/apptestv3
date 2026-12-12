@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Film, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { safeHttpsUrl } from '../services/safeHttpsUrl';
 import { supabaseClient } from '../services/supabaseService';
 
 type InternalVideoPlayerProps = {
@@ -41,12 +42,15 @@ export const InternalVideoPlayer: React.FC<InternalVideoPlayerProps> = ({
       posterPath ? storage.createSignedUrl(posterPath, 60 * 60) : Promise.resolve({ data: null, error: null }),
     ]).then(([videoResult, posterResult]) => {
       if (!active) return;
-      if (videoResult.error || !videoResult.data?.signedUrl) {
+      const safeVideoUrl = videoResult.error
+        ? undefined
+        : safeHttpsUrl(videoResult.data?.signedUrl);
+      if (!safeVideoUrl) {
         setStatus('error');
         return;
       }
-      setVideoUrl(videoResult.data.signedUrl);
-      setPosterUrl(posterResult.data?.signedUrl || undefined);
+      setVideoUrl(safeVideoUrl);
+      setPosterUrl(safeHttpsUrl(posterResult.data?.signedUrl));
       setStatus('ready');
     }).catch(() => {
       if (active) setStatus('error');
@@ -63,13 +67,13 @@ export const InternalVideoPlayer: React.FC<InternalVideoPlayerProps> = ({
           <div className="max-w-sm">
             {status === 'loading' ? <LoaderCircle className="mx-auto animate-spin text-teal-200" size={30} /> : status === 'error' ? <ShieldCheck className="mx-auto text-amber-200" size={30} /> : <Film className="mx-auto text-teal-200" size={32} />}
             <p className="mt-3 text-sm font-extrabold leading-6">
-              {status === 'loading' ? (isEn ? 'Preparing internal video…' : 'جاري تجهيز الفيديو الداخلي…') : status === 'error' ? (isEn ? 'Video is not available in internal storage yet.' : 'الفيديو غير متاح في التخزين الداخلي حاليًا.') : (isEn ? 'This video has not been uploaded yet.' : 'الفيديو ده لسه متمرفعش على نكبر.')}
+              {status === 'loading' ? (isEn ? 'Preparing the video…' : 'بنجهّز الفيديو…') : status === 'error' ? (isEn ? 'This video is not available yet.' : 'الفيديو ده لسه مش متاح دلوقتي.') : (isEn ? 'This video has not been uploaded yet.' : 'الفيديو ده لسه متمرفعش على نكبر.')}
             </p>
-            <p className="mt-1 text-[10px] leading-5 text-white/65">{isEn ? 'Only files uploaded and approved inside Nekbaar can appear here.' : 'الفيديوهات هتظهر هنا بعد رفعها داخليًا ومراجعتها واعتمادها.'}</p>
+            <p className="mt-1 text-[11px] leading-5 text-white/65">{isEn ? 'Videos appear here after they are uploaded to Nekbaar and reviewed.' : 'الفيديوهات هتظهر هنا بعد رفعها على نكبر ومراجعتها.'}</p>
           </div>
         </div>
       )}
-      <div className="flex items-center gap-2 border-t border-white/10 bg-[#0B2530] px-3 py-2 text-[10px] font-bold text-teal-100"><ShieldCheck size={13}/><span>{isEn ? 'Nekbaar internal media' : 'وسائط داخلية من نكبر'}</span></div>
+      <div className="flex items-center gap-2 border-t border-white/10 bg-[#0B2530] px-3 py-2 text-[11px] font-bold text-teal-100"><ShieldCheck size={13}/><span>{isEn ? 'Videos on Nekbaar' : 'فيديوهات على نكبر'}</span></div>
     </div>
   );
 };

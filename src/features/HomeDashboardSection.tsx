@@ -162,7 +162,7 @@ const HomeAccordionCard: React.FC<HomeAccordionCardProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] sm:text-xs text-gray-500 dark:text-[#A7B5C4] leading-relaxed line-clamp-2">
+              <p className="text-[11px] sm:text-xs text-gray-500 dark:text-[#A7B5C4] leading-relaxed break-words">
                 {subtitle}
               </p>
             </div>
@@ -280,6 +280,13 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
     dayOfMonth: number;
   } | null>(null);
   const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<number | null>(null);
+  const [weeklySummaryOpen, setWeeklySummaryOpen] = useState(false);
+  const [quickAddTaskOpen, setQuickAddTaskOpen] = useState(false);
+  const quickTaskNameRef = useRef<HTMLInputElement | null>(null);
+  const openQuickAddTask = () => {
+    setQuickAddTaskOpen(true);
+    window.setTimeout(() => quickTaskNameRef.current?.focus(), 60);
+  };
   const [lastDeletedTask, setLastDeletedTask] = useState<RoutineTask | null>(null);
 
   useEffect(() => {
@@ -418,7 +425,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
       for (const record of records) {
         const localId = remoteToLocal.get(record.child_id);
         if (localId === undefined) continue;
-        const current = next[localId] || { sleepLogged: false, mealLogged: false, moodEmoji: '😊', careLogged: false };
+        const current = next[localId] || { sleepLogged: false, mealLogged: false, moodEmoji: '', careLogged: false };
         if (record.record_type === 'sleep_log') current.sleepLogged = true;
         if (record.record_type === 'nutrition' && record.details?.dashboardKind === 'hydration') {
           hydration[localId] = Math.max(0, (hydration[localId] || 0) + Number(record.details.cups || 0));
@@ -992,7 +999,6 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             (task.kidId === null || task.kidId === activeKidId) &&
             isTaskScheduledForDate(task, todayLocalISO)
         );
-        const todayOpenCount = scopedTodayTasks.filter((task) => !isTaskCompletedOnDate(task, todayLocalISO)).length;
         // One gentle first step: the earliest task still open today, so parents
         // never have to scan the full plan to decide where to begin.
         const nextTodayTask = scopedTodayTasks
@@ -1003,7 +1009,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
         const activePulse = quickPulseByKid[activeKidId] || {
           sleepLogged: false,
           mealLogged: false,
-          moodEmoji: '😊',
+          moodEmoji: '',
           careLogged: false,
         };
         const activeKidHero = heroesPassionsFeed.find((h) => h.kidId === activeKidId);
@@ -1057,16 +1063,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-bold text-white/85">
-                      {isEn ? 'Your day together' : 'يومكم سوا'}
-                    </span>
-                    <span className="text-[11px] text-white/60" aria-hidden="true">·</span>
-                    <span className="text-[11px] font-semibold text-white/85">
-                      {isEn ? activeKidVisual.labelEn : activeKidVisual.labelAr}
-                    </span>
-                  </div>
-                  <h2 className="mt-1 text-xl font-black sm:text-2xl truncate">
+                  <h2 className="text-xl font-black leading-tight sm:text-2xl break-words">
                     {activeKid
                       ? isEn
                         ? `${activeKidName}’s day`
@@ -1075,18 +1072,6 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       ? 'Your child’s day'
                       : 'يوم طفلك'}
                   </h2>
-                  <p className="mt-0.5 text-xs leading-5 text-white/85">
-                    {isEn
-                      ? 'Everything about their day, one step at a time.'
-                      : 'كل حاجة تخص يومه هنا، خطوة خطوة.'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-center">
-                  <div className="text-xl font-black tabular-nums">{todayOpenCount}</div>
-                  <div className="text-[10px] text-white/85">{isEn ? 'Tasks left today' : 'مهام لسه النهاردة'}</div>
                 </div>
               </div>
             </div>
@@ -1095,9 +1080,11 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             {state.kids.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="text-[11px] font-bold text-white/85">
-                    {isEn ? 'Choose a child' : 'اختاروا الطفل'}
-                  </div>
+                  {state.kids.length > 1 && (
+                    <div className="text-[11px] font-bold text-white/85">
+                      {isEn ? 'Choose a child' : 'اختاروا الطفل'}
+                    </div>
+                  )}
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {state.kids.map((kid, idx) => {
                       const selected = idx === selectedKidIdx;
@@ -1136,7 +1123,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-white/15 bg-white/[0.07] px-3 text-[11px] font-bold text-white [&::-webkit-details-marker]:hidden">
                       <span aria-hidden="true">🎨</span><span>{isEn ? 'Color' : 'اللون'}</span><span className="text-white/60 transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
                     </summary>
-                    <div className="absolute end-0 top-full z-30 mt-2 flex items-center gap-2 rounded-xl border border-white/15 bg-slate-900 p-3 shadow-xl">
+                    <div className="absolute end-0 top-full z-30 mt-2 flex max-w-[min(20rem,calc(100vw-3rem))] flex-wrap items-center justify-end gap-2 rounded-xl border border-white/15 bg-slate-900 p-3 shadow-xl">
                       {CHILD_COLOR_PALETTE_ORDER.map((colorId) => {
                         const cSpec = CHILD_VISUAL_IDENTITY_THEMES[colorId];
                         const isSelectedColor = activeKidColorId === colorId;
@@ -1235,20 +1222,20 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-sm transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
                   </summary>
                   <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-4">
-                    <button type="button" data-testid="command-domain-nutrition" onClick={() => openHomeSection('dailyEssentials')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🥣</span><span className="min-w-0"><span className="block">{isEn ? 'Meals' : 'الأكل'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{isEn ? currentNutrition.titleEn : currentNutrition.titleAr}</span></span></button>
-                    <button type="button" data-testid="command-domain-sleep" onClick={() => { setOpenAccordions((prev) => ({ ...prev, quickTrack: true })); window.setTimeout(() => document.getElementById('home-one-handed-quick-pulse')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🌙</span><span className="min-w-0"><span className="block">{isEn ? 'Sleep' : 'النوم'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{activePulse.sleepLogged ? (isEn ? 'Logged today' : 'تم تسجيله اليوم') : (isEn ? 'Add sleep log' : 'سجّل النوم')}</span></span></button>
-                    <button type="button" data-testid="command-domain-learning" onClick={() => openHomeSection('learningTrack')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">📚</span><span className="min-w-0"><span className="block">{isEn ? 'Learning' : 'التعلم'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{activeKidStageLabel}</span></span></button>
-                    <button type="button" data-testid="command-domain-sports" onClick={() => openHomeSection('sportsTrack')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">⚽</span><span className="min-w-0"><span className="block">{isEn ? 'Movement' : 'الحركة'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{isEn ? currentSport.titleEn : currentSport.titleAr}</span></span></button>
-                    <button type="button" data-testid="command-domain-health" onClick={() => navigateTo('medical')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🩺</span><span className="min-w-0"><span className="block">{isEn ? 'Health' : 'الصحة'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{activeKid.vaccinationsNote ? locText(activeKid.vaccinationsNote, lang) : (isEn ? 'Growth & care' : 'النمو والمتابعة')}</span></span></button>
-                    <button type="button" data-testid="command-domain-hobbies" onClick={() => openHomeSection('heroesArena')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🎨</span><span className="min-w-0"><span className="block">{isEn ? 'Interests' : 'الهوايات'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{activeKidHero && activeKidHero.passionTagsAr.length > 0 ? activeKidHero.passionTagsAr.join(' · ') : (isEn ? 'Discover interests' : 'اكتشف اهتماماته')}</span></span></button>
-                    <button type="button" data-testid="command-domain-wellbeing" onClick={() => openChildMoodCheckin()} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">💚</span><span className="min-w-0"><span className="block">{isEn ? 'Feelings' : 'المشاعر'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{isEn ? 'Emotional support' : 'الدعم النفسي'}</span></span></button>
-                    <button type="button" data-testid="command-domain-values" onClick={() => openHomeSection('valuesTrack')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🕊️</span><span className="min-w-0"><span className="block">{isEn ? 'Values' : 'القيم'}</span><span className="mt-0.5 block truncate text-[10px] font-normal text-white/65">{isEn ? 'Family faith & values' : 'القيم والدين حسب الأسرة'}</span></span></button>
+                    <button type="button" data-testid="command-domain-nutrition" onClick={() => openHomeSection('dailyEssentials')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🥣</span><span className="min-w-0"><span className="block">{isEn ? 'Meals' : 'الأكل'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{isEn ? currentNutrition.titleEn : currentNutrition.titleAr}</span></span></button>
+                    <button type="button" data-testid="command-domain-sleep" onClick={() => { setOpenAccordions((prev) => ({ ...prev, quickTrack: true })); window.setTimeout(() => document.getElementById('home-one-handed-quick-pulse')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🌙</span><span className="min-w-0"><span className="block">{isEn ? 'Sleep' : 'النوم'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{activePulse.sleepLogged ? (isEn ? 'Logged today' : 'تم تسجيله اليوم') : (isEn ? 'Add sleep log' : 'سجّل النوم')}</span></span></button>
+                    <button type="button" data-testid="command-domain-learning" onClick={() => openHomeSection('learningTrack')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">📚</span><span className="min-w-0"><span className="block">{isEn ? 'Learning' : 'التعلم'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{activeKidStageLabel}</span></span></button>
+                    <button type="button" data-testid="command-domain-sports" onClick={() => openHomeSection('sportsTrack')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">⚽</span><span className="min-w-0"><span className="block">{isEn ? 'Movement' : 'الحركة'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{isEn ? currentSport.titleEn : currentSport.titleAr}</span></span></button>
+                    <button type="button" data-testid="command-domain-health" onClick={() => navigateTo('medical')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🩺</span><span className="min-w-0"><span className="block">{isEn ? 'Health' : 'الصحة'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{activeKid.vaccinationsNote ? locText(activeKid.vaccinationsNote, lang) : (isEn ? 'Growth & care' : 'النمو والمتابعة')}</span></span></button>
+                    <button type="button" data-testid="command-domain-hobbies" onClick={() => openHomeSection('heroesArena')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🎨</span><span className="min-w-0"><span className="block">{isEn ? 'Interests' : 'الهوايات'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{activeKidHero && activeKidHero.passionTagsAr.length > 0 ? activeKidHero.passionTagsAr.join(' · ') : (isEn ? 'Discover interests' : 'اكتشف اهتماماته')}</span></span></button>
+                    <button type="button" data-testid="command-domain-wellbeing" onClick={() => openChildMoodCheckin()} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">💚</span><span className="min-w-0"><span className="block">{isEn ? 'Feelings' : 'المشاعر'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{isEn ? 'Emotional support' : 'الدعم النفسي'}</span></span></button>
+                    <button type="button" data-testid="command-domain-values" onClick={() => openHomeSection('valuesTrack')} className="flex min-h-[58px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3 py-2 text-start text-xs font-bold hover:bg-white/15 cursor-pointer"><span className="text-lg">🕊️</span><span className="min-w-0"><span className="block">{isEn ? 'Values' : 'القيم'}</span><span className="mt-0.5 block break-words text-[11px] leading-snug font-normal text-white/80">{isEn ? 'Family faith & values' : 'القيم والدين حسب الأسرة'}</span></span></button>
                   </div>
                   <div className="border-t border-white/10 px-3 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0"><p className="text-xs font-bold">{isEn ? 'Family values path' : 'مسار القيم والصلاة'}</p><p className="mt-0.5 text-[10px] text-white/65">{isEn ? 'Choose what fits your family' : 'اختاروا ما يناسب أسرتكم'}</p></div>
+                      <div className="min-w-0"><p className="text-xs font-bold">{isEn ? 'Family values path' : 'مسار القيم والصلاة'}</p><p className="mt-0.5 text-[11px] text-white/80">{isEn ? 'Choose what fits your family' : 'اختاروا ما يناسب أسرتكم'}</p></div>
                       <div className="flex flex-wrap gap-1.5">
-                        {([{ id: 'shared', ar: 'قيم عامة', en: 'Shared' }, { id: 'islam', ar: 'إسلامي', en: 'Islam' }, { id: 'christian', ar: 'مسيحي', en: 'Christian' }] as const).map((fp) => <button key={fp.id} type="button" aria-pressed={commandFaithMode === fp.id} onClick={() => setCommandFaithMode(fp.id)} className={`min-h-11 rounded-lg border px-2.5 text-[10px] font-bold transition cursor-pointer ${commandFaithMode === fp.id ? activeKidVisual.activePillClass : 'border-white/15 bg-white/5 text-white/80'}`}>{isEn ? fp.en : fp.ar}</button>)}
+                        {([{ id: 'shared', ar: 'قيم عامة', en: 'Shared' }, { id: 'islam', ar: 'إسلامي', en: 'Islam' }, { id: 'christian', ar: 'مسيحي', en: 'Christian' }] as const).map((fp) => <button key={fp.id} type="button" aria-pressed={commandFaithMode === fp.id} onClick={() => setCommandFaithMode(fp.id)} className={`min-h-11 rounded-lg border px-2.5 text-[11px] font-bold transition cursor-pointer ${commandFaithMode === fp.id ? activeKidVisual.activePillClass : 'border-white/15 bg-white/5 text-white/80'}`}>{isEn ? fp.en : fp.ar}</button>)}
                       </div>
                     </div>
                     <p className="mt-2 text-[11px] font-semibold text-white/85">{isEn ? faithQuickPrompt.titleEn : faithQuickPrompt.titleAr}</p>
@@ -1263,17 +1250,12 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       <h3 className="text-sm font-black">
                         {isViewingToday
                           ? isEn
-                            ? 'Today’s Plan & Tasks'
-                            : 'خطة اليوم والمهام'
+                            ? 'Today’s plan'
+                            : 'خطة النهاردة'
                           : isEn
                           ? `Plan for ${selectedPlannerDateISO}`
-                          : `جدول يوم ${selectedPlannerDateISO}`}
+                          : `خطة يوم ${selectedPlannerDateISO}`}
                       </h3>
-                      <p className="mt-0.5 text-[10px] text-white/75">
-                        {isEn
-                          ? 'Daily tasks reset automatically each new day while keeping completion history'
-                          : 'المهام اليومية تتجدد تلقائيًا كل يوم جديد مع حفظ الإنجازات السابقة في سجل الطفل'}
-                      </p>
                     </div>
                     <button
                       type="button"
@@ -1289,9 +1271,9 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     <div
                       role="status"
                       data-testid="command-center-undo-banner"
-                      className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/30 bg-amber-400/15 px-3 py-2 text-xs text-white"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/30 bg-amber-400/15 px-3 py-2 text-xs text-white"
                     >
-                      <span className="truncate font-bold">
+                      <span className="min-w-0 break-words font-bold leading-snug">
                         {isEn
                           ? `Deleted "${lastDeletedTask.name}"`
                           : `تم حذف المهمة «${lastDeletedTask.name}»`}
@@ -1304,7 +1286,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                             onRestoreRoutineTask?.(lastDeletedTask);
                             setLastDeletedTask(null);
                           }}
-                          className={`rounded-lg px-2.5 py-1 text-[11px] font-black cursor-pointer ${activeKidVisual.accentButtonClass}`}
+                          className={`min-h-11 rounded-lg px-3 py-2 text-[11px] font-black cursor-pointer ${activeKidVisual.accentButtonClass}`}
                         >
                           {isEn ? 'Undo' : 'تراجع عن الحذف'}
                         </button>
@@ -1312,7 +1294,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                           type="button"
                           onClick={() => setLastDeletedTask(null)}
                           aria-label={isEn ? 'Dismiss undo' : 'إغلاق'}
-                          className="rounded-lg px-1.5 py-1 text-[11px] text-white/75 hover:text-white cursor-pointer"
+                          className="grid min-h-11 min-w-11 place-items-center rounded-lg px-2 py-2 text-[11px] text-white/85 hover:text-white cursor-pointer"
                         >
                           ✕
                         </button>
@@ -1338,11 +1320,11 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                           📅
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] font-bold text-amber-100">
+                          <div className="text-[11px] font-bold text-amber-100">
                             {isEn ? 'Next Appointment' : 'أقرب ميعاد قادم'}
                           </div>
-                          <div className="truncate text-xs font-black text-white">{nextEvent.title}</div>
-                          <div className="mt-0.5 text-[10px] text-amber-100/80">
+                          <div className="break-words text-xs font-black leading-snug text-white">{nextEvent.title}</div>
+                          <div className="mt-0.5 text-[11px] text-amber-50">
                             {nextEvent.date}
                             {nextEvent.time ? ` · ${nextEvent.time}` : ''}
                           </div>
@@ -1350,7 +1332,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => navigateTo('calendar')}
-                          className="min-h-11 rounded-lg border border-white/15 px-2.5 text-[10px] font-bold text-white cursor-pointer"
+                          className="min-h-11 rounded-lg border border-white/15 px-2.5 text-[11px] font-bold text-white cursor-pointer"
                         >
                           {isEn ? 'View' : 'عرض'}
                         </button>
@@ -1361,20 +1343,16 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                   {/* Weekly Day Switcher */}
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold text-white/90">
+                      <span className="text-[11px] font-bold text-white/90">
                         {isEn ? 'Weekly Schedule' : 'جدول الأسبوع'}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <button type="button" data-testid="planner-current-week" onClick={() => { setPlannerWeekOffset(0); setPlannerDay(localNow.getDay()); }} className="min-h-11 rounded-lg border border-white/15 bg-white/10 px-2.5 text-[10px] font-bold text-white hover:bg-white/15">
+                        <button type="button" data-testid="planner-current-week" onClick={() => { setPlannerWeekOffset(0); setPlannerDay(localNow.getDay()); }} className="min-h-11 rounded-lg border border-white/15 bg-white/10 px-2.5 text-[11px] font-bold text-white hover:bg-white/15">
                           {isEn ? 'This week' : 'الأسبوع الحالي'}
                         </button>
                         <button type="button" aria-label={isEn ? 'Previous week' : 'الأسبوع السابق'} data-testid="planner-previous-week" onClick={() => setPlannerWeekOffset((value) => value - 1)} className="grid h-11 w-11 place-items-center rounded-lg border border-white/15 bg-white/10 text-sm text-white hover:bg-white/15">‹</button>
                         <button type="button" aria-label={isEn ? 'Next week' : 'الأسبوع التالي'} data-testid="planner-next-week" onClick={() => setPlannerWeekOffset((value) => value + 1)} className="grid h-11 w-11 place-items-center rounded-lg border border-white/15 bg-white/10 text-sm text-white hover:bg-white/15">›</button>
                       </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-white/70">
-                      <span>{isEn ? 'Selected day' : 'اليوم المختار'}</span>
-                      <span className="font-bold tabular-nums text-white/90">{selectedPlannerDateISO}</span>
                     </div>
                     <div className="grid grid-cols-7 gap-1">
                       {(isEn
@@ -1403,9 +1381,9 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                                 : 'border-white/15 bg-white/5 text-white/90'
                             } ${isToday && plannerDay !== index ? 'ring-1 ring-emerald-200/70' : ''}`}
                           >
-                            <span className="text-[9px] font-bold">{day}</span>
+                            <span className="text-[11px] font-bold">{day}</span>
                             <span className="text-sm font-black tabular-nums">{dayDate.getDate()}</span>
-                            <span className="text-[8px] opacity-75">{dayTasks.length ? `${doneTasks}/${dayTasks.length}` : isToday ? (isEn ? 'Today' : 'اليوم') : '—'}</span>
+                            <span className="text-[11px] opacity-90">{dayTasks.length ? `${doneTasks}/${dayTasks.length}` : isToday ? (isEn ? 'Today' : 'اليوم') : '—'}</span>
                           </button>
                         );
                       })}
@@ -1482,11 +1460,13 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     return (
                       <div className="space-y-3">
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] text-white/85">
-                            <span>{isEn ? 'Daily progress' : 'نسبة إنجاز اليوم'}</span>
-                            <span className="font-black tabular-nums">
-                              {completedCount}/{childTasks.length} · {progress}%
-                            </span>
+                          <div className="flex items-center justify-between text-[11px] text-white/85">
+                            <span>{childTasks.length === 0 ? (isEn ? 'No tasks on this day yet' : 'لسه مفيش مهام في اليوم ده') : completedCount === childTasks.length ? (isEn ? 'All done for this day 💚' : 'خلصتوا مهام اليوم ده، برافو 💚') : (isEn ? 'Done so far' : 'اللي خلص لحد دلوقتي')}</span>
+                            {childTasks.length > 0 && (
+                              <span className="font-black tabular-nums">
+                                {completedCount}/{childTasks.length}
+                              </span>
+                            )}
                           </div>
                           <div className="h-2 overflow-hidden rounded-full bg-white/15">
                             <div
@@ -1496,47 +1476,66 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                           </div>
                         </div>
 
-                        <section
+                        <div
                           data-testid="command-center-weekly-summary"
-                          aria-label={isEn ? 'Weekly family summary' : 'ملخص الأسبوع'}
-                          className="rounded-2xl border border-white/15 bg-slate-950/15 p-3 space-y-2.5"
+                          className="rounded-2xl border border-white/15 bg-slate-950/15"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <h3 className="text-[11px] font-black text-white">{isEn ? 'Your week at a glance' : 'أسبوع طفلكم في نظرة'}</h3>
-                              <p className="mt-0.5 text-[9px] text-white/65">{isEn ? 'A quick view of what happened and what is coming up' : 'نظرة سريعة على اللي اتعمل والمواعيد المسجلة'}</p>
-                            </div>
-                            <span className="rounded-full bg-white/10 px-2 py-1 text-[9px] font-bold text-white/80 tabular-nums">{weeklyDays[0].iso.slice(5)} — {weeklyDays[6].iso.slice(5)}</span>
-                          </div>
+                          <button
+                            type="button"
+                            aria-expanded={weeklySummaryOpen}
+                            aria-controls="command-center-weekly-summary-panel"
+                            onClick={() => setWeeklySummaryOpen((value) => !value)}
+                            className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 py-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                          >
+                            <span className="text-[13px] font-black text-white">{isEn ? 'Your week at a glance' : 'أسبوع طفلكم في نظرة'}</span>
+                            <span className="flex shrink-0 items-center gap-2">
+                              <span className="rounded-full bg-white/10 px-2 py-1 text-xs font-bold text-white/90 tabular-nums">{weeklyDays[0].iso.slice(5)} — {weeklyDays[6].iso.slice(5)}</span>
+                              <span className="text-xs font-bold text-white/85">{weeklySummaryOpen ? (isEn ? 'Hide' : 'إخفاء') : (isEn ? 'Show' : 'عرض')}</span>
+                              <span className={`text-white/70 transition-transform ${weeklySummaryOpen ? 'rotate-180' : ''}`} aria-hidden="true">⌄</span>
+                            </span>
+                          </button>
+                          {weeklySummaryOpen && (
+                          <section
+                            id="command-center-weekly-summary-panel"
+                            aria-label={isEn ? 'Weekly family summary' : 'ملخص الأسبوع'}
+                            className="space-y-2.5 border-t border-white/10 p-3"
+                          >
                           <div className="grid grid-cols-3 gap-2">
-                            <div className="rounded-xl bg-white/[0.08] p-2">
-                              <div className="text-[9px] text-white/65">{isEn ? 'Tasks done' : 'مهام اتعملت'}</div>
-                              <div className="mt-1 text-lg font-black leading-none text-white tabular-nums">{weeklyCompletedCount}<span className="mx-1 text-[10px] font-semibold text-white/55">/ {weeklyTaskInstances.length}</span></div>
-                              <div className="mt-1 text-[8px] text-white/55">{weeklyTaskInstances.length ? `${Math.round((weeklyCompletedCount / weeklyTaskInstances.length) * 100)}% ${isEn ? 'complete' : 'إنجاز'}` : (isEn ? 'No tasks planned' : 'مفيش مهام مجدولة')}</div>
+                            <div className="min-w-0 break-words rounded-xl bg-white/[0.08] p-2">
+                              <div className="text-xs font-bold text-white/85">{isEn ? 'Tasks done' : 'مهام اتعملت'}</div>
+                              <div className="mt-1 text-lg font-black leading-none text-white tabular-nums">{weeklyCompletedCount}<span className="mx-1 text-[11px] font-semibold text-white/75">/ {weeklyTaskInstances.length}</span></div>
+                              <div className="mt-1 text-[11px] text-white/75">{weeklyTaskInstances.length ? `${Math.round((weeklyCompletedCount / weeklyTaskInstances.length) * 100)}% ${isEn ? 'complete' : 'إنجاز'}` : (isEn ? 'No tasks planned' : 'مفيش مهام مجدولة')}</div>
                             </div>
-                            <div className="rounded-xl bg-white/[0.08] p-2">
-                              <div className="text-[9px] text-white/65">{isEn ? 'Appointments' : 'مواعيد'}</div>
+                            <div className="min-w-0 break-words rounded-xl bg-white/[0.08] p-2">
+                              <div className="text-xs font-bold text-white/85">{isEn ? 'Appointments' : 'مواعيد'}</div>
                               <div className="mt-1 text-lg font-black leading-none text-white tabular-nums">{weeklyEventCount}</div>
-                              <div className="mt-1 text-[8px] text-white/55">{isEn ? 'Family calendar' : 'في تقويم الأسرة'}</div>
+                              <div className="mt-1 text-[11px] text-white/75">{isEn ? 'Family calendar' : 'في تقويم الأسرة'}</div>
                             </div>
-                            <div className="rounded-xl bg-white/[0.08] p-2">
-                              <div className="text-[9px] text-white/65">{isEn ? 'Child records' : 'تسجيلات الطفل'}</div>
+                            <div className="min-w-0 break-words rounded-xl bg-white/[0.08] p-2">
+                              <div className="text-xs font-bold text-white/85">{isEn ? 'Child records' : 'تسجيلات الطفل'}</div>
                               <div className="mt-1 text-lg font-black leading-none text-white tabular-nums">{weeklyRecordCount === null ? '—' : weeklyRecordCount}</div>
-                              <div className="mt-1 text-[8px] text-white/55">{weeklyRecordCount === null ? (isEn ? 'Available for recent weeks' : 'متاحة للأسابيع الأخيرة') : (isEn ? 'Saved moments & care' : 'لحظات ومتابعات محفوظة')}</div>
+                              <div className="mt-1 text-[11px] text-white/75">{weeklyRecordCount === null ? (isEn ? 'Available for recent weeks' : 'متاحة للأسابيع الأخيرة') : (isEn ? 'Saved moments & care' : 'لحظات ومتابعات محفوظة')}</div>
                             </div>
                           </div>
                           <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-                            <span className="text-[9px] text-white/65">{isEn ? 'Still to do this week' : 'لسه متبقي خلال الأسبوع'}</span>
-                            <strong className="text-[11px] font-black text-white tabular-nums">{weeklyTaskInstances.length - weeklyCompletedCount}</strong>
+                            <span className="text-xs text-white/85">{isEn ? 'Still to do this week' : 'لسه متبقي خلال الأسبوع'}</span>
+                            <strong className="text-xs font-black text-white tabular-nums">{weeklyTaskInstances.length - weeklyCompletedCount}</strong>
                           </div>
-                        </section>
+                          {weeklyTaskInstances.length === 0 && (
+                            <button type="button" onClick={openQuickAddTask} className={`min-h-11 w-full rounded-xl px-3 text-[13px] font-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${activeKidVisual.accentButtonClass}`}>
+                              {isEn ? '+ Add the first task' : '+ إضافة أول مهمة'}
+                            </button>
+                          )}
+                          </section>
+                          )}
+                        </div>
 
                         <details className="group rounded-xl border border-white/10 bg-white/[0.05]">
                           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-[11px] font-bold text-white/85 [&::-webkit-details-marker]:hidden"><span>{isEn ? 'More filters' : 'تصفية متقدمة'}</span><span className="text-white/60 transition-transform group-open:rotate-180" aria-hidden="true">⌄</span></summary>
                           <div className="grid grid-cols-1 gap-2 border-t border-white/10 p-2 sm:grid-cols-3">
-                            <select aria-label={isEn ? 'Filter by task scope' : 'تصفية حسب الطفل أو المشترك'} value={plannerScope} onChange={(event) => setPlannerScope(event.target.value as 'all' | 'child' | 'shared')} className={`min-h-11 rounded-lg border border-white/15 ${activeKidVisual.selectBgClass} px-2.5 text-[11px] font-bold text-white outline-none`}><option value="all">{isEn ? `${activeKidName} + Shared` : `مهام ${activeKidName} والمشتركة`}</option><option value="child">{isEn ? `${activeKidName} only` : `مهام ${activeKidName} فقط`}</option><option value="shared">{isEn ? 'Shared family tasks' : 'المهام المشتركة للأسرة'}</option></select>
-                            <select aria-label={isEn ? 'Filter by parent' : 'تصفية حسب المسؤول'} value={plannerOwner} onChange={(event) => setPlannerOwner(event.target.value as 'all' | 'الأم' | 'الأب' | 'مشترك')} className={`min-h-11 rounded-lg border border-white/15 ${activeKidVisual.selectBgClass} px-2.5 text-[11px] font-bold text-white outline-none`}><option value="all">{isEn ? 'All responsible' : 'كل المسؤولين'}</option><option value="الأم">{isEn ? 'Mother' : 'الأم'}</option><option value="الأب">{isEn ? 'Father' : 'الأب'}</option><option value="مشترك">{isEn ? 'Shared' : 'مشترك'}</option></select>
-                            <select aria-label={isEn ? 'Filter by category' : 'تصفية حسب التصنيف'} value={plannerCategory} onChange={(event) => setPlannerCategory(event.target.value)} className={`min-h-11 rounded-lg border border-white/15 ${activeKidVisual.selectBgClass} px-2.5 text-[11px] font-bold text-white outline-none`}><option value="all">{isEn ? 'All categories' : 'كل التصنيفات'}</option><option value="روتين يومي">{isEn ? 'Daily routine' : 'روتين يومي'}</option><option value="الأكل والتغذية">{isEn ? 'Food & nutrition' : 'الأكل والتغذية'}</option><option value="النوم والراحة">{isEn ? 'Sleep & rest' : 'النوم والراحة'}</option><option value="التعليم والتعلم">{isEn ? 'Learning' : 'التعليم والتعلم'}</option><option value="الرياضة والحركة">{isEn ? 'Sports & movement' : 'الرياضة والحركة'}</option><option value="الصحة والمتابعة">{isEn ? 'Health' : 'الصحة والمتابعة'}</option><option value="الصلاة والقيم">{isEn ? 'Prayer & values' : 'الصلاة والقيم'}</option><option value="مواعيد وأنشطة">{isEn ? 'Appointments & activities' : 'المواعيد والأنشطة'}</option></select>
+                            <select aria-label={isEn ? 'Filter by task scope' : 'تصفية حسب الطفل أو المشترك'} value={plannerScope} onChange={(event) => setPlannerScope(event.target.value as 'all' | 'child' | 'shared')} className={`min-h-11 rounded-lg border border-white/15 ${activeKidVisual.selectBgClass} px-2.5 text-[11px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}><option value="all">{isEn ? `${activeKidName} + Shared` : `مهام ${activeKidName} والمشتركة`}</option><option value="child">{isEn ? `${activeKidName} only` : `مهام ${activeKidName} فقط`}</option><option value="shared">{isEn ? 'Shared family tasks' : 'المهام المشتركة للأسرة'}</option></select>
+                            <select aria-label={isEn ? 'Filter by parent' : 'تصفية حسب المسؤول'} value={plannerOwner} onChange={(event) => setPlannerOwner(event.target.value as 'all' | 'الأم' | 'الأب' | 'مشترك')} className={`min-h-11 rounded-lg border border-white/15 ${activeKidVisual.selectBgClass} px-2.5 text-[11px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}><option value="all">{isEn ? 'All responsible' : 'كل المسؤولين'}</option><option value="الأم">{isEn ? 'Mother' : 'الأم'}</option><option value="الأب">{isEn ? 'Father' : 'الأب'}</option><option value="مشترك">{isEn ? 'Shared' : 'مشترك'}</option></select>
+                            <select aria-label={isEn ? 'Filter by category' : 'تصفية حسب التصنيف'} value={plannerCategory} onChange={(event) => setPlannerCategory(event.target.value)} className={`min-h-11 rounded-lg border border-white/15 ${activeKidVisual.selectBgClass} px-2.5 text-[11px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400`}><option value="all">{isEn ? 'All categories' : 'كل التصنيفات'}</option><option value="روتين يومي">{isEn ? 'Daily routine' : 'روتين يومي'}</option><option value="الأكل والتغذية">{isEn ? 'Food & nutrition' : 'الأكل والتغذية'}</option><option value="النوم والراحة">{isEn ? 'Sleep & rest' : 'النوم والراحة'}</option><option value="التعليم والتعلم">{isEn ? 'Learning' : 'التعليم والتعلم'}</option><option value="الرياضة والحركة">{isEn ? 'Sports & movement' : 'الرياضة والحركة'}</option><option value="الصحة والمتابعة">{isEn ? 'Health' : 'الصحة والمتابعة'}</option><option value="الصلاة والقيم">{isEn ? 'Prayer & values' : 'الصلاة والقيم'}</option><option value="مواعيد وأنشطة">{isEn ? 'Appointments & activities' : 'المواعيد والأنشطة'}</option></select>
                           </div>
                         </details>
 
@@ -1559,7 +1558,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                               type="button"
                               aria-pressed={taskView === filter.id}
                               onClick={() => setTaskView(filter.id)}
-                              className={`min-h-11 shrink-0 rounded-xl border px-3 text-[10px] font-bold transition cursor-pointer ${
+                              className={`min-h-11 shrink-0 rounded-xl border px-3 text-[11px] font-bold transition cursor-pointer ${
                                 taskView === filter.id
                                   ? activeKidVisual.activePillClass
                                   : 'border-white/15 bg-white/5 text-white/90'
@@ -1580,7 +1579,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                               <div key={task.id} data-testid={`command-task-row-${task.id}`} className="rounded-xl border border-white/10 bg-white/[0.07] p-3">
                                 <div className="flex items-center gap-2.5">
                                   <button type="button" aria-label={doneOnDate ? (isEn ? 'Mark not done yet' : 'لسه ما خلصتش') : (isEn ? 'Mark done' : 'تمّت')} disabled={!onToggleRoutineTask} onClick={() => { void toggleCommandTask(task, !doneOnDate, selectedPlannerDateISO); }} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border text-sm font-black transition cursor-pointer ${doneOnDate ? 'border-emerald-300 bg-emerald-300 text-[#073F43]' : 'border-white/30 bg-white/5 text-white hover:bg-white/15'}`}>{doneOnDate ? '✓' : '○'}</button>
-                                  <div className="min-w-0 flex-1"><div className={`truncate text-[13px] font-bold ${doneOnDate ? 'text-white/55 line-through' : 'text-white'}`}>{task.name}</div><div className="mt-1 flex flex-wrap items-center gap-x-2 text-[10px] text-white/65"><span>{task.time}</span><span>· {task.owner || (isEn ? 'Shared' : 'مشترك')}</span>{task.cadence === 'weekly' && <span>· {isEn ? 'Weekly' : 'أسبوعي'}</span>}{task.cadence === 'monthly' && <span>· {isEn ? `Monthly · day ${task.dayOfMonth || 1}` : `شهري · يوم ${task.dayOfMonth || 1}`}</span>}</div></div>
+                                  <div className="min-w-0 flex-1"><div className={`break-words text-[13px] font-bold leading-snug ${doneOnDate ? 'text-white/75 line-through' : 'text-white'}`}>{task.name}</div><div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-white/80"><span>{task.time}</span><span>· {task.owner || (isEn ? 'Shared' : 'مشترك')}</span>{task.cadence === 'weekly' && <span>· {isEn ? 'Weekly' : 'أسبوعي'}</span>}{task.cadence === 'monthly' && <span>· {isEn ? `Monthly · day ${task.dayOfMonth || 1}` : `شهري · يوم ${task.dayOfMonth || 1}`}</span>}</div></div>
                                   <div className="flex shrink-0 items-center gap-1">
                                     {onEditRoutineTask && <button type="button" data-testid={`command-task-edit-btn-${task.id}`} aria-label={isEn ? 'Edit task' : 'تعديل المهمة'} title={isEn ? 'Edit' : 'تعديل'} onClick={() => { if (editingCommandTaskId === task.id) { setEditingCommandTaskId(null); setEditTaskDraft(null); } else { setEditingCommandTaskId(task.id); setConfirmDeleteTaskId(null); setEditTaskDraft({ name: task.name, time: task.time || '17:00', category: task.category || 'روتين يومي', owner: task.owner === 'الأم' || task.owner === 'الأب' ? task.owner : 'مشترك', kidId: task.kidId, cadence: task.cadence || 'daily', dayOfWeek: task.dayOfWeek ?? plannerDay, dayOfMonth: task.dayOfMonth ?? new Date().getDate() }); } }} className="grid h-11 w-11 place-items-center rounded-lg border border-white/10 bg-white/[0.06] text-sm text-white/80 hover:bg-white/15 cursor-pointer">✎</button>}
                                     {onDeleteRoutineTask && <button type="button" data-testid={`command-task-delete-btn-${task.id}`} aria-label={isEn ? 'Delete task' : 'حذف المهمة'} title={isEn ? 'Delete' : 'حذف'} onClick={() => { setConfirmDeleteTaskId(isConfirmingDelete ? null : task.id); setEditingCommandTaskId(null); }} className="grid h-11 w-11 place-items-center rounded-lg border border-rose-200/20 bg-rose-400/10 text-sm text-rose-100 hover:bg-rose-400/20 cursor-pointer">×</button>}
@@ -1607,14 +1606,14 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                                           onDeleteRoutineTask?.(task.id);
                                           setConfirmDeleteTaskId(null);
                                         }}
-                                        className="rounded-lg bg-rose-500 px-2.5 py-1 text-[10px] font-black text-white cursor-pointer"
+                                        className="min-h-11 rounded-lg bg-rose-500 px-3 text-xs font-black text-white cursor-pointer"
                                       >
                                         {isEn ? 'Yes, delete' : 'نعم، احذف'}
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => setConfirmDeleteTaskId(null)}
-                                        className="rounded-lg border border-white/20 px-2.5 py-1 text-[10px] font-bold text-white cursor-pointer"
+                                        className="min-h-11 rounded-lg border border-white/20 px-3 text-xs font-bold text-white cursor-pointer"
                                       >
                                         {isEn ? 'Cancel' : 'إلغاء'}
                                       </button>
@@ -1799,14 +1798,21 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                           })}
 
                           {visibleTasks.length === 0 && (
-                            <div className="rounded-xl border border-dashed border-white/20 p-3 text-center text-xs text-white/80">
-                              {childTasks.length === 0
-                                ? isEn
-                                  ? 'No tasks on this day yet. Start with the first one below.'
-                                  : 'لسه مفيش مهام في اليوم ده. ابدأوا بأول مهمة من تحت.'
-                                : isEn
-                                ? 'Nothing matches these choices. See everything or change a choice.'
-                                : 'مفيش مهام بالاختيارات دي. شوفوا الكل أو غيّروا اختيار.'}
+                            <div className="rounded-xl border border-dashed border-white/20 p-3 text-center">
+                              <p className="text-[13px] text-white/85">
+                                {childTasks.length === 0
+                                  ? (isEn ? 'No tasks on this day yet.' : 'لسه مفيش مهام في اليوم ده.')
+                                  : (isEn ? 'Nothing matches these choices.' : 'مفيش مهام بالاختيارات دي.')}
+                              </p>
+                              {childTasks.length === 0 ? (
+                                <button type="button" onClick={openQuickAddTask} className={`mt-2 min-h-11 rounded-xl px-4 text-[13px] font-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${activeKidVisual.accentButtonClass}`}>
+                                  {isEn ? '+ Add the first task' : '+ إضافة أول مهمة'}
+                                </button>
+                              ) : (
+                                <button type="button" onClick={() => { setTaskView('all'); setPlannerScope('all'); setPlannerOwner('all'); setPlannerCategory('all'); }} className="mt-2 min-h-11 rounded-xl border border-white/25 bg-white/10 px-4 text-[13px] font-black text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                  {isEn ? 'Show all tasks' : 'شوفوا كل المهام'}
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1814,9 +1820,26 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     );
                   })()}
 
-                  {/* Quick Add Task Form */}
+                  {/* Quick Add Task — the button always stays visible; only the form folds. */}
+                  <div className="rounded-xl border border-white/10 bg-white/[0.05]">
+                    <button
+                      type="button"
+                      data-testid="command-center-add-task-toggle"
+                      aria-expanded={quickAddTaskOpen}
+                      aria-controls="command-center-add-task-form"
+                      onClick={() => setQuickAddTaskOpen((value) => !value)}
+                      className={`flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-4 text-sm font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${activeKidVisual.accentButtonClass}`}
+                    >
+                      <span>{isEn ? '+ Add a task' : '+ إضافة مهمة'}</span>
+                      <span className="flex items-center gap-1.5 text-xs font-bold">
+                        {quickAddTaskOpen ? (isEn ? 'Hide' : 'إخفاء') : (isEn ? 'Show' : 'عرض')}
+                        <span className={`transition-transform ${quickAddTaskOpen ? 'rotate-180' : ''}`} aria-hidden="true">⌄</span>
+                      </span>
+                    </button>
+                  {quickAddTaskOpen && (
                   <form
-                    className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1"
+                    id="command-center-add-task-form"
+                    className="grid grid-cols-1 gap-2 sm:grid-cols-2 border-t border-white/10 p-2"
                     onSubmit={(event) => {
                       event.preventDefault();
                       const name = quickTaskName.trim();
@@ -1836,25 +1859,26 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     }}
                   >
                     <input
+                      ref={quickTaskNameRef}
                       value={quickTaskName}
                       onChange={(event) => setQuickTaskName(event.target.value)}
                       maxLength={90}
                       placeholder={isEn ? 'Add a task for today…' : 'أضيفوا مهمة لليوم…'}
                       aria-label={isEn ? 'New task' : 'مهمة جديدة'}
-                      className="min-h-11 min-w-0 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                      className="min-h-11 min-w-0 rounded-xl border border-white/15 bg-white px-3 text-sm font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] placeholder:text-slate-400"
                     />
                     <input
                       type="time"
                       aria-label={isEn ? 'Task time' : 'ميعاد المهمة'}
                       value={quickTaskTime}
                       onChange={(event) => setQuickTaskTime(event.target.value)}
-                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none"
+                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                     />
                     <select
                       aria-label={isEn ? 'Task category' : 'نوع المهمة'}
                       value={quickTaskCategory}
                       onChange={(event) => setQuickTaskCategory(event.target.value)}
-                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none"
+                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                     >
                       <option value="روتين يومي">{isEn ? 'Daily routine' : 'روتين يومي'}</option>
                       <option value="الأكل والتغذية">{isEn ? 'Food & nutrition' : 'الأكل والتغذية'}</option>
@@ -1871,7 +1895,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       onChange={(event) =>
                         setQuickTaskOwner(event.target.value as 'الأم' | 'الأب' | 'مشترك')
                       }
-                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none"
+                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                     >
                       <option value="مشترك">{isEn ? 'Shared' : 'مشترك بين الأب والأم'}</option>
                       <option value="الأم">{isEn ? 'Mother' : 'الأم'}</option>
@@ -1883,7 +1907,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       onChange={(event) =>
                         setQuickTaskScope(event.target.value as 'child' | 'shared')
                       }
-                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none"
+                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                     >
                       <option value="child">
                         {isEn ? `For ${activeKidName}` : `خاصة بـ ${activeKidName}`}
@@ -1900,7 +1924,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                           event.target.value as 'daily' | 'weekly' | 'monthly'
                         )
                       }
-                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none"
+                      className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                     >
                       <option value="daily">{isEn ? 'Every day' : 'كل يوم'}</option>
                       <option value="weekly">{isEn ? 'Every week' : 'كل أسبوع'}</option>
@@ -1911,7 +1935,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                         aria-label={isEn ? 'Scheduled weekday' : 'يوم تنفيذ المهمة'}
                         value={quickTaskDay}
                         onChange={(event) => setQuickTaskDay(Number(event.target.value))}
-                        className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none"
+                        className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                       >
                         {(isEn
                           ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -1935,7 +1959,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                             Math.max(1, Math.min(31, Number(event.target.value) || 1))
                           )
                         }
-                        className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 outline-none"
+                        className="min-h-11 rounded-xl border border-white/15 bg-white px-3 text-xs font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                       />
                     )}
                     <button
@@ -1948,29 +1972,10 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       {isEn ? '+ Add a task' : '+ إضافة مهمة'}
                     </button>
                   </form>
+                  )}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('calendar')}
-                    className="min-h-11 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/15 cursor-pointer"
-                  >
-                    📅 {isEn ? 'Calendar & appointments' : 'التقويم والمواعيد'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenAccordions((prev) => ({ ...prev, quickTrack: true }));
-                      window.setTimeout(() => {
-                        document.getElementById('home-one-handed-quick-pulse')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }, 120);
-                    }}
-                    className="min-h-11 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/15 cursor-pointer"
-                  >
-                    ✍️ {isEn ? 'Log a moment' : 'سجّل لحظة من يومه'}
-                  </button>
-                </div>
               </>
             )}
           </section>
@@ -1987,24 +1992,19 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
       />
 
       {/* Family wishes & needs — real family state only, in the existing home identity. */}
-      <section data-testid="home-family-needs" dir={isEn ? 'ltr' : 'rtl'} className="rounded-3xl border border-teal-500/20 bg-gradient-to-br from-white via-teal-50/35 to-sky-50/50 p-4 shadow-[0_10px_28px_-22px_rgba(13,148,136,.38)] dark:from-[#101D26] dark:via-[#10252C] dark:to-[#142430] dark:border-[#24505A] sm:p-5">
+      <section data-testid="home-family-needs" dir={isEn ? 'ltr' : 'rtl'} className="rounded-[22px] border border-teal-500/20 bg-gradient-to-br from-white via-teal-50/35 to-sky-50/50 p-4 shadow-[0_10px_28px_-22px_rgba(13,148,136,.38)] dark:from-[#101D26] dark:via-[#10252C] dark:to-[#142430] dark:border-[#24505A] sm:p-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-base font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Family wishes & needs' : 'أمنيات واحتياجات الأسرة'}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#A8B6C4]">{isEn ? 'Review what you chose before, or continue in the store and come back to your child’s day.' : 'راجعوا اللي اخترتوه قبل كده، أو كمّلوا من المتجر وارجعوا ليوم طفلكم.'}</p>
-          </div>
-          <span className="rounded-full border border-teal-500/20 bg-white/75 px-3 py-1 text-[10px] font-bold text-teal-800 dark:bg-white/5 dark:text-teal-200">{activeKidName}</span>
+          <h2 className="text-base font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Family wishes & needs' : 'أمنيات واحتياجات الأسرة'}</h2>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button type="button" onClick={() => navigateTo('wishes')} className="min-h-11 rounded-xl border border-rose-200/80 bg-white/85 px-3 py-2 text-xs font-extrabold text-rose-800 transition hover:-translate-y-0.5 dark:border-rose-300/15 dark:bg-[#14232D] dark:text-rose-200">
             🎁 {state.wishes.filter((wish) => Number(wish.kid) === activeKidId).length > 0 ? (isEn ? `${activeKidName}’s wishes • ${state.wishes.filter((wish) => Number(wish.kid) === activeKidId).length}` : `أمنيات ${activeKidName} • ${state.wishes.filter((wish) => Number(wish.kid) === activeKidId).length}`) : (isEn ? `Add a wish for ${activeKidName}` : `أضيفوا أمنية لـ ${activeKidName}`)}
           </button>
-          <button type="button" onClick={() => navigateTo('services')} className="min-h-11 rounded-xl border border-teal-500/25 bg-white/85 px-3 py-2 text-xs font-extrabold text-teal-800 transition hover:-translate-y-0.5 dark:bg-[#14232D] dark:text-teal-200">
-            🛒 {cartItemCount > 0 ? (isEn ? `Review family cart • ${cartItemCount}` : `راجعوا سلة الأسرة • ${cartItemCount}`) : (isEn ? 'Family cart is empty' : 'سلة الأسرة فاضية')}
-          </button>
-          <button type="button" onClick={() => navigateTo('services')} className="min-h-11 rounded-xl bg-[#0D9488] px-3 py-2 text-xs font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#0F766E]">
-            🛍️ {isEn ? 'Browse family needs' : 'شوفوا احتياجات الأسرة'}
-          </button>
+          {cartItemCount > 0 && (
+            <button type="button" onClick={() => navigateTo('services')} className="min-h-11 rounded-xl border border-teal-500/25 bg-white/85 px-3 py-2 text-xs font-extrabold text-teal-800 transition hover:-translate-y-0.5 dark:bg-[#14232D] dark:text-teal-200">
+              🛒 {isEn ? `Review family cart • ${cartItemCount}` : `راجعوا سلة الأسرة • ${cartItemCount}`}
+            </button>
+          )}
         </div>
       </section>
 
@@ -2013,30 +2013,23 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
         data-testid="home-daily-action-feed"
         aria-labelledby="home-daily-action-feed-title"
         dir={isEn ? 'ltr' : 'rtl'}
-        className="overflow-hidden rounded-3xl border border-teal-500/20 bg-gradient-to-br from-white via-teal-50/35 to-sky-50/50 p-4 shadow-[0_10px_28px_-22px_rgba(13,148,136,.38)] dark:from-[#101D26] dark:via-[#10252C] dark:to-[#142430] dark:border-[#24505A] sm:p-5"
+        className="overflow-hidden rounded-[22px] border border-teal-500/20 bg-gradient-to-br from-white via-teal-50/35 to-sky-50/50 p-4 shadow-[0_10px_28px_-22px_rgba(13,148,136,.38)] dark:from-[#101D26] dark:via-[#10252C] dark:to-[#142430] dark:border-[#24505A] sm:p-5"
       >
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <span className="text-[10px] font-extrabold tracking-wide text-teal-700 dark:text-teal-300">
-              {isEn ? 'SMALL STEPS, REAL IMPACT' : 'خطوات بسيطة.. أثرها كبير'}
-            </span>
-            <h2 id="home-daily-action-feed-title" className="mt-1 text-base font-black text-[var(--color-text)] dark:text-white">
+            <h2 id="home-daily-action-feed-title" className="text-base font-black text-[var(--color-text)] dark:text-white">
               {isEn ? 'A useful idea for your family today' : 'أفكار عملية لأسرتكم النهارده'}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#A8B6C4]">
               {isEn ? 'Choose one idea. You can turn it into a plan or explore the related area.' : 'مش مطلوب تعملوا كل حاجة؛ اختاروا فكرة واحدة تناسب يومكم.'}
             </p>
           </div>
-          <span className="rounded-full border border-teal-500/20 bg-white/75 px-3 py-1 text-[10px] font-bold text-teal-800 dark:bg-white/5 dark:text-teal-200">
-            {isEn ? 'For the whole family' : 'للأسرة كلها'}
-          </span>
         </div>
 
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           <article className="flex min-w-0 flex-col rounded-2xl border border-rose-200/70 bg-white/85 p-3.5 dark:border-rose-300/15 dark:bg-[#14232D]">
             <div className="flex items-center gap-2">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-500/10 text-lg">💗</span>
-              <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-200">{isEn ? 'PARENTING & CONNECTION' : 'التربية والتواصل'}</span>
             </div>
             <h3 className="mt-3 text-sm font-black leading-snug text-[var(--color-text)] dark:text-white">
               {isEn ? dailyCompassWisdom.titleEn : dailyCompassWisdom.titleAr}
@@ -2064,7 +2057,6 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
           <article className="flex min-w-0 flex-col rounded-2xl border border-sky-200/70 bg-white/85 p-3.5 dark:border-sky-300/15 dark:bg-[#14232D]">
             <div className="flex items-center gap-2">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-500/10 text-lg">📚</span>
-              <span className="text-[10px] font-extrabold text-sky-800 dark:text-sky-200">{isEn ? 'LEARNING & DISCOVERY' : 'التعلم والاكتشاف'}</span>
             </div>
             <h3 className="mt-3 text-sm font-black leading-snug text-[var(--color-text)] dark:text-white">
               {isEn ? `Discover something new with ${activeKidName}` : `اكتشفوا حاجة جديدة مع ${activeKidName}`}
@@ -2091,7 +2083,6 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
           <article className="flex min-w-0 flex-col rounded-2xl border border-emerald-200/70 bg-white/85 p-3.5 dark:border-emerald-300/15 dark:bg-[#14232D]">
             <div className="flex items-center gap-2">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/10 text-lg">⚽</span>
-              <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-200">{isEn ? 'MOVEMENT & PLAY' : 'الحركة واللعب'}</span>
             </div>
             <h3 className="mt-3 text-sm font-black leading-snug text-[var(--color-text)] dark:text-white">
               {isEn ? currentSport.titleEn : currentSport.titleAr}
@@ -2165,7 +2156,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
               const pulse = quickPulseByKid[activeKidId] || {
                 sleepLogged: false,
                 mealLogged: false,
-                moodEmoji: '😊',
+                moodEmoji: '',
                 careLogged: false,
               };
               const sleepActionKey = `${activeKidId}:sleep`;
@@ -2174,23 +2165,8 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
               const isSleepSaving = Boolean(savingDashboardActions[sleepActionKey]);
               const isMealSaving = Boolean(savingDashboardActions[mealActionKey]);
               const isCareSaving = Boolean(savingDashboardActions[careActionKey]);
-              const loggedCount = Number(pulse.sleepLogged) + Number(pulse.mealLogged) + Number(pulse.careLogged);
-              const progressPercent = Math.round((loggedCount / 3) * 100);
               return (
                 <>
-                  <div className="col-span-2 sm:col-span-4 rounded-2xl border border-teal-500/20 bg-gradient-to-r from-teal-50 to-sky-50 dark:from-[#142B35] dark:to-[#142430] p-3.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? activeKidName + '’s daily log' : 'إيه اللي سجلتوه النهارده لـ ' + activeKidName}</p>
-                        <p className="mt-1 text-[10px] font-semibold text-[var(--color-muted)]">{isEn ? 'Saved sleep, meal and care entries appear in the child profile.' : 'التسجيلات اللي بتحفظوها هتلاقوها في ملف طفلكم.'}</p>
-                      </div>
-                      <span className="shrink-0 rounded-xl bg-white/80 dark:bg-[#0B131A] px-3 py-2 text-xs font-black tabular-nums text-teal-800 dark:text-teal-200">{loggedCount}/3</span>
-                    </div>
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/80 dark:bg-[#0B131A]">
-                      <div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-sky-500 transition-all duration-500" style={{ width: progressPercent + '%' }} />
-                    </div>
-                    <p className="mt-1.5 text-[9px] font-bold text-[var(--color-muted)]">{progressPercent === 100 ? (isEn ? 'Daily essentials completed' : 'اكتملت أساسيات تسجيل اليوم') : (isEn ? 'Complete the three essentials when they happen.' : 'سجّلوا اللي حصل وقت ما تحبوا، ومش لازم تسجلوا كل حاجة.')}</p>
-                  </div>
                   <button
                     type="button"
                     data-testid="quick-pulse-sleep-btn"
@@ -2198,7 +2174,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     onClick={() => {
                       void runDashboardSave(sleepActionKey, 'sleep_log', 'تسجيل النوم أو القيلولة', {}, () => {
                         setQuickPulseByKid((prev) => {
-                          const current = prev[activeKidId] || { sleepLogged: false, mealLogged: false, moodEmoji: '😊', careLogged: false };
+                          const current = prev[activeKidId] || { sleepLogged: false, mealLogged: false, moodEmoji: '', careLogged: false };
                           return { ...prev, [activeKidId]: { ...current, sleepLogged: true } };
                         });
                         onShowToast?.(isEn ? `🌙 ${activeKidName}’s sleep is saved ✓` : `🌙 اتسجل نوم ${activeKidName} ✓`);
@@ -2206,7 +2182,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     }}
                     className={`min-h-[48px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-xs font-extrabold transition-all active:scale-95 cursor-pointer disabled:cursor-wait disabled:opacity-60 ${
                       pulse.sleepLogged
-                        ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-900 dark:text-indigo-200'
+                        ? 'border-sky-500/40 bg-sky-500/15 text-sky-900 dark:text-sky-200'
                         : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/40 dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC]'
                     }`}
                   >
@@ -2224,7 +2200,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     onClick={() => {
                       void runDashboardSave(mealActionKey, 'nutrition', 'تسجيل وجبة أو رضعة', { dashboardKind: 'meal' }, () => {
                         setQuickPulseByKid((prev) => {
-                          const current = prev[activeKidId] || { sleepLogged: false, mealLogged: false, moodEmoji: '😊', careLogged: false };
+                          const current = prev[activeKidId] || { sleepLogged: false, mealLogged: false, moodEmoji: '', careLogged: false };
                           return { ...prev, [activeKidId]: { ...current, mealLogged: true } };
                         });
                         onShowToast?.(isEn ? `🥣 ${activeKidName}’s meal is saved ✓` : `🥣 اتسجلت وجبة ${activeKidName} ✓`);
@@ -2250,7 +2226,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     className="min-h-[48px] px-3.5 py-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/12 text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 text-xs font-extrabold transition-all active:scale-95 cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-1.5">
-                      <span>{pulse.moodEmoji}</span>
+                      <span aria-hidden="true">{pulse.moodEmoji || '💛'}</span>
                       <span>{isEn ? 'Emotional check-in' : 'حاسس بإيه؟'}</span>
                     </span>
                     <span className="text-[11px] font-black">↗</span>
@@ -2263,7 +2239,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     onClick={() => {
                       void runDashboardSave(careActionKey, 'other', 'تسجيل الرعاية اليومية', { dashboardKind: 'care' }, () => {
                         setQuickPulseByKid((prev) => {
-                          const current = prev[activeKidId] || { sleepLogged: false, mealLogged: false, moodEmoji: '😊', careLogged: false };
+                          const current = prev[activeKidId] || { sleepLogged: false, mealLogged: false, moodEmoji: '', careLogged: false };
                           return { ...prev, [activeKidId]: { ...current, careLogged: true } };
                         });
                         onShowToast?.(isEn ? `🩺 ${activeKidName}’s care is saved ✓` : `🩺 اتسجلت رعاية ${activeKidName} ✓`);
@@ -2287,11 +2263,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
           </div>
           <section data-testid="child-recent-activity" className="rounded-2xl border border-white/60 dark:border-[#294352] bg-gradient-to-br from-slate-50 to-white dark:from-[#132631] dark:to-[#101D26] p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Recent moments' : 'آخر الحاجات اللي سجلتوها'}</h3>
-                <p className="mt-0.5 text-[11px] text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'A small timeline that grows with your child.' : 'كل تسجيل بيضيف جزء جديد لحكاية طفلك.'}</p>
-              </div>
-              <span className="rounded-full bg-teal-500/10 px-2.5 py-1 text-[10px] font-black text-teal-800 dark:text-teal-200">{activeKidRecentRecords.length} {isEn ? 'records' : 'تسجيل'}</span>
+              <h3 className="text-sm font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Recent moments' : 'آخر الحاجات اللي سجلتوها'}</h3>
             </div>
             {activeKidRecentRecords.length > 0 ? (
               <div className="space-y-2">
@@ -2318,11 +2290,11 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-500/10 text-lg">{label.icon}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="text-[10px] font-extrabold text-teal-800 dark:text-teal-200">{isEn ? label.en : label.ar}</span>
-                          <time dateTime={record.occurred_at} className="text-[10px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">{new Date(record.occurred_at).toLocaleDateString(isEn ? 'en' : 'ar', { day: 'numeric', month: 'short' })}</time>
+                          <span className="text-[11px] font-extrabold text-teal-800 dark:text-teal-200">{isEn ? label.en : label.ar}</span>
+                          <time dateTime={record.occurred_at} className="text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">{new Date(record.occurred_at).toLocaleDateString(isEn ? 'en' : 'ar', { day: 'numeric', month: 'short' })}</time>
                         </div>
-                        <p className="mt-0.5 truncate text-xs font-bold text-[var(--color-text)] dark:text-[#F8FAFC]">{record.title}</p>
-                        {record.notes ? <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{record.notes}</p> : null}
+                        <p className="mt-0.5 break-words text-xs font-bold leading-snug text-[var(--color-text)] dark:text-[#F8FAFC]">{record.title}</p>
+                        {record.notes ? <p className="mt-0.5 break-words text-[11px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{record.notes}</p> : null}
                       </div>
                     </div>
                   );
@@ -2331,8 +2303,8 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             ) : (
               <div className="rounded-xl border border-dashed border-teal-500/30 bg-teal-500/5 px-3 py-4 text-center">
                 <span className="text-2xl" aria-hidden="true">🌱</span>
-                <p className="mt-1 text-xs font-bold text-[var(--color-text)] dark:text-white">{isEn ? 'Your child’s story starts with a small moment.' : 'حكاية طفلك بتبدأ بتفصيلة صغيرة.'}</p>
-                <p className="mt-1 text-[11px] text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'Save sleep, food, feelings or a new skill to build a useful history.' : 'سجّل النوم أو الأكل أو المشاعر أو مهارة جديدة علشان يبقى عندكم سجل مفيد مع الوقت.'}</p>
+                <p className="mt-1 text-xs font-bold text-[var(--color-text)] dark:text-white">{isEn ? 'Nothing logged here yet' : 'لسه مفيش حاجات متسجلة هنا'}</p>
+                <p className="mt-1 text-[11px] text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'Log sleep, food or feelings above — one small step is enough.' : 'سجّلوا النوم أو الأكل أو المشاعر من فوق، خطوة واحدة تكفي.'}</p>
               </div>
             )}
             <button type="button" onClick={() => navigateTo('children')} className="min-h-11 w-full rounded-xl border border-teal-500/25 bg-teal-500/8 px-3 py-2 text-xs font-black text-teal-800 dark:text-teal-200 hover:bg-teal-500/15">
@@ -2415,7 +2387,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
         iconEmoji="🧭"
         iconBgClass="bg-teal-500/15 text-[#0d9488] dark:text-[#2DD4BF]"
         title={isEn ? 'One idea for today' : 'فكرة النهاردة'}
-        subtitle={isEn ? dailyCompassWisdom.titleEn : dailyCompassWisdom.titleAr}
+        subtitle={isEn ? 'A small thought for today, whenever you are ready.' : 'فكرة صغيرة لليوم، وقت ما تكونوا جاهزين.'}
         badgeText={isEn ? dailyCompassWisdom.badgeEn : dailyCompassWisdom.badgeAr}
         isOpen={Boolean(openAccordions.dailyWisdom)}
         onToggle={() => toggleAccordion('dailyWisdom')}
@@ -2557,7 +2529,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                           key={slot.id}
                           type="button"
                           onClick={() => setSelectedMealSlot(slot.id)}
-                          className={`min-h-[44px] py-1.5 px-2 rounded-xl text-[10.5px] font-extrabold border transition-all cursor-pointer ${
+                          className={`min-h-[44px] py-1.5 px-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
                             active
                               ? 'bg-[#0d9488] text-white border-[#0d9488] shadow-2xs'
                               : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -2682,7 +2654,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                           key={act.id}
                           type="button"
                           onClick={() => setSelectedSportSlot(act.id)}
-                          className={`min-h-[44px] py-1.5 px-2 rounded-xl text-[10.5px] font-extrabold border transition-all cursor-pointer ${
+                          className={`min-h-[44px] py-1.5 px-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
                             active
                               ? 'bg-[#0d9488] text-white border-[#0d9488] shadow-2xs'
                               : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -2846,7 +2818,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
               const current = previous[kidId] || {
                 sleepLogged: false,
                 mealLogged: false,
-                moodEmoji: '😊',
+                moodEmoji: '',
                 careLogged: false,
               };
               return { ...previous, [kidId]: { ...current, moodEmoji: mood.emoji } };
@@ -2982,7 +2954,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             data-testid="illustrated-stories-coming-soon"
             aria-label={isEn ? 'Personalized bedtime story' : 'حدوتة مخصصة قبل النوم'}
             dir={isEn ? 'ltr' : 'rtl'}
-            className="group relative isolate min-h-[190px] overflow-hidden rounded-3xl bg-[#211B35] text-white shadow-lg"
+            className="group relative isolate min-h-[190px] overflow-hidden rounded-3xl bg-[#0B2A33] text-white shadow-lg"
           >
             <img
               src="https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=1200&q=85"
@@ -2991,15 +2963,15 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
               decoding="async"
               className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
-            <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#171329]/95 via-[#211B35]/75 to-[#211B35]/20" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#071E26]/95 via-[#0B2A33]/75 to-[#0B2A33]/20" />
             <div className="flex min-h-[190px] max-w-xl flex-col items-start justify-center gap-2.5 p-5">
-              <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-black text-violet-100">{isEn ? 'A STORY FOR TONIGHT' : 'حدوتة الليلة'}</span>
+              <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-black text-teal-100">{isEn ? 'A STORY FOR TONIGHT' : 'حدوتة الليلة'}</span>
               <h3 className="text-lg font-black leading-snug">{isEn ? 'Make your child the hero of a new bedtime story' : 'خلّي طفلك بطل حدوتة جديدة باسمه'}</h3>
               <p className="text-xs leading-6 text-white/80">{isEn ? 'Choose a theme, create a family story and listen together.' : 'اختاروا الفكرة، ألّفوا حدوتة باسم طفلكم، واسمعوها سوا قبل النوم.'}</p>
               <button
                 type="button"
                 onClick={() => document.getElementById('stories-library-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                className="mt-1 min-h-11 rounded-xl bg-violet-200 px-4 py-2 text-xs font-black text-violet-950 transition hover:bg-white"
+                className="mt-1 min-h-11 rounded-xl bg-teal-100 px-4 py-2 text-xs font-black text-teal-950 transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
               >
                 {isEn ? 'Create tonight’s story' : 'ابدأوا حدوتة الليلة'} {isEn ? '→' : '←'}
               </button>
@@ -3059,7 +3031,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                   ? 'إخفاء أقسام المتجر'
                   : 'أقسام المتجر'}
               </span>
-              <span className="text-[10px]">{showPromoShowcase ? '⌄' : '›'}</span>
+              <span className="text-[11px]">{showPromoShowcase ? '⌄' : '›'}</span>
             </button>
           </div>
 
@@ -3115,7 +3087,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     <span className="relative z-10 flex h-full min-h-[124px] flex-col items-start justify-end gap-1.5">
                       <span className="grid h-9 w-9 place-items-center rounded-xl border border-white/20 bg-black/25 text-xl backdrop-blur">{promo.emoji}</span>
                       <span className="text-sm font-black leading-snug text-white">{isEn ? promo.titleEn : promo.titleAr}</span>
-                      <span className="text-[10px] font-bold text-teal-100">{isEn ? promo.ageEn : promo.ageAr}</span>
+                      <span className="text-[11px] font-bold text-teal-100">{isEn ? promo.ageEn : promo.ageAr}</span>
                     </span>
                   </button>
                 ))}

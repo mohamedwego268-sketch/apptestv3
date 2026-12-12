@@ -15,12 +15,10 @@ import {
 import { ThreeDChildAvatar } from './ThreeDVisuals';
 import { SectionToolsDrawer } from './SectionToolsDrawer';
 import {
-  BannerSlideItem,
   CompareArrowsIcon,
+  FriendlyEmptyState,
   MasterPatternCard,
   PrimaryCtaButton,
-  StarOfTheDayCrownBadge,
-  SwipeableBannerCarousel,
 } from './DesignSystem';
 import { ChildGrowthChart } from './ChildGrowthChart';
 
@@ -61,11 +59,13 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [bookingDoctor, setBookingDoctor] = useState<CommercialCatalogItem | null>(null);
   const [bookingChildId, setBookingChildId] = useState<number>(kids[0]?.id || 0);
-  const [bookingDate, setBookingDate] = useState<string>('2026-11-05');
-  const [bookingTime, setBookingTime] = useState<string>('05:00 م');
+  const [bookingDate, setBookingDate] = useState<string>('');
+  const [bookingTime, setBookingTime] = useState<string>('');
   const [bookingNote, setBookingNote] = useState<string>('');
   const [readingArticle, setReadingArticle] = useState<MediaContentItem | null>(null);
   const [comparedDoctorIds, setComparedDoctorIds] = useState<number[]>([]);
+  const [showAllDoctors, setShowAllDoctors] = useState<boolean>(false);
+  const [showAllArticles, setShowAllArticles] = useState<boolean>(false);
 
   const handleToggleCompareDoctor = (doc: CommercialCatalogItem) => {
     setComparedDoctorIds((prev) => {
@@ -115,142 +115,66 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
     setBookingNote('');
   };
 
-  const medicalBanners: BannerSlideItem[] = [
-    {
-      id: 'med-slide-doctors',
-      badge: isEn ? '🩺 Doctors & clinics' : '🩺 أطباء وعيادات',
-      title: isEn
-        ? `Care for your children in ${displayCity}`
-        : `رعاية أطفالكم في ${city}`,
-      subtitle: isEn
-        ? 'Book an appointment and it lands in your family calendar.'
-        : 'سجّلوا طلب موعد، وهيتحط في تقويم الأسرة بس — مش تأكيد حجز عند الطبيب.',
-      ctaLabel: isEn ? 'Choose a doctor & save a request' : 'اختاروا طبيب وسجّلوا طلب موعد',
-      onCtaClick: () => {
-        setActiveTab('doctors');
-        if (filteredDoctors[0]) setBookingDoctor(filteredDoctors[0]);
-      },
-      iconId: 'health',
-      gradient: 'linear-gradient(125deg, #ecfdf5, #d1fae5, #e0f2fe)',
-      ctaVariant: 'emerald',
-    },
-    {
-      id: 'med-slide-sos',
-      badge: isEn ? '🚑 Emergency Preparation' : '🚑 الاستعداد للطوارئ',
-      title: isEn
-        ? 'Emergency Contacts & Safe Response Guide'
-        : 'أرقام الطوارئ وإرشادات التصرف الآمن',
-      subtitle: isEn
-        ? 'Be ready, calmly — the key numbers in one place.'
-        : 'خليكم جاهزين بهدوء، والأرقام المهمة في مكان واحد.',
-      ctaLabel: isEn ? 'Open the emergency list' : 'افتحوا قائمة الطوارئ',
-      onCtaClick: () => setActiveTab('sos_dosage'),
-      iconId: 'shield',
-      gradient: 'linear-gradient(125deg, #fff1f2, #ffe4e6, #fef3c7)',
-      ctaVariant: 'orange',
-    },
-    {
-      id: 'med-slide-vaccines',
-      badge: isEn ? '💉 Growth & Vaccinations' : '💉 التطعيمات ومتابعة النمو',
-      title: isEn
-        ? 'Your children’s growth & vaccinations'
-        : 'نمو أطفالكم وتطعيماتهم',
-      subtitle: isEn
-        ? 'Height, weight and your own notes — kept together.'
-        : 'الطول والوزن وملاحظاتكم، كلها مع بعض.',
-      ctaLabel: isEn ? 'See your children’s records' : 'شوفوا سجل أطفالكم',
-      onCtaClick: () => setActiveTab('child_records'),
-      iconId: 'children',
-      gradient: 'linear-gradient(125deg, #f0fdfa, #ccfbf1, #ede9fe)',
-      ctaVariant: 'indigo',
-    },
-  ];
 
   return (
     <section className="space-y-5" aria-label={isEn ? 'Health' : 'الصحة'}>
-      {/* Swipeable Medical Highlights Carousel */}
-      <SwipeableBannerCarousel
-        slides={medicalBanners}
-        language={language}
-        ariaLabel={isEn ? 'Medical Highlights Carousel' : 'لافتات الرعاية الطبية المتحركة'}
-      />
+      <div>
+        <h2 className="text-lg sm:text-xl font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
+          {isEn ? 'Health' : 'الصحة'}
+        </h2>
+        <p className="mt-0.5 text-xs font-bold text-[var(--color-muted)]">
+          {isEn
+            ? `Near ${displayCity} — one step at a time.`
+            : `بالقرب من ${city}، خطوة خطوة.`}
+        </p>
+      </div>
 
+      <div
+        className="grid grid-cols-2 gap-1.5 p-1.5 rounded-[20px] bg-emerald-50/90 dark:bg-[#101D26] border border-emerald-200/80 dark:border-[#1E3646]"
+        role="tablist"
+        aria-label={isEn ? 'Health sections' : 'أقسام الصحة'}
+      >
+        {(
+          [
+            { id: 'doctors', label: isEn ? '👩‍⚕️ Doctors & clinics' : '👩‍⚕️ الأطباء والعيادات' },
+            { id: 'child_records', label: isEn ? '💉 Growth & vaccines' : '💉 التطعيمات والنمو' },
+            { id: 'sos_dosage', label: isEn ? '🚑 Emergency readiness' : '🚑 الاستعداد للطوارئ' },
+            { id: 'articles', label: isEn ? '📋 Quick guides' : '📋 أدلة سريعة' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            id={tab.id === 'sos_dosage' ? 'medical-sos-dosage-tab-btn' : undefined}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`min-h-[48px] px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
+              activeTab === tab.id
+                ? tab.id === 'sos_dosage'
+                  ? 'bg-rose-600 text-white shadow-2xs'
+                  : 'bg-[#0d9488] text-white shadow-2xs'
+                : 'text-emerald-950 dark:text-[#F8FAFC] hover:bg-emerald-100/70 dark:hover:bg-[#142430]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'doctors' && (
       <SectionToolsDrawer
         language={language}
         sectionId="medical"
         titleAr="اختيارات العرض والبحث"
         titleEn="Search & view options"
-        badgeCount={
-          (filterByUserCity ? 1 : 0) +
-          (specialtyFilter !== 'all' ? 1 : 0) +
-          (activeTab !== 'doctors' ? 1 : 0)
-        }
+        badgeCount={(filterByUserCity ? 1 : 0) + (specialtyFilter !== 'all' ? 1 : 0)}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholderAr="🔍 ابحثوا عن طبيب أو عيادة…"
         searchPlaceholderEn="🔍 Search for a doctor or clinic…"
       >
         <div className="space-y-3">
-          {/* Segmented Navigation inside Medical Hub */}
-          <div
-            className="grid grid-cols-1 gap-1.5 p-1.5 rounded-2xl bg-emerald-50/90 dark:bg-[#101D26] border border-emerald-200/80 dark:border-[#1E3646]"
-            role="tablist"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'doctors'}
-              onClick={() => setActiveTab('doctors')}
-              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
-                activeTab === 'doctors'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'text-emerald-950 dark:text-[#F8FAFC] hover:bg-emerald-100/70 dark:hover:bg-[#142430]'
-              }`}
-            >
-              👩‍⚕️ {isEn ? `Doctors & Clinics (${filteredDoctors.length})` : `الأطباء والعيادات (${filteredDoctors.length})`}
-            </button>
-            <button
-              id="medical-sos-dosage-tab-btn"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'sos_dosage'}
-              onClick={() => setActiveTab('sos_dosage')}
-              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
-                activeTab === 'sos_dosage'
-                  ? 'bg-rose-600 text-white shadow-2xs'
-                  : 'text-rose-900 dark:text-rose-200 hover:bg-rose-100/70 dark:hover:bg-[#142430]'
-              }`}
-            >
-              🚑 {isEn ? 'Emergency Preparedness' : 'الاستعداد للطوارئ'}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'child_records'}
-              onClick={() => setActiveTab('child_records')}
-              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
-                activeTab === 'child_records'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'text-emerald-950 dark:text-[#F8FAFC] hover:bg-emerald-100/70 dark:hover:bg-[#142430]'
-              }`}
-            >
-              💉 {isEn ? `Growth & Vaccines (${kids.length})` : `التطعيمات والنمو (${kids.length})`}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'articles'}
-              onClick={() => setActiveTab('articles')}
-              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-colors text-start cursor-pointer ${
-                activeTab === 'articles'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'text-emerald-950 dark:text-[#F8FAFC] hover:bg-emerald-100/70 dark:hover:bg-[#142430]'
-              }`}
-            >
-              📋 {isEn ? `Guides (${medicalArticles.length})` : `أدلة طبية سريعة (${medicalArticles.length})`}
-            </button>
-          </div>
-
           <div className="space-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-muted)] p-2.5">
             <button
               type="button"
@@ -282,35 +206,38 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
           </div>
         </div>
       </SectionToolsDrawer>
+      )}
 
       {/* TAB 1: DOCTORS, PEDIATRICIANS & PSYCHOLOGISTS DIRECTORY */}
       {activeTab === 'doctors' && (
         <div className="space-y-3">
           {filteredDoctors.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646] p-6 text-center space-y-3">
-              <p className="text-sm sm:text-base font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                {isEn ? 'No results here yet' : 'لسه مفيش نتائج هنا'}
-              </p>
-              <p className="text-xs sm:text-sm font-semibold text-[var(--color-muted)]">
-                {isEn
+            <FriendlyEmptyState
+              id="empty-doctors-state"
+              iconId="search"
+              tone="emerald"
+              title={isEn ? 'No results here yet' : 'لسه مفيش نتائج هنا'}
+              subtitle={
+                isEn
                   ? 'Try another word, or see everyone again with one tap.'
-                  : 'جرّبوا كلمة تانية، أو شوفوا الكل تاني بضغطة واحدة.'}
-              </p>
-              <PrimaryCtaButton
-                variant="emerald"
-                size="sm"
-                onClick={() => {
-                  setSearchQuery('');
-                  setFilterByUserCity(false);
-                  setSpecialtyFilter('all');
-                }}
-              >
-                {isEn ? 'See everyone' : 'شوفوا الكل'}
-              </PrimaryCtaButton>
-            </div>
+                  : 'جرّبوا كلمة تانية، أو شوفوا الكل تاني بضغطة واحدة.'
+              }
+              actionLabel={isEn ? 'See everyone' : 'شوفوا الكل'}
+              onAction={() => {
+                setSearchQuery('');
+                setFilterByUserCity(false);
+                setSpecialtyFilter('all');
+              }}
+            />
           ) : (
+          <>
+          <p className="text-xs font-bold text-[var(--color-muted)]" role="note">
+            {isEn
+              ? 'Example listings with illustrative fees — booking is not confirmed here; please check with the provider.'
+              : 'بيانات وأسعار توضيحية، والحجز مش بيتم هنا؛ تأكدوا من الجهة نفسها.'}
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredDoctors.map((doc) => {
+            {(showAllDoctors ? filteredDoctors : filteredDoctors.slice(0, 6)).map((doc) => {
               const fee = convertCatalogPrice(doc.priceEGP, doc.priceSAR, currency);
               const isPediatrics = doc.category === 'doctor';
               const isCompared = comparedDoctorIds.includes(doc.id);
@@ -331,30 +258,16 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                       ? 'Psychology & Speech'
                       : 'إرشاد نفسي وتخاطب'
                   }
-                  topRightBadge={
-                    <span>
-                      {isEn ? 'Illustrative rating' : 'تقييم توضيحي'}
-                    </span>
-                  }
                   title={isEn ? doc.nameEn : doc.name}
                   metaLeft={
                     <span>
-                      📍 {locText(doc.city, language)} · {isEn ? 'Example listing · Verify details' : 'بيانات توضيحية · تأكد من التفاصيل'}
+                      📍 {locText(doc.city, language)}
                     </span>
-                  }
-                  metaRightAction={
-                    <button
-                      type="button"
-                      onClick={() => setBookingDoctor(doc)}
-                      className="min-h-[44px] px-1 text-[11px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline cursor-pointer"
-                    >
-                      {isEn ? 'Details' : 'تفاصيل'}
-                    </button>
                   }
                   footerLeft={
                     <div className="flex flex-col">
-                      <span className="text-[9.5px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                        {isEn ? 'Illustrative fee:' : 'سعر توضيحي:'}
+                      <span className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                        {isEn ? 'Fee:' : 'الرسوم:'}
                       </span>
                       <span dir="ltr" className="text-xs font-extrabold text-emerald-900 dark:text-[#A5F3FC] tabular-nums">
                         {formatCurrency(fee, currency, language)}
@@ -367,9 +280,13 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                         type="button"
                         onClick={() => handleToggleCompareDoctor(doc)}
                         aria-pressed={isCompared}
-                        title={isEn ? 'Compare Clinic' : 'مقارنة العيادة'}
-                        aria-label={isEn ? 'Compare Clinic' : 'مقارنة العيادة'}
-                        className={`min-h-[44px] min-w-[44px] px-2 rounded-lg border text-[10px] font-extrabold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer ${
+                        title={isEn ? 'Compare clinic' : 'مقارنة العيادة'}
+                        aria-label={
+                          isEn
+                            ? `Compare ${doc.nameEn}`
+                            : `مقارنة ${doc.name}`
+                        }
+                        className={`min-h-[44px] min-w-[44px] px-2 rounded-lg border text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer ${
                           isCompared
                             ? 'bg-[#0d9488] border-[#0d9488] text-white'
                             : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#A5F3FC] hover:border-[#0d9488]'
@@ -390,6 +307,18 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
               );
             })}
           </div>
+          </>
+          )}
+          {!showAllDoctors && filteredDoctors.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setShowAllDoctors(true)}
+              className="min-h-[48px] w-full rounded-[20px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-4 py-2 text-sm font-extrabold text-[#0d9488] dark:text-[#2DD4BF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+            >
+              {isEn
+                ? `Show more (${filteredDoctors.length - 6} more)`
+                : `عرض المزيد (${filteredDoctors.length - 6} كمان)`}
+            </button>
           )}
         </div>
       )}
@@ -398,27 +327,35 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
       {activeTab === 'child_records' && (
         <div className="space-y-5 animate-tab-enter">
           {kids.length > 0 && (
-            <ChildGrowthChart
-              kids={kids}
-              language={language}
-              darkMode={Boolean(darkMode)}
-            />
+            <details className="group rounded-[20px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26]">
+              <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] rounded-[20px]">
+                <span>{isEn ? 'Growth over time' : 'نموهم مع الوقت'}</span>
+                <span className="text-[var(--color-muted)] transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+              </summary>
+              <div className="px-2 pb-2">
+                <ChildGrowthChart
+                  kids={kids}
+                  language={language}
+                  darkMode={Boolean(darkMode)}
+                />
+              </div>
+            </details>
           )}
 
           {kids.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646] p-6 text-center space-y-3">
-              <p className="text-sm sm:text-base font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                {isEn ? 'No health record here yet' : 'لسه مفيش سجل صحي هنا'}
-              </p>
-              <p className="text-xs sm:text-sm font-semibold text-[var(--color-muted)]">
-                {isEn
+            <FriendlyEmptyState
+              id="empty-health-record-state"
+              iconId="health"
+              tone="emerald"
+              title={isEn ? 'No health record here yet' : 'لسه مفيش سجل صحي هنا'}
+              subtitle={
+                isEn
                   ? 'Add a child first, and their growth and vaccinations will live here.'
-                  : 'أضيفوا طفل الأول، ونموه وتطعيماته هيبقوا هنا.'}
-              </p>
-              <PrimaryCtaButton variant="emerald" size="sm" onClick={() => setActiveTab('doctors')}>
-                {isEn ? 'See doctors & clinics' : 'شوفوا الأطباء والعيادات'}
-              </PrimaryCtaButton>
-            </div>
+                  : 'أضيفوا طفل الأول، ونموه وتطعيماته هيبقوا هنا.'
+              }
+              actionLabel={isEn ? 'See doctors & clinics' : 'شوفوا الأطباء والعيادات'}
+              onAction={() => setActiveTab('doctors')}
+            />
           ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {kids.map((kid) => {
@@ -431,7 +368,6 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                   itemIdOrIndex={kid.id}
                   darkMode={darkMode}
                   topLeftBadge={age.label}
-                  topRightBadge={<StarOfTheDayCrownBadge language={language} completedCount={1} />}
                   titlePrefixSlot={
                     <ThreeDChildAvatar
                       name={kid.name}
@@ -446,34 +382,34 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                   title={locText(kid.name, language)}
                   metaLeft={
                     <span>
-                      👶 {age.stageTitle}{kid.bloodType ? ` · 🩸 ${kid.bloodType}` : ''}
+                      👶 {age.stageTitle}
                     </span>
                   }
                   bodyContent={
                     <div className="space-y-2">
                       <div className="grid grid-cols-3 gap-2 text-center">
-                        <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-2 shadow-2xs">
-                          <div className="text-[10px] text-teal-900 dark:text-[#94A3B8] font-bold">
+                        <div className="min-w-0 break-words rounded-xl bg-white/90 dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-2 shadow-2xs">
+                          <div className="text-[11px] text-teal-900 dark:text-[#94A3B8] font-bold">
                             📏 {isEn ? 'Height' : 'الطول'}
                           </div>
                           <div dir="ltr" className="text-xs sm:text-sm font-extrabold text-teal-950 dark:text-[#2DD4BF] tabular-nums mt-0.5">
-                            {kid.growthHeightCm ? `${kid.growthHeightCm} cm` : '—'}
+                            {kid.growthHeightCm ? `${kid.growthHeightCm} cm` : isEn ? 'Not recorded yet' : 'لسه ما اتسجلش'}
                           </div>
                         </div>
-                        <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-2 shadow-2xs">
-                          <div className="text-[10px] text-teal-900 dark:text-[#94A3B8] font-bold">
+                        <div className="min-w-0 break-words rounded-xl bg-white/90 dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-2 shadow-2xs">
+                          <div className="text-[11px] text-teal-900 dark:text-[#94A3B8] font-bold">
                             📊 {isEn ? 'Weight' : 'الوزن'}
                           </div>
                           <div dir="ltr" className="text-xs sm:text-sm font-extrabold text-teal-950 dark:text-[#FB923C] tabular-nums mt-0.5">
-                            {kid.growthWeightKg ? `${kid.growthWeightKg} kg` : '—'}
+                            {kid.growthWeightKg ? `${kid.growthWeightKg} kg` : isEn ? 'Not recorded yet' : 'لسه ما اتسجلش'}
                           </div>
                         </div>
-                        <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-2 shadow-2xs">
-                          <div className="text-[10px] text-teal-900 dark:text-[#94A3B8] font-bold">
+                        <div className="min-w-0 break-words rounded-xl bg-white/90 dark:bg-[#142430] border border-teal-100 dark:border-[#1E3646] p-2 shadow-2xs">
+                          <div className="text-[11px] text-teal-900 dark:text-[#94A3B8] font-bold">
                             🩸 {isEn ? 'Blood' : 'الفصيلة'}
                           </div>
                           <div dir="ltr" className="text-xs sm:text-sm font-extrabold text-teal-950 dark:text-[#F8FAFC] tabular-nums mt-0.5">
-                            {kid.bloodType || '—'}
+                            {kid.bloodType || (isEn ? 'Not recorded yet' : 'لسه ما اتسجلتش')}
                           </div>
                         </div>
                       </div>
@@ -494,11 +430,6 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                         )}
                       </div>
                     </div>
-                  }
-                  footerLeft={
-                    <span className="text-xs font-extrabold text-emerald-900 dark:text-[#A5F3FC]">
-                      💉 {isEn ? 'Vaccinations' : 'التطعيمات'}
-                    </span>
                   }
                 />
               );
@@ -546,7 +477,7 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl bg-rose-50 dark:bg-[#101D26] p-2.5 border border-rose-200/70 dark:border-[#1E3646]">
+                  <div className="min-w-0 break-words rounded-xl bg-rose-50 dark:bg-[#101D26] p-2.5 border border-rose-200/70 dark:border-[#1E3646]">
                     <div className="text-[11px] font-bold text-[var(--color-muted)]">
                       🚑 {isEn ? 'Ambulance' : 'الإسعاف'}
                     </div>
@@ -554,7 +485,7 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                       {countryMeta.emergencyNumbers.ambulance}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-rose-50 dark:bg-[#101D26] p-2.5 border border-rose-200/70 dark:border-[#1E3646]">
+                  <div className="min-w-0 break-words rounded-xl bg-rose-50 dark:bg-[#101D26] p-2.5 border border-rose-200/70 dark:border-[#1E3646]">
                     <div className="text-[11px] font-bold text-[var(--color-muted)]">
                       🚓 {isEn ? 'Police' : 'الشرطة'}
                     </div>
@@ -562,7 +493,7 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                       {countryMeta.emergencyNumbers.police}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-rose-50 dark:bg-[#101D26] p-2.5 border border-rose-200/70 dark:border-[#1E3646]">
+                  <div className="min-w-0 break-words rounded-xl bg-rose-50 dark:bg-[#101D26] p-2.5 border border-rose-200/70 dark:border-[#1E3646]">
                     <div className="text-[11px] font-bold text-[var(--color-muted)]">
                       🚒 {isEn ? 'Civil Defense' : 'الدفاع المدني'}
                     </div>
@@ -574,7 +505,12 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
               </div>
             );
           })()}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <details className="group rounded-[20px] border border-rose-200 dark:border-[#1E3646] bg-white dark:bg-[#142430]">
+            <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d] rounded-[20px]">
+              <span>{isEn ? 'More preparation steps' : 'خطوات استعداد إضافية'}</span>
+              <span className="text-[var(--color-muted)] transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+            </summary>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-3 pb-3">
             {[
               { icon: '📞', titleAr: 'أرقام التواصل المهمة', titleEn: 'Important contact numbers', bodyAr: 'احفظ رقم الطوارئ المحلي، ومركز السموم الرسمي إن توفر، ورقم طبيب الطفل.', bodyEn: 'Save your official local emergency number, poison center if available, and your child’s clinician.' },
               { icon: '📍', titleAr: 'معلومات الوصول', titleEn: 'Location details', bodyAr: 'احتفظ بعنوان المنزل الدقيق وأقرب معلم واضح لمشاركته مع خدمات الطوارئ.', bodyEn: 'Keep your exact home address and a nearby landmark ready to share with emergency responders.' },
@@ -587,7 +523,8 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                 <p className="text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? item.bodyEn : item.bodyAr}</p>
               </div>
             ))}
-          </div>
+            </div>
+          </details>
           <div className="rounded-2xl border border-rose-200 dark:border-[#1E3646] bg-rose-50/70 dark:bg-[#101D26] p-4 space-y-2">
             <h4 className="text-sm font-extrabold text-rose-950 dark:text-rose-200">{isEn ? 'When urgent help may be needed' : 'متى تحتاج مساعدة عاجلة؟'}</h4>
             <p className="text-xs leading-relaxed text-rose-900 dark:text-rose-100">
@@ -601,8 +538,25 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
 
       {/* TAB 3: EVIDENCE-BASED MEDICAL & PSYCHOLOGICAL GUIDES */}
       {activeTab === 'articles' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-tab-enter">
-          {medicalArticles.map((article) => {
+        <div className="space-y-4 animate-tab-enter">
+          {medicalArticles.length === 0 ? (
+            <FriendlyEmptyState
+              id="empty-guides-state"
+              iconId="health"
+              tone="emerald"
+              title={isEn ? 'No guides here yet' : 'لسه مفيش أدلة هنا'}
+              subtitle={
+                isEn
+                  ? 'Start with your children’s records instead.'
+                  : 'ابدأوا بسجل أطفالكم بدل كده.'
+              }
+              actionLabel={isEn ? 'See growth & vaccines' : 'شوفوا التطعيمات والنمو'}
+              onAction={() => setActiveTab('child_records')}
+            />
+          ) : (
+          <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {(showAllArticles ? medicalArticles : medicalArticles.slice(0, 4)).map((article) => {
             const isSaved = savedMediaIds.includes(article.id);
             return (
               <MasterPatternCard
@@ -612,7 +566,7 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                 itemIdOrIndex={article.id}
                 darkMode={darkMode}
                 onThumbnailClick={() => setReadingArticle(article)}
-                topLeftBadge={isEn ? 'Demo educational content · Not clinically reviewed' : 'محتوى توعوي تجريبي · لم يخضع لمراجعة طبية'}
+                topLeftBadge={isEn ? 'Demo educational content' : 'محتوى توعوي تجريبي'}
                 topRightBadge={
                   <span>
                     👶 {article.ageStage === 'all' ? '0–8 yrs' : `${article.ageStage} yrs`}
@@ -661,14 +615,23 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
               />
             );
           })}
+          </div>
+          {!showAllArticles && medicalArticles.length > 4 && (
+            <button
+              type="button"
+              onClick={() => setShowAllArticles(true)}
+              className="min-h-[48px] w-full rounded-[20px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-4 py-2 text-sm font-extrabold text-[#0d9488] dark:text-[#2DD4BF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+            >
+              {isEn
+                ? `Show more (${medicalArticles.length - 4} more)`
+                : `عرض المزيد (${medicalArticles.length - 4} كمان)`}
+            </button>
+          )}
+          </>
+          )}
         </div>
       )}
 
-      {/* Compact Clinical Notice Strip (No Cross-Section Navigation) */}
-      <div className="rounded-2xl border border-emerald-200/80 dark:border-[#1E3646] bg-emerald-50/60 dark:bg-[#101D26] px-4 py-2.5 text-xs font-bold text-emerald-950 dark:text-[#A5F3FC] flex flex-wrap items-center justify-between gap-2 soft-card-surface">
-        <span>⚕️ {isEn ? 'Health and appointments, together' : 'الصحة والمواعيد في مكان واحد'}</span>
-        <span>📍 {displayCity}</span>
-      </div>
 
       {/* Doctor Appointment Booking Modal */}
       {bookingDoctor && (
@@ -679,11 +642,11 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
         >
           <form
             onSubmit={handleConfirmBooking}
-            className="w-full max-w-md rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-4 shadow-xl"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-4 shadow-xl sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-base font-extrabold text-[var(--color-text)]">
-                🩺 {isEn ? 'Book an appointment' : 'حجز موعد'}
+                🩺 {isEn ? 'Save an appointment request' : 'سجّلوا طلب موعد'}
               </h3>
               <button
                 type="button"
@@ -698,13 +661,19 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
             <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-950 space-y-0.5">
               <div className="font-extrabold">{isEn ? bookingDoctor.nameEn : bookingDoctor.name}</div>
               <div className="font-semibold">📍 {locText(bookingDoctor.city, language)}</div>
+              <div className="font-semibold">
+                {isEn
+                  ? 'This only adds it to your family calendar — it is not a confirmed booking with the doctor.'
+                  : 'ده بيضيف الموعد لتقويم الأسرة بس، ومش تأكيد حجز عند الطبيب.'}
+              </div>
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
+              <label htmlFor="booking-child" className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
                 {isEn ? 'Child' : 'الطفل'}
               </label>
               <select
+                id="booking-child"
                 value={bookingChildId}
                 onChange={(e) => setBookingChildId(Number(e.target.value))}
                 className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
@@ -718,11 +687,12 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
+              <div className="min-w-0">
+                <label htmlFor="booking-date" className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
                   {isEn ? 'Date' : 'التاريخ'}
                 </label>
                 <input
+                  id="booking-date"
                   type="date"
                   value={bookingDate}
                   onChange={(e) => setBookingDate(e.target.value)}
@@ -730,11 +700,12 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
                   className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
+              <div className="min-w-0">
+                <label htmlFor="booking-time" className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
                   {isEn ? 'Time' : 'الوقت'}
                 </label>
                 <input
+                  id="booking-time"
                   type="text"
                   value={bookingTime}
                   onChange={(e) => setBookingTime(e.target.value)}
@@ -744,10 +715,11 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
+              <label htmlFor="booking-note" className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
                 {isEn ? 'Note for the doctor (optional)' : 'ملاحظة للطبيب (اختياري)'}
               </label>
               <textarea
+                id="booking-note"
                 value={bookingNote}
                 onChange={(e) => setBookingNote(e.target.value)}
                 placeholder={isEn ? 'Routine checkup or vaccination...' : 'مثال: متابعة نمو دورية أو تطعيم...'}

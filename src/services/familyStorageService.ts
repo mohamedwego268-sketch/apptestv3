@@ -200,3 +200,45 @@ export function saveFamilySpaceStateForFamily(state: FamilySpaceState, familyId:
     return false;
   }
 }
+
+/**
+ * مفاتيح محلية فيها بيانات أسرة/طفل أو سلوك شراء — تُمسح عند تسجيل الخروج
+ * على جهاز مشترك. تفضيلات غير شخصية (حجم الخط مثلًا) بتفضل.
+ */
+const PERSONAL_LOCAL_STORAGE_KEYS = [
+  'nekbaar_family_mood_v1',
+  'nekbaar_family_pulse_scores_v1',
+  'nekbaar-marketplace-reorder-v1',
+  // مسودة/جلسة التسجيل وبيانات مؤقتة وكاش داخلي فيه بيانات أطفال/محتوى.
+  // ملحوظة: توكن Supabase نفسه (sb-*-auth-token) مسؤولية signOut، لا نمسحه يدويًا.
+  'nekbaar_onboarding_draft_v2',
+  'nekbaar_user_persistence_v2',
+  'nekbaar_temp_user',
+  'nekbaar_master_autonomous_cache_v1',
+] as const;
+
+/**
+ * يمسح كل نسخ بيانات الأسرة المحلية: المفتاح القديم، وكل نسخ
+ * `family-space-v1:family:<uuid>`، والمفاتيح الشخصية أعلاه.
+ *
+ * تنبيه للمنسق: دي خطوة لا رجعة فيها لأي بيانات محلية غير متزامنة مع
+ * القاعدة، فتوصيلها بزر الخروج قرار منتج — الدالة جاهزة للتوصيل بسطر
+ * واحد في مسار الخروج الموحّد بعد اعتماد القرار.
+ */
+export function clearPersistedFamilyDataOnSignOut(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const storage = window.localStorage;
+    const familyKeys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && (key === STORAGE_KEY || key.startsWith(FAMILY_STORAGE_PREFIX))) {
+        familyKeys.push(key);
+      }
+    }
+    familyKeys.forEach((key) => storage.removeItem(key));
+    PERSONAL_LOCAL_STORAGE_KEYS.forEach((key) => storage.removeItem(key));
+  } catch {
+    // Ignore storage errors; sign-out must not be blocked by cleanup.
+  }
+}

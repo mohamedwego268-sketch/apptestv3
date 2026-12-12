@@ -139,7 +139,7 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
                     type="button"
                     onClick={() => setSelectedChildId(kid.id)}
                     aria-pressed={isSelected}
-                    className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
                       isSelected
                         ? 'bg-[#0d9488] text-white shadow-2xs'
                         : 'text-[var(--color-muted)] dark:text-[#94A3B8] hover:text-[var(--color-text)] dark:hover:text-[#F8FAFC]'
@@ -167,7 +167,7 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
           >
             {currentHeightCm > 0 ? `${currentHeightCm} cm` : (isEn ? 'Not recorded' : 'غير مسجل')}
           </div>
-          <div className="text-[10px] font-semibold text-emerald-700 dark:text-[#A5F3FC] mt-0.5">
+          <div className="text-[11px] font-semibold text-emerald-700 dark:text-[#A5F3FC] mt-0.5">
             {isEn ? 'Profile measurement' : 'قياس الملف المسجل'}
           </div>
         </div>
@@ -182,7 +182,7 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
           >
             {currentWeightKg > 0 ? `${currentWeightKg} kg` : (isEn ? 'Not recorded' : 'غير مسجل')}
           </div>
-          <div className="text-[10px] font-semibold text-amber-700 dark:text-[#FDE68A] mt-0.5">
+          <div className="text-[11px] font-semibold text-amber-700 dark:text-[#FDE68A] mt-0.5">
             {isEn ? 'Profile measurement' : 'قياس الملف المسجل'}
           </div>
         </div>
@@ -194,7 +194,7 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
           <div className="text-sm sm:text-base font-extrabold text-emerald-700 dark:text-[#6EE7B7] mt-1">
             {hasGrowthMeasurements ? (isEn ? 'Measurement saved' : 'تم تسجيل قياس') : (isEn ? 'No measurements' : 'لا توجد قياسات')}
           </div>
-          <div className="text-[10px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8] mt-0.5">
+          <div className="text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8] mt-0.5">
             {isEn ? 'No diagnosis or percentile is inferred' : 'لا يتم استنتاج تشخيص أو نسبة مئوية'}
           </div>
         </div>
@@ -203,20 +203,20 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
           <div className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
             🩸 {isEn ? 'Stage & Blood Type' : 'المرحلة والفصيلة'}
           </div>
-          <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] truncate mt-0.5">
+          <div className="text-xs sm:text-sm break-words font-extrabold leading-snug text-[var(--color-text)] dark:text-[#F8FAFC] mt-0.5">
             {ageInfo.stageTitle}{activeChild.bloodType ? ` · ${activeChild.bloodType}` : ''}
           </div>
           {onEditChildGrowth ? (
             <button
               type="button"
               onClick={() => onEditChildGrowth(activeChild)}
-              className="mt-1 text-start text-[11px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline cursor-pointer"
+              className="mt-1 inline-flex min-h-[44px] items-center text-start text-[11px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline cursor-pointer"
             >
               ✏️ {isEn ? 'Update Measurements' : 'تحديث القياسات'}
             </button>
           ) : (
-            <div className="text-[10px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8] mt-0.5">
-              {isEn ? 'Synced with Child Profile' : 'محدث من ملف الطفل'}
+            <div className="text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8] mt-0.5">
+              {isEn ? 'From the child profile' : 'من ملف الطفل'}
             </div>
           )}
         </div>
@@ -225,9 +225,9 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
       {/* Only the measurements actually saved in this child profile are displayed. */}
       {hasGrowthMeasurements ? (
         <div dir={isEn ? 'ltr' : 'rtl'} className="rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-bg)] dark:bg-[#0B131A] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-extrabold text-[var(--color-text)] dark:text-white">{isEn ? 'Saved measurements' : 'القياسات المسجلة'}</h4>
-            <span className="text-[10px] font-bold text-[var(--color-muted)]">{isEn ? 'Current profile data' : 'بيانات ملف الطفل الحالية'}</span>
+            <span className="text-[11px] font-bold text-[var(--color-muted)]">{isEn ? 'Current profile data' : 'بيانات ملف الطفل الحالية'}</span>
           </div>
           <div className="grid grid-cols-2 gap-3">
             {currentHeightCm > 0 && <div className="rounded-xl bg-teal-50 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-900 p-3"><span className="text-xs text-teal-800 dark:text-teal-200">{isEn ? 'Height' : 'الطول'}</span><strong dir="ltr" className="block mt-1 text-xl text-teal-800 dark:text-teal-200">{currentHeightCm} cm</strong></div>}

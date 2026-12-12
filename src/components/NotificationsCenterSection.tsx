@@ -53,14 +53,14 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
         style={{ backgroundImage: getCardBackgroundSpec('notifications', state.darkMode).backgroundImageCss }}
       >
         <div className="flex flex-col items-center justify-center text-center gap-1.5">
-          <div className="flex items-center justify-center gap-2 overflow-x-auto whitespace-nowrap no-scrollbar max-w-full">
-            <span className="image-card-badge px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold inline-flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-2 max-w-full">
+            <span className="image-card-badge px-2.5 py-1 rounded-full text-[11px] font-extrabold leading-snug inline-flex items-center gap-1.5 text-center">
               <SoftFilledIcon id="notifications" size={16} />
               <span>
                 {isEn ? 'Family reminders & parent support' : 'تذكيرات الأسرة ودعم الأب والأم'} · {prefs.quietHoursStart}–{prefs.quietHoursEnd}
               </span>
             </span>
-            <span className="image-card-badge px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold inline-flex items-center gap-1 shrink-0">
+            <span className="image-card-badge px-2.5 py-1 rounded-full text-[11px] font-extrabold leading-snug inline-flex items-center gap-1 text-center">
               <SoftFilledIcon id="family" size={14} />
               <span>{isEn ? locText(parentProfile.fullName, language) : parentProfile.fullName}</span>
             </span>
@@ -81,12 +81,12 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 id="parent-support-notifications-heading" className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
-                💚 {isEn ? 'A little support for you, Mom & Dad' : 'رسائل دعم نفسي للأب والأم'}
+                💚 {isEn ? 'A little support for you, Mom & Dad' : 'رسائل دعم لطيفة للأب والأم'}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">
                 {isEn
-                  ? 'Always here for you, even when daily reminders are cleared or paused.'
-                  : 'موجودة دائمًا، حتى عند مسح التذكيرات اليومية أو إيقافها.'}
+                  ? 'These stay here even if daily reminders are cleared or paused.'
+                  : 'بتفضل ظاهرة هنا حتى لو مسحتوا التذكيرات اليومية أو وقفتوها.'}
               </p>
             </div>
             <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 px-3 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-200">
@@ -100,10 +100,10 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                 className="rounded-2xl border border-rose-100 dark:border-rose-900/40 bg-white/90 dark:bg-[#17232D] p-3.5 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-200">
+                  <span className="text-[11px] font-extrabold text-rose-700 dark:text-rose-200">
                     {isEn ? notif.categoryLabelEn : notif.categoryLabelAr}
                   </span>
-                  <span className="text-[10px] text-[var(--color-muted)]">
+                  <span className="text-[11px] text-[var(--color-muted)]">
                     {isEn ? 'Daily support' : notif.scheduledTime}
                   </span>
                 </div>
@@ -116,7 +116,7 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                 <button
                   type="button"
                   onClick={() => onToggleReadNotification(notif.id)}
-                  className="min-h-[40px] w-full rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 text-xs font-bold text-rose-800 dark:text-rose-100 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors"
+                  className="min-h-11 w-full rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 text-xs font-bold text-rose-800 dark:text-rose-100 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors"
                 >
                   {notif.read
                     ? isEn ? 'Mark as unread' : 'تحديد كغير مقروءة'
@@ -138,7 +138,7 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                   ? `Family alerts (${routineNotifications.length})`
                   : `تنبيهات الأسرة (${routineNotifications.length})`}
               </h3>
-              <span className="px-2 py-0.5 rounded-md bg-teal-500/10 text-[10.5px] font-extrabold text-[#0d9488] dark:text-[#2DD4BF]">
+              <span className="px-2 py-0.5 rounded-md bg-teal-500/10 text-[11px] font-extrabold text-[#0f766e] dark:text-[#2DD4BF]">
                 {isEn ? `Unread: ${unreadCount}` : `غير مقروءة: ${unreadCount}`}
               </span>
             </div>
@@ -162,7 +162,7 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                       : 'تمت استعادة الإشعارات اليومية بنجاح'
                   );
                 }}
-                className="min-h-[30px] h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[var(--color-accent)] transition-colors cursor-pointer"
+                className="min-h-11 px-3 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[var(--color-accent)] transition-colors cursor-pointer"
               >
                 {isDismissedAll
                   ? isEn
@@ -232,11 +232,11 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                       <span>
                         {notif.read
                           ? isEn
-                            ? '✓ Read Notification'
-                            : '✓ تم الاطلاع على التنبيه'
+                            ? '✓ Read'
+                            : '✓ اتقرأ'
                           : isEn
-                          ? '● Unread Smart Alert'
-                          : '● تنبيه ذكي جديد'}
+                          ? '● New — not read yet'
+                          : '● جديد — لسه ما اتقراش'}
                       </span>
                     }
                     bodyContent={
@@ -253,7 +253,7 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                       <button
                         type="button"
                         onClick={() => onToggleReadNotification(notif.id)}
-                        className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] hover:border-[var(--color-accent)] transition-colors cursor-pointer"
+                        className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] hover:border-[var(--color-accent)] transition-colors cursor-pointer"
                       >
                         {notif.read
                           ? isEn
@@ -277,12 +277,12 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
             ⚙️ {isEn ? 'Notification Schedule' : 'مواعيد الإشعارات وساعات الهدوء'}
           </h3>
 
-          <label className="flex items-center gap-2.5 p-3 rounded-2xl bg-amber-50/70 dark:bg-[#142430] border border-amber-200/80 dark:border-[#1E3646] cursor-pointer">
+          <label className="flex min-h-11 items-center gap-2.5 p-3 rounded-2xl bg-amber-50/70 dark:bg-[#142430] border border-amber-200/80 dark:border-[#1E3646] cursor-pointer">
             <input
               type="checkbox"
               checked={prefs.enabled}
               onChange={(e) => onUpdateNotificationPrefs(activeParent, { enabled: e.target.checked })}
-              className="w-4 h-4 accent-[var(--color-accent)]"
+              className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
             />
             <span className="text-xs font-extrabold text-[var(--color-text)]">
               {isEn ? 'Schedule Daily Reminders' : 'تحديد مواعيد التذكيرات اليومية'}
@@ -291,7 +291,7 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
 
           <div className="space-y-2.5 pt-1">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="flex items-center gap-2 font-extrabold text-[var(--color-text)]">
+              <label className="flex min-h-11 items-center gap-2 font-extrabold text-[var(--color-text)]">
                 <input
                   type="checkbox"
                   checked={prefs.morningEnabled}
@@ -299,24 +299,24 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                   onChange={(e) =>
                     onUpdateNotificationPrefs(activeParent, { morningEnabled: e.target.checked })
                   }
-                  className="accent-[var(--color-accent)]"
+                  className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                 />
                 <span>☀️ {isEn ? 'Morning' : 'الصباح'}</span>
               </label>
               <input
                 type="time"
-                aria-label="وقت إشعار الصباح"
+                aria-label={isEn ? 'Morning notification time' : 'وقت إشعار الصباح'}
                 value={prefs.morningTime}
                 disabled={!prefs.enabled || !prefs.morningEnabled}
                 onChange={(e) =>
                   onUpdateNotificationPrefs(activeParent, { morningTime: e.target.value })
                 }
-                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
+                className="min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
               />
             </div>
 
             <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="flex items-center gap-2 font-extrabold text-[var(--color-text)]">
+              <label className="flex min-h-11 items-center gap-2 font-extrabold text-[var(--color-text)]">
                 <input
                   type="checkbox"
                   checked={prefs.middayEnabled}
@@ -324,24 +324,24 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                   onChange={(e) =>
                     onUpdateNotificationPrefs(activeParent, { middayEnabled: e.target.checked })
                   }
-                  className="accent-[var(--color-accent)]"
+                  className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                 />
                 <span>🌤️ {isEn ? 'Midday' : 'الظهيرة'}</span>
               </label>
               <input
                 type="time"
-                aria-label="وقت إشعار الظهيرة"
+                aria-label={isEn ? 'Midday notification time' : 'وقت إشعار الظهيرة'}
                 value={prefs.middayTime}
                 disabled={!prefs.enabled || !prefs.middayEnabled}
                 onChange={(e) =>
                   onUpdateNotificationPrefs(activeParent, { middayTime: e.target.value })
                 }
-                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
+                className="min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
               />
             </div>
 
             <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="flex items-center gap-2 font-extrabold text-[var(--color-text)]">
+              <label className="flex min-h-11 items-center gap-2 font-extrabold text-[var(--color-text)]">
                 <input
                   type="checkbox"
                   checked={prefs.eveningEnabled}
@@ -349,19 +349,19 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                   onChange={(e) =>
                     onUpdateNotificationPrefs(activeParent, { eveningEnabled: e.target.checked })
                   }
-                  className="accent-[var(--color-accent)]"
+                  className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                 />
                 <span>🌙 {isEn ? 'Evening' : 'المساء'}</span>
               </label>
               <input
                 type="time"
-                aria-label="وقت إشعار المساء"
+                aria-label={isEn ? 'Evening notification time' : 'وقت إشعار المساء'}
                 value={prefs.eveningTime}
                 disabled={!prefs.enabled || !prefs.eveningEnabled}
                 onChange={(e) =>
                   onUpdateNotificationPrefs(activeParent, { eveningTime: e.target.value })
                 }
-                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
+                className="min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
               />
             </div>
           </div>
@@ -372,29 +372,31 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
+                <label htmlFor="quiet-hours-start" className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
                   {isEn ? 'From' : 'من'}
                 </label>
                 <input
+                  id="quiet-hours-start"
                   type="time"
                   value={prefs.quietHoursStart}
                   onChange={(e) =>
                     onUpdateNotificationPrefs(activeParent, { quietHoursStart: e.target.value })
                   }
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
+                <label htmlFor="quiet-hours-end" className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
                   {isEn ? 'Until' : 'حتى'}
                 </label>
                 <input
+                  id="quiet-hours-end"
                   type="time"
                   value={prefs.quietHoursEnd}
                   onChange={(e) =>
                     onUpdateNotificationPrefs(activeParent, { quietHoursEnd: e.target.value })
                   }
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
                 />
               </div>
             </div>

@@ -23,6 +23,7 @@ import { getProductUnsplashImageUrl } from '../../domain/cardBackgrounds';
 import { SoftFilledIcon, UnifiedBadge } from '../DesignSystem';
 import { PageId } from '../../context/FamilyAppContext';
 import { ThreeDIcon, ThreeDIconId } from '../ThreeDVisuals';
+import { NekbaarAgentAvatar } from '../NekbaarAgentAvatar';
 import { AiModelId } from '../AiAssistantSection';
 
 export interface FamilyAppModalsProps {
@@ -1284,7 +1285,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   >
                     <span className="text-xl shrink-0" aria-hidden="true">{drawerCountryMeta.flag}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] font-bold text-white/70">{isEn ? 'YOUR LOCATION' : 'موقع حسابك'}</span>
+                      <span className="block text-[11px] font-bold text-white/70">{isEn ? 'YOUR LOCATION' : 'موقع حسابك'}</span>
                       <span className="block text-[13px] font-extrabold text-white truncate">
                         {locText(drawerCity, lang)}
                         <span className="font-medium text-white/75"> · {isEn ? drawerCountryMeta.nameEn : drawerCountryMeta.nameAr}</span>
@@ -1302,7 +1303,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     <span className="text-[11px] font-black">{isEn ? 'عربي' : 'EN'}</span>
                   </button>
                 </div>
-                <div className="relative z-10 mt-1.5 flex items-center justify-between text-[10px] font-semibold text-white/75">
+                <div className="relative z-10 mt-1.5 flex items-center justify-between text-[11px] font-semibold text-white/75">
                   <span>{isEn ? 'One place for everyday family life' : 'كل تفاصيل الأسرة في مكان واحد'}</span>
                   <span dir="ltr" className="tabular-nums">{getSuggestedCurrencyForCountry(drawerCountry)}</span>
                 </div>
@@ -1351,7 +1352,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           <span>🌐</span>
                           <span>{isEn ? 'Language' : 'اللغة'}</span>
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#0d9488]/15 text-[#0d9488] dark:text-[#2DD4BF] text-[10px] font-black">
+                        <span className="px-2 py-0.5 rounded-full bg-[#0d9488]/15 text-[#0d9488] dark:text-[#2DD4BF] text-[11px] font-black">
                           {isEn ? 'عربي' : 'EN'}
                         </span>
                       </button>
@@ -1366,7 +1367,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           <span>{state.darkMode ? '☀️' : '🌙'}</span>
                           <span>{isEn ? 'Eye Comfort' : 'راحة العين'}</span>
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#0d9488] text-white text-[9.5px] font-black shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-[#0d9488] text-white text-[11px] font-black shrink-0">
                           {state.darkMode ? (isEn ? 'Dark' : 'ليلي') : isEn ? 'Light' : 'نهاري'}
                         </span>
                       </button>
@@ -1387,7 +1388,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                               <span>🛒</span>
                               <span>{isEn ? 'Cart' : 'السلة'}</span>
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-[#FF8C61] text-white text-[10px] font-black tabular-nums">
+                            <span className="px-2 py-0.5 rounded-full bg-[#FF8C61] text-white text-[11px] font-black tabular-nums">
                               {cartItemCount}
                             </span>
                           </button>
@@ -1416,7 +1417,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           <span>🧡</span>
                           <span>{isEn ? 'Wishlist' : 'قائمة الأمنيات'}</span>
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-black tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[11px] font-black tabular-nums">
                           {state.wishes.length}
                         </span>
                       </button>
@@ -1432,7 +1433,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         className="w-full min-h-[36px] px-2.5 py-1 rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/80 dark:bg-[#142430] text-amber-950 dark:text-amber-200 font-extrabold text-[11px] inline-flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true">🕯️</span><span>{isEn ? 'Bedtime Filter' : 'هدوء المساء'}</span></span>
-                        <span className="text-[10px] font-black">{bedtimeMode ? (isEn ? 'ON' : 'مفعّل') : isEn ? 'OFF' : 'إيقاف'}</span>
+                        <span className="text-[11px] font-black">{bedtimeMode ? (isEn ? 'ON' : 'مفعّل') : isEn ? 'OFF' : 'إيقاف'}</span>
                       </button>
                     )}
 
@@ -1540,18 +1541,22 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       id: 'assistant',
                       pageId: 'assistant',
                       iconId: 'assistant',
-                      titleAr: 'المساعد الذكي',
-                      titleEn: 'AI Assistant',
-                      badgeAr: '3 موديلات',
-                      badgeEn: '3 Models',
+                      titleAr: 'مساعد نكبر',
+                      titleEn: 'Nekbaar Helper',
+                      badgeAr: 'رد محلي تجريبي',
+                      badgeEn: 'Local trial replies',
                       subItems: [
                         {
-                          id: 'ai-history',
-                          labelAr: 'سجل المحادثات السابقة',
-                          labelEn: 'Saved Conversation History',
-                          icon: '🗂️',
+                          // مفيش سجل محفوظ أصلًا — البند بيفتح بداية كلام جديدة بصدق، من غير وعد بحفظ.
+                          id: 'ai-start',
+                          labelAr: 'ابدأ كلامك مع مساعد نكبر',
+                          labelEn: 'Start chatting with Nekbaar Helper',
+                          icon: '💬',
                           onSelect: () => {
-                            onSelectAiSubActionFromDrawer?.({ openHistory: true });
+                            onSelectAiSubActionFromDrawer?.({
+                              modelId: 'consultant',
+                              openHistory: false,
+                            });
                             onNavigateFromDrawer?.('assistant');
                             onCloseRoleModal();
                           },
@@ -1560,7 +1565,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           id: 'ai-consultant',
                           labelAr: 'استشارات تربوية وأفكار عملية',
                           labelEn: 'Parenting Guidance',
-                          icon: '🧠',
+                          icon: '💛',
                           onSelect: () => {
                             onSelectAiSubActionFromDrawer?.({
                               modelId: 'consultant',
@@ -1759,8 +1764,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         },
                         {
                           id: 'store-live-tracking',
-                          labelAr: 'متابعة حالة الطلب',
-                          labelEn: 'Order Status & Tracking',
+                          labelAr: 'سلة المعاينة — لسه من غير طلبات',
+                          labelEn: 'Preview basket — no orders yet',
                           icon: '🛵',
                           onSelect: () => {
                             onOpenStoreCategoryFromDrawer?.('live_tracking');
@@ -1822,8 +1827,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       subItems: [
                         {
                           id: 'med-book-doc',
-                          labelAr: 'استكشف أطباء الأطفال والعيادات',
-                          labelEn: 'Explore Pediatricians & Clinics',
+                          labelAr: 'شوفوا أمثلة أطباء الأطفال والعيادات',
+                          labelEn: 'See example pediatricians & clinics',
                           icon: '👨‍⚕️',
                           onSelect: () => {
                             onNavigateFromDrawer?.('medical');
@@ -1863,8 +1868,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       subItems: [
                         {
                           id: 'media-guided-videos',
-                          labelAr: 'فيديوهات إرشادية للأم والأب',
-                          labelEn: 'Guided Parenting Videos',
+                          labelAr: 'فيديوهات للأم والأب — معاينة',
+                          labelEn: 'Videos for parents — preview',
                           icon: '🎬',
                           onSelect: () => {
                             onNavigateFromDrawer?.('media');
@@ -1883,8 +1888,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         },
                         {
                           id: 'media-podcast',
-                          labelAr: 'بودكاست عائلي وقصص صوتية',
-                          labelEn: 'Family Podcast & Audio Stories',
+                          labelAr: 'قصص صوتية للعيلة — معاينة',
+                          labelEn: 'Family audio stories — preview',
                           icon: '🎧',
                           onSelect: () => {
                             onNavigateFromDrawer?.('media');
@@ -1914,8 +1919,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         },
                         {
                           id: 'comm-tips',
-                          labelAr: 'نصائح وتجارب الأهل الحقيقية',
-                          labelEn: 'Real Parent Tips & Experiences',
+                          labelAr: 'نصائح وتجارب الأهل — أمثلة للمعاينة',
+                          labelEn: 'Parent tips & experiences — preview examples',
                           icon: '🌟',
                           onSelect: () => {
                             onNavigateFromDrawer?.('community');
@@ -1941,7 +1946,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       titleAr: 'الرسائل والمحادثات',
                       titleEn: 'Messages',
                       badgeAr: 'داخلي',
-                      badgeEn: 'Private',
+                      badgeEn: 'Internal',
                       subItems: [
                         {
                           id: 'chat-parents-caregivers',
@@ -1955,8 +1960,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         },
                         {
                           id: 'chat-pediatric-consult',
-                          labelAr: 'رسائل واستشارات أطباء الأطفال',
-                          labelEn: 'Pediatrician Direct Consultations',
+                          labelAr: 'نموذج رسائل الجهات الطبية',
+                          labelEn: 'Sample messages with healthcare providers',
                           icon: '🩺',
                           onSelect: () => {
                             onNavigateFromDrawer?.('chat');
@@ -2006,8 +2011,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         },
                         {
                           id: 'fam-invitations',
-                          labelAr: 'الدعوات ومشاركة الرعاية الآمنة',
-                          labelEn: 'Invitations & Safe Care Sharing',
+                          labelAr: 'الدعوات ومشاركة الرعاية',
+                          labelEn: 'Invitations & care sharing',
                           icon: '📩',
                           onSelect: () => {
                             onNavigateFromDrawer?.('family');
@@ -2022,8 +2027,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       iconId: 'settings',
                       titleAr: 'الإعدادات',
                       titleEn: 'Settings',
-                      badgeAr: 'تحكم كامل',
-                      badgeEn: 'Full Control',
+                      badgeAr: 'اختياراتكم',
+                      badgeEn: 'Your choices',
                       subItems: [
                         {
                           id: 'set-themes',
@@ -2047,8 +2052,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         },
                         {
                           id: 'set-backup-drive',
-                          labelAr: 'النسخ الاحتياطي JSON ومزامنة Drive',
-                          labelEn: 'JSON Backup & Google Drive Sync',
+                          labelAr: 'نسخة JSON من بياناتكم',
+                          labelEn: 'JSON copy of your data',
                           icon: '☁️',
                           onSelect: () => {
                             onNavigateFromDrawer?.('settings');
@@ -2068,8 +2073,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       subItems: [
                         {
                           id: 'contact-direct-page',
-                          labelAr: 'نموذج التواصل المباشر والشكاوى والمقترحات',
-                          labelEn: 'Direct Contact & Feedback Form',
+                          labelAr: 'نموذج ملاحظاتكم ومقترحاتكم',
+                          labelEn: 'Your feedback & suggestions form',
                           icon: '✉️',
                           onSelect: () => {
                             onNavigateFromDrawer?.('contact');
@@ -2136,7 +2141,11 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                             className="flex-1 min-w-0 min-h-[48px] flex items-center gap-3 text-start cursor-pointer"
                           >
                             <span className="w-10 h-10 rounded-2xl bg-[var(--color-control-muted)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] flex items-center justify-center shrink-0">
-                              <ThreeDIcon id={sec.iconId} size={17} />
+                              {sec.id === 'assistant' ? (
+                                <NekbaarAgentAvatar size={32} />
+                              ) : (
+                                <ThreeDIcon id={sec.iconId} size={17} />
+                              )}
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="drawer-section-title text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] truncate">
@@ -2180,7 +2189,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                                     {isEn ? sub.labelEn : sub.labelAr}
                                   </span>
                                 </span>
-                                <span className="text-[10px] opacity-60 group-hover:opacity-100 shrink-0">
+                                <span className="text-[11px] opacity-60 group-hover:opacity-100 shrink-0">
                                   {isEn ? '→' : '←'}
                                 </span>
                               </button>
@@ -2247,7 +2256,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
 
             <div className="pt-3 border-t border-[var(--color-border)] flex items-center justify-between">
               <span className="text-xs text-[var(--color-muted)]">
-                {activeMediaModal.durationLabel} · تقييم {activeMediaModal.rating}/5
+                {activeMediaModal.durationLabel} · {lang === 'en' ? 'Illustrative rating' : 'تقييم توضيحي'} {activeMediaModal.rating}/5
               </span>
             </div>
           </div>
@@ -2266,7 +2275,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="commercialModalTitle"
-            className="w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl dark:border-[#1E3646] dark:bg-[#101D26]"
+            className="w-full max-w-4xl max-h-[calc(100dvh-20px)] sm:max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl dark:border-[#1E3646] dark:bg-[#101D26]"
           >
             <div className="grid lg:grid-cols-[1.04fr_.96fr]">
               <div className="space-y-3 bg-[#F4F7F7] p-3 sm:p-5 dark:bg-[#0B1820]">
@@ -2276,112 +2285,107 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   ) : (
                     <div className="text-7xl">{activeCommercialModal.emoji || '🧸'}</div>
                   )}
-                  <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-                    <span className="rounded-full border border-white/15 bg-slate-950/80 px-3 py-1.5 text-[10px] font-extrabold text-white">{activeCommercialModal.emoji} {locText(activeCommercialModal.categoryLabel, lang)}</span>
-                    {Number(activeCommercialModal.rating) > 0 && (
-                      <span className="rounded-full border border-white/15 bg-slate-950/80 px-3 py-1.5 text-[10px] font-extrabold text-amber-300">
-                        {activeCommercialModal.isDemoData ? (lang === 'en' ? 'Illustrative rating' : 'تقييم توضيحي') : `★ ${activeCommercialModal.rating}${typeof activeCommercialModal.reviewCount === 'number' && activeCommercialModal.reviewCount > 0 ? ' (' + activeCommercialModal.reviewCount + ')' : ''}`}
-                      </span>
-                    )}
-                  </div>
                   {commercialPhotos.length > 1 && (
                     <>
-                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index - 1 + commercialPhotos.length) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Previous photo' : 'الصورة السابقة'} className="absolute start-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md">‹</button>
-                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index + 1) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Next photo' : 'الصورة التالية'} className="absolute end-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md">›</button>
-                      <span className="absolute bottom-3 end-3 rounded-full bg-slate-950/80 px-2.5 py-1 text-[10px] font-bold text-white">{activeCommercialPhotoIndex + 1} / {commercialPhotos.length}</span>
+                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index - 1 + commercialPhotos.length) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Previous photo' : 'الصورة السابقة'} className="absolute start-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">‹</button>
+                      <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index + 1) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Next photo' : 'الصورة التالية'} className="absolute end-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">›</button>
+                      <span className="absolute bottom-3 end-3 rounded-full bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-white">{activeCommercialPhotoIndex + 1} / {commercialPhotos.length}</span>
                     </>
                   )}
                 </div>
                 {commercialPhotos.length > 1 && (
                   <div className="flex items-center gap-2 overflow-x-auto pb-1" aria-label={isEn ? 'Product photos' : 'صور المنتج'}>
                     {commercialPhotos.map((photo, index) => (
-                      <button key={photo} type="button" onClick={() => setActiveCommercialPhotoIndex(index)} aria-label={isEn ? 'Show photo ' + (index + 1) : 'عرض الصورة ' + (index + 1)} aria-pressed={activeCommercialPhotoIndex === index} className={'h-[62px] w-[62px] shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-all dark:bg-[#142430] ' + (activeCommercialPhotoIndex === index ? 'border-teal-600 ring-2 ring-teal-500/20' : 'border-slate-200 dark:border-slate-700')}>
+                      <button key={photo} type="button" onClick={() => setActiveCommercialPhotoIndex(index)} aria-label={isEn ? 'Show photo ' + (index + 1) : 'عرض الصورة ' + (index + 1)} aria-pressed={activeCommercialPhotoIndex === index} className={'h-[62px] w-[62px] shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-all dark:bg-[#142430] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ' + (activeCommercialPhotoIndex === index ? 'border-teal-600 ring-2 ring-teal-500/20' : 'border-slate-200 dark:border-slate-700')}>
                         <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                       </button>
                     ))}
                   </div>
                 )}
-                {activeCommercialModal.isDemoData ? (
-                  <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-[10px] font-semibold leading-5 text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/20 dark:text-sky-200">
-                    {isEn ? 'These photos illustrate the category; they are not the seller\'s actual product photos.' : 'الصور دي توضيحية للقسم، مش صور المنتج الفعلية من البائع.'}
-                  </div>
-                ) : !hasExactCommercialPhotos ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[10px] font-semibold leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
+                {!activeCommercialModal.isDemoData && !hasExactCommercialPhotos && (
+                  <p className="px-1 text-[11px] leading-5 text-[var(--color-muted)]">
                     {isEn ? 'The seller has not uploaded actual product photos yet.' : 'البائع لسه مرفعش صور المنتج الفعلية.'}
-                  </div>
-                ) : null}
+                  </p>
+                )}
               </div>
 
               <div className="flex min-w-0 flex-col p-4 sm:p-6">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold text-teal-700 dark:text-teal-300">{locText(activeCommercialModal.categoryLabel, lang)} <span className="px-1 text-slate-300">/</span> {locText(activeCommercialModal.city, lang)}</div>
-                    <h2 id="commercialModalTitle" className="mt-2 text-xl font-black leading-snug text-[var(--color-text)] sm:text-2xl">{lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name}</h2>
-                    {activeCommercialModal.isDemoData && <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[9px] font-extrabold text-amber-900 dark:bg-[#3A2A17] dark:text-amber-200">{lang === 'en' ? 'Illustrative demo listing' : 'عرض تجريبي توضيحي'}</span>}
-                    {activeCommercialModal.isSponsored && <span className="ms-2 mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{lang === 'en' ? 'Paid promotion' : 'إعلان ممول'}</span>}
-                    <p className="mt-2 text-[10px] leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'This information comes from the seller/provider as provided; check age, safety and returns before ordering.' : 'المعلومات دي من البائع أو مقدم الخدمة زي ما قدمها؛ راجع العمر والسلامة والاسترجاع قبل ما تطلب.'}</p>
+                    <h2 id="commercialModalTitle" className="text-xl font-black leading-snug text-[var(--color-text)] break-words sm:text-2xl">{lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name}</h2>
+                    {(activeCommercialModal.isDemoData || activeCommercialModal.isSponsored) && <span className="mt-2 inline-flex max-w-full break-words rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold leading-4 text-amber-900 dark:bg-[#3A2A17] dark:text-amber-200">{activeCommercialModal.isDemoData
+                      ? (lang === 'en'
+                        ? `Demo listing · illustrative price & photos${activeCommercialModal.isSponsored ? ' · example paid ad' : ''}`
+                        : `عرض تجريبي · السعر والصور توضيحية${activeCommercialModal.isSponsored ? ' · مثال إعلان ممول' : ''}`)
+                      : (lang === 'en' ? 'Paid promotion' : 'إعلان ممول')}</span>}
                   </div>
-                  <button type="button" onClick={onCloseCommercialModal} aria-label={lang === 'en' ? 'Close' : 'إغلاق'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-control-muted)] text-xl font-bold text-[var(--color-text)] transition hover:bg-slate-200 dark:hover:bg-slate-700">×</button>
+                  <button type="button" onClick={onCloseCommercialModal} aria-label={lang === 'en' ? 'Close' : 'إغلاق'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-control-muted)] text-xl font-bold text-[var(--color-text)] transition hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] dark:hover:bg-slate-700">×</button>
                 </div>
 
-                <p className="mt-4 text-[13px] leading-7 text-[var(--color-muted)]">{lang === 'en' && activeCommercialModal.descriptionEn ? activeCommercialModal.descriptionEn : activeCommercialModal.description}</p>
-
-                {activeCommercialModal.kind === 'service' && (
-                  <div className="mt-4 rounded-2xl border border-teal-200/80 bg-teal-50/70 p-3.5 dark:border-[#1E3646] dark:bg-[#142430]">
-                    <div className="mb-2 text-xs font-black text-teal-900 dark:text-[#A5F3FC]">{lang === 'en' ? 'Service details' : 'تفاصيل الخدمة'}</div>
-                    <div className="flex flex-wrap gap-2 text-[10px] font-bold text-[var(--color-muted)]">
-                      <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">⏱ {activeCommercialModal.serviceDurationMinutes ? `${activeCommercialModal.serviceDurationMinutes} ${lang === 'en' ? 'minutes' : 'دقيقة'}` : (lang === 'en' ? 'Duration by agreement' : 'المدة حسب الاتفاق')}</span>
-                      {activeCommercialModal.bookingRequired && <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">📅 {lang === 'en' ? 'Appointment needed' : 'محتاج تحديد موعد'}</span>}
-                      {activeCommercialModal.fulfillmentMode && <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">{activeCommercialModal.fulfillmentMode === 'online' ? (lang === 'en' ? 'Online' : 'عن بُعد') : activeCommercialModal.fulfillmentMode === 'at_home' ? (lang === 'en' ? 'At home' : 'في المنزل') : activeCommercialModal.fulfillmentMode === 'onsite' ? (lang === 'en' ? 'At provider location' : 'في مقر مقدم الخدمة') : activeCommercialModal.fulfillmentMode === 'digital' ? (lang === 'en' ? 'Digital service' : 'خدمة رقمية') : activeCommercialModal.fulfillmentMode === 'pickup' ? (lang === 'en' ? 'Pickup' : 'استلام') : (lang === 'en' ? 'Delivery' : 'توصيل')}</span>}
-                    </div>
-                    {(activeCommercialModal.providerName || activeCommercialModal.sellerName) && <p className="mt-2 text-[11px] text-[var(--color-muted)]"><strong>{lang === 'en' ? 'Provider: ' : 'مقدم الخدمة: '}</strong>{locText(activeCommercialModal.providerName || activeCommercialModal.sellerName || '', lang)}</p>}
-                  </div>
-                )}
-
-                {activeCommercialModal.kind !== 'service' && (
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    {activeCommercialModal.partnerBrand && <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-control-muted)] p-3"><div className="text-[9px] text-[var(--color-muted)]">{lang === 'en' ? 'Brand' : 'العلامة التجارية'}</div><div className="mt-1 break-words text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.partnerBrand}</div></div>}
-                    {(activeCommercialModal.ageRange || activeCommercialModal.ageStage) && <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-control-muted)] p-3"><div className="text-[9px] text-[var(--color-muted)]">{lang === 'en' ? 'Suitable age' : 'العمر المناسب'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.ageRange || (activeCommercialModal.ageStage === 'all' ? (lang === 'en' ? 'All ages' : 'كل الأعمار') : activeCommercialModal.ageStage?.replace('-', '–') + (lang === 'en' ? ' years' : ' سنوات'))}</div></div>}
-                    {activeCommercialModal.deliveryEstimateAr && <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-control-muted)] p-3"><div className="text-[9px] text-[var(--color-muted)]">{lang === 'en' ? 'Delivery estimate' : 'موعد التوصيل'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? activeCommercialModal.deliveryEstimateEn || activeCommercialModal.deliveryEstimateAr : activeCommercialModal.deliveryEstimateAr}</div></div>}
-                    {activeCommercialModal.fulfillmentMode && <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-control-muted)] p-3"><div className="text-[9px] text-[var(--color-muted)]">{lang === 'en' ? 'Fulfillment' : 'طريقة الاستلام'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.fulfillmentMode === 'pickup' ? (lang === 'en' ? 'Pickup' : 'استلام') : activeCommercialModal.fulfillmentMode === 'shipping' ? (lang === 'en' ? 'Shipping' : 'توصيل') : activeCommercialModal.fulfillmentMode === 'digital' ? (lang === 'en' ? 'Digital' : 'رقمي') : activeCommercialModal.fulfillmentMode === 'online' ? (lang === 'en' ? 'Online' : 'عن بُعد') : activeCommercialModal.fulfillmentMode === 'at_home' ? (lang === 'en' ? 'At home' : 'في المنزل') : (lang === 'en' ? 'At provider location' : 'في مقر مقدم الخدمة')}</div></div>}
-                  </div>
-                )}
-
+                <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-2xl font-black tabular-nums text-[var(--color-text)]">{formatCurrency(convertCatalogPrice(activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, state.currency), state.currency, state.language)}</span>
+                  {(activeCommercialModal.providerName || activeCommercialModal.sellerName) && <span className="min-w-0 break-words text-[11px] leading-4 text-[var(--color-muted)]">{activeCommercialModal.isDemoData ? (activeCommercialModal.kind === 'service' ? (lang === 'en' ? 'Sample provider: ' : 'مقدم خدمة توضيحي: ') : (lang === 'en' ? 'Sample seller: ' : 'بائع توضيحي: ')) : activeCommercialModal.kind === 'service' ? (lang === 'en' ? 'Provider: ' : 'مقدم الخدمة: ') : (lang === 'en' ? 'Seller: ' : 'البائع: ')}{locText(activeCommercialModal.providerName || activeCommercialModal.sellerName || '', lang)}</span>}
+                </div>
                 {activeCommercialModal.variants && activeCommercialModal.variants.length > 0 && (
                   <div className="mt-4 space-y-2">
-                    <label className="block text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? 'Choose a size or option' : 'اختار المقاس أو الاختيار'}</label>
-                    <div className="flex flex-wrap gap-2">
+                    <p id="commercial-variant-label" className="text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? 'Choose a size or option' : 'اختار المقاس أو الاختيار'}</p>
+                    <div role="group" aria-labelledby="commercial-variant-label" className="flex flex-wrap gap-2">
                       {activeCommercialModal.variants.map((variant) => (
-                        <button key={variant} type="button" onClick={() => onSelectModalVariant(variant)} aria-pressed={selectedModalVariant === variant} className={'min-h-11 rounded-xl border px-3.5 py-2 text-[11px] font-bold transition ' + (selectedModalVariant === variant ? 'border-teal-600 bg-teal-50 text-teal-800 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-200' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-500')}>{locText(variant, lang)}</button>
+                        <button key={variant} type="button" onClick={() => onSelectModalVariant(variant)} aria-pressed={selectedModalVariant === variant} className={'min-h-11 max-w-full break-words rounded-xl border px-3.5 py-2 text-[11px] font-bold leading-4 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ' + (selectedModalVariant === variant ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-100' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-600')}>{locText(variant, lang)}</button>
                       ))}
                     </div>
                   </div>
                 )}
 
+                  <div className="mt-4 space-y-1">
+                    {activeCommercialModal.kind === 'service' ? (
+                      <button type="button" onClick={() => { onBookService(activeCommercialModal); onCloseCommercialModal(); }} className="min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? 'Try booking' : 'جرّب الحجز'}</button>
+                    ) : (
+                      <button type="button" onClick={() => { onAddToCart(activeCommercialModal, selectedModalVariant); onCloseCommercialModal(); onOpenCartFromDrawer(); window.dispatchEvent(new Event('nekbaar:open-cart')); }} className="min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? 'Add to cart & continue' : 'أضف للسلة وكمّل'}</button>
+                    )}
+                    <button type="button" onClick={() => { onQuickAddWish(activeCommercialModal.name, activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, activeCommercialModal.emoji); onCloseCommercialModal(); }} className="min-h-11 w-full rounded-xl px-4 py-2 text-xs font-bold text-[var(--color-muted)] transition hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? '♡ Save' : '♡ أضف للأمنيات'}</button>
+                  </div>
+                <details className="group mt-2 border-t border-[var(--color-border)]">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 text-xs font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] [&::-webkit-details-marker]:hidden">
+                    <span>{lang === 'en' ? 'Details and specifications' : 'التفاصيل والمواصفات'}</span>
+                    <span aria-hidden="true" className="text-[var(--color-muted)] transition-transform group-open:rotate-180">⌄</span>
+                  </summary>
+                  <div className="pb-2">
+                <p className="break-words text-[13px] leading-7 text-[var(--color-muted)]">{lang === 'en' && activeCommercialModal.descriptionEn ? activeCommercialModal.descriptionEn : activeCommercialModal.description}</p>
+
+                {activeCommercialModal.kind === 'service' && (
+                  <div className="mt-3">
+                    <div className="mb-2 text-xs font-black text-teal-900 dark:text-[#A5F3FC]">{lang === 'en' ? 'Service details' : 'تفاصيل الخدمة'}</div>
+                    <div className="flex flex-wrap gap-2 text-[11px] font-bold leading-4 text-[var(--color-muted)]">
+                      <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">⏱ {activeCommercialModal.serviceDurationMinutes ? `${activeCommercialModal.serviceDurationMinutes} ${lang === 'en' ? 'minutes' : 'دقيقة'}` : (lang === 'en' ? 'Duration by agreement' : 'المدة حسب الاتفاق')}</span>
+                      {activeCommercialModal.bookingRequired && <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">📅 {lang === 'en' ? 'Appointment needed' : 'محتاج تحديد موعد'}</span>}
+                      {activeCommercialModal.fulfillmentMode && <span className="rounded-lg bg-white px-2.5 py-2 dark:bg-[#101D26]">{activeCommercialModal.fulfillmentMode === 'online' ? (lang === 'en' ? 'Online' : 'عن بُعد') : activeCommercialModal.fulfillmentMode === 'at_home' ? (lang === 'en' ? 'At home' : 'في المنزل') : activeCommercialModal.fulfillmentMode === 'onsite' ? (lang === 'en' ? 'At provider location' : 'في مقر مقدم الخدمة') : activeCommercialModal.fulfillmentMode === 'digital' ? (lang === 'en' ? 'Digital service' : 'خدمة رقمية') : activeCommercialModal.fulfillmentMode === 'pickup' ? (lang === 'en' ? 'Pickup' : 'استلام') : (lang === 'en' ? 'Delivery' : 'توصيل')}</span>}
+                    </div>
+                  </div>
+                )}
+
+                {activeCommercialModal.kind !== 'service' && (
+                  <div className="mt-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-4 gap-y-2">
+                    {activeCommercialModal.partnerBrand && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Brand' : 'العلامة التجارية'}</div><div className="mt-1 break-words text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.partnerBrand}</div></div>}
+                    {(activeCommercialModal.ageRange || activeCommercialModal.ageStage) && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Suitable age' : 'العمر المناسب'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.ageRange || (activeCommercialModal.ageStage === 'all' ? (lang === 'en' ? 'All ages' : 'كل الأعمار') : activeCommercialModal.ageStage?.replace('-', '–') + (lang === 'en' ? ' years' : ' سنوات'))}</div></div>}
+                    {!activeCommercialModal.isDemoData && activeCommercialModal.deliveryEstimateAr && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Delivery estimate' : 'موعد التوصيل'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? activeCommercialModal.deliveryEstimateEn || activeCommercialModal.deliveryEstimateAr : activeCommercialModal.deliveryEstimateAr}</div></div>}
+                    {!activeCommercialModal.isDemoData && activeCommercialModal.fulfillmentMode && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Fulfillment' : 'طريقة الاستلام'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.fulfillmentMode === 'pickup' ? (lang === 'en' ? 'Pickup' : 'استلام') : activeCommercialModal.fulfillmentMode === 'shipping' ? (lang === 'en' ? 'Shipping' : 'توصيل') : activeCommercialModal.fulfillmentMode === 'digital' ? (lang === 'en' ? 'Digital' : 'رقمي') : activeCommercialModal.fulfillmentMode === 'online' ? (lang === 'en' ? 'Online' : 'عن بُعد') : activeCommercialModal.fulfillmentMode === 'at_home' ? (lang === 'en' ? 'At home' : 'في المنزل') : (lang === 'en' ? 'At provider location' : 'في مقر مقدم الخدمة')}</div></div>}
+                  </div>
+                )}
+
                 {activeCommercialModal.specificationsAr && activeCommercialModal.specificationsAr.length > 0 && (
-                  <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-control-muted)] p-3.5">
-                    <div className="mb-2 text-xs font-black text-[var(--color-text)]">{lang === 'en' ? 'Seller-provided specifications' : 'المواصفات كما قدمها البائع'}</div>
+                  <div className="mt-3">
+                    <div className="mb-2 text-xs font-black text-[var(--color-text)]">{activeCommercialModal.isDemoData ? (lang === 'en' ? 'Illustrative specifications' : 'مواصفات توضيحية') : (lang === 'en' ? 'Seller-provided specifications' : 'المواصفات كما قدمها البائع')}</div>
                     <ul className="space-y-1.5 text-[11px] leading-5 text-[var(--color-muted)]">
-                      {(lang === 'en' ? activeCommercialModal.specificationsEn || activeCommercialModal.specificationsAr : activeCommercialModal.specificationsAr).map((spec, index) => <li key={index} className="flex gap-2"><span className="text-teal-600">✓</span><span>{spec}</span></li>)}
+                      {(lang === 'en' ? activeCommercialModal.specificationsEn || activeCommercialModal.specificationsAr : activeCommercialModal.specificationsAr).map((spec, index) => <li key={index} className="flex gap-2"><span aria-hidden="true" className="shrink-0 text-teal-700 dark:text-teal-300">✓</span><span className="min-w-0 break-words">{spec}</span></li>)}
                     </ul>
                   </div>
                 )}
 
-                <div className="mt-auto pt-5">
-                  <div className="flex items-end justify-between gap-3 rounded-2xl bg-slate-50 p-4 dark:bg-[#0B1820]">
-                    <div><div className="text-[10px] font-semibold text-[var(--color-muted)]">{lang === 'en' ? 'Price' : 'السعر'}</div><div className="mt-1 text-2xl font-black tabular-nums text-[var(--color-text)]">{formatCurrency(convertCatalogPrice(activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, state.currency), state.currency, state.language)}</div></div>
-                    {(activeCommercialModal.providerName || activeCommercialModal.sellerName) && <div className="max-w-[48%] text-end text-[10px] leading-5 text-[var(--color-muted)]"><strong className="block text-[var(--color-text)]">{activeCommercialModal.kind === 'service' ? (lang === 'en' ? 'Provider' : 'مقدم الخدمة') : (lang === 'en' ? 'Seller' : 'البائع')}</strong>{locText(activeCommercialModal.providerName || activeCommercialModal.sellerName || '', lang)}</div>}
+                    <p className="mt-3 text-[11px] leading-5 text-[var(--color-muted)]">{activeCommercialModal.isDemoData ? (lang === 'en' ? 'Demo details only — not from a real seller, and no order, payment or delivery happens here.' : 'دي تفاصيل تجريبية للتوضيح، مش من بائع فعلي، ومفيش طلب أو دفع أو توصيل بيحصل هنا.') : (lang === 'en' ? 'This information comes from the seller/provider as provided; check age, safety and returns before ordering.' : 'المعلومات دي من البائع أو مقدم الخدمة زي ما قدمها؛ راجع العمر والسلامة والاسترجاع قبل ما تطلب.')}</p>
                   </div>
-                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
-                    {activeCommercialModal.kind === 'service' ? (
-                      <button type="button" onClick={() => { onBookService(activeCommercialModal); onCloseCommercialModal(); }} className="min-h-12 rounded-xl bg-teal-700 px-5 py-3 text-xs font-extrabold text-white transition hover:bg-teal-800">{lang === 'en' ? 'Try booking' : 'جرّب الحجز'}</button>
-                    ) : (
-                      <button type="button" onClick={() => { onAddToCart(activeCommercialModal, selectedModalVariant); onCloseCommercialModal(); }} className="min-h-12 rounded-xl bg-teal-700 px-5 py-3 text-xs font-extrabold text-white transition hover:bg-teal-800">{lang === 'en' ? 'Add to cart' : 'أضف للسلة'}</button>
-                    )}
-                    <button type="button" onClick={() => { onQuickAddWish(activeCommercialModal.name, activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, activeCommercialModal.emoji); onCloseCommercialModal(); }} className="min-h-12 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-4 py-3 text-xs font-bold text-[var(--color-text)] transition hover:border-teal-500">{lang === 'en' ? '♡ Save' : '♡ أضف للأمنيات'}</button>
-                  </div>
-                  <p className="mt-2 text-center text-[9px] leading-4 text-[var(--color-muted)]">{activeCommercialModal.isDemoData ? (lang === 'en' ? 'Demo listing · no real payment, and no booking is sent' : 'عرض تجريبي · مفيش دفع حقيقي، ولا حجز هيتبعت') : (lang === 'en' ? 'Product details come from the seller' : 'بيانات المنتج من البائع')}</p>
-                </div>
+                </details>
+
               </div>
             </div>
           </div>

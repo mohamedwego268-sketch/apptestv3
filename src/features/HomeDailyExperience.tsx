@@ -83,14 +83,14 @@ export const HomeDailyExperience: React.FC<HomeDailyExperienceProps> = ({
       <div className="relative space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-extrabold text-teal-100">
+            <div className="mb-2 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full leading-snug border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-extrabold text-teal-100">
               <Sparkles size={13} />
               {isEn ? 'YOUR FAMILY, IN THE MOMENT' : 'تفاصيل صغيرة من يوم طفلك'}
             </div>
             <h2 id="home-daily-experience-title" className="text-lg font-black leading-tight sm:text-xl">
               {isEn ? `A little closer to ${childName}’s world` : `كل يوم بنعرف عالم ${childName} أكتر`}
             </h2>
-            <p className="mt-1.5 text-xs font-medium leading-relaxed text-cyan-50/75">
+            <p className="mt-1.5 text-xs font-medium leading-relaxed text-cyan-50/90">
               {isEn ? 'Every note helps you remember more about your child’s day.' : 'كل ما تسجّلوا حاجة من يومه، هتفتكروا تفاصيل أكتر عنه.'}
             </p>
           </div>
@@ -98,7 +98,7 @@ export const HomeDailyExperience: React.FC<HomeDailyExperienceProps> = ({
             type="button"
             onClick={onOpenProfile}
             aria-label={isEn ? 'Open child profile' : 'افتح ملف الطفل'}
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-3xl shadow-inner transition duration-300 hover:-translate-y-1 hover:bg-white/15 active:scale-95"
+            className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-3xl shadow-inner transition duration-300 hover:-translate-y-1 hover:bg-white/15 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D4850]"
           >
             {childEmoji || '🧒'}
           </button>
@@ -107,12 +107,12 @@ export const HomeDailyExperience: React.FC<HomeDailyExperienceProps> = ({
         <div className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-white/10 bg-white/[.07] p-3.5 backdrop-blur-sm">
           <div className="min-w-0">
             <p className="text-sm font-black">{childName}</p>
-            <p className="mt-0.5 text-[10px] font-bold text-cyan-50/65">{ageLabel}</p>
+            <p className="mt-0.5 text-[11px] font-bold text-cyan-50/85">{ageLabel}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-white/90">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90">
                 <CalendarDays size={12} /> {todayRecords} {isEn ? 'today' : 'تسجيل اليوم'}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-white/90">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90">
                 <ChartNoAxesColumnIncreasing size={12} /> {weekTotal} {isEn ? 'this week' : 'خلال 7 أيام'}
               </span>
             </div>
@@ -120,7 +120,7 @@ export const HomeDailyExperience: React.FC<HomeDailyExperienceProps> = ({
           <div className="relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(#67E8C2 ${completion}%, rgba(255,255,255,.13) 0)` }}>
             <div className="grid h-[62px] w-[62px] place-items-center rounded-full bg-[#10414A] text-center">
               <span className="text-base font-black tabular-nums">{completion}%</span>
-              <span className="text-[8px] font-bold text-cyan-50/65">{isEn ? 'TODAY' : 'اليوم'}</span>
+              <span className="text-[11px] font-bold text-cyan-50/85">{isEn ? 'TODAY' : 'اليوم'}</span>
             </div>
           </div>
         </div>
@@ -129,45 +129,31 @@ export const HomeDailyExperience: React.FC<HomeDailyExperienceProps> = ({
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-black">{isEn ? 'Your child’s week' : 'ملخص أسبوع طفلك'}</p>
-              <p className="mt-0.5 text-[10px] text-cyan-50/60">{isEn ? 'Saved moments by day — not a score or a target.' : 'دي بس بتوضح إيه اللي سجلتوه خلال الأسبوع، من غير درجات أو مقارنة.'}</p>
+              <p className="mt-0.5 break-words text-[11px] leading-snug text-cyan-50/80">{isEn ? 'Saved moments by day — not a score or a target.' : 'دي بس بتوضح إيه اللي سجلتوه خلال الأسبوع، من غير درجات أو مقارنة.'}</p>
             </div>
-            <span className="rounded-lg bg-white/10 px-2 py-1 text-[10px] font-black">{activeDays}/7</span>
+            <span className="rounded-lg bg-white/10 px-2 py-1 text-[11px] font-black">{activeDays}/7</span>
           </div>
-          <div className="flex h-[82px] items-end justify-between gap-2" role="img" aria-label={isEn ? `${weekTotal} records across the last seven days` : `${weekTotal} تسجيل خلال آخر سبعة أيام`}>
+          <div className="flex h-[98px] items-end justify-between gap-2" role="img" aria-label={isEn ? `${weekTotal} records across the last seven days` : `${weekTotal} تسجيل خلال آخر سبعة أيام`}>
             {week.map((day) => (
               <div key={day.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
-                <span className="text-[9px] font-black tabular-nums text-cyan-50/75">{day.count || ''}</span>
-                <div className="flex h-[54px] w-full items-end justify-center rounded-t-lg bg-white/[.07]">
+                <span className="text-[11px] font-black tabular-nums text-cyan-50/90">{day.count || ''}</span>
+                <div className="flex h-[48px] w-full items-end justify-center rounded-t-lg bg-white/[.07]">
                   <div
                     className={`w-full max-w-7 rounded-t-lg transition-all duration-700 ease-out ${day.isToday ? 'bg-[#70E7C3]' : 'bg-gradient-to-t from-cyan-500/55 to-cyan-200/80'}`}
                     style={{ height: day.count ? `${Math.max(12, (day.count / maxCount) * 100)}%` : '4px', opacity: day.count ? 1 : .35 }}
                   />
                 </div>
-                <span className={`text-[9px] font-bold ${day.isToday ? 'text-[#8AF0D0]' : 'text-cyan-50/55'}`}>{day.label}</span>
+                <span className={`text-center text-[11px] font-bold leading-tight break-words ${day.isToday ? 'text-[#8AF0D0]' : 'text-cyan-50/80'}`}>{day.label}</span>
               </div>
             ))}
           </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { key: 'sleep', label: isEn ? 'Sleep' : 'النوم', done: todayProgress.sleepLogged, emoji: '🌙' },
-            { key: 'meal', label: isEn ? 'Food' : 'الأكل', done: todayProgress.mealLogged, emoji: '🥣' },
-            { key: 'care', label: isEn ? 'Care' : 'الرعاية', done: todayProgress.careLogged, emoji: '🫧' },
-          ].map((item) => (
-            <div key={item.key} className={`rounded-xl border px-2 py-2 text-center transition-colors ${item.done ? 'border-emerald-200/25 bg-emerald-300/15' : 'border-white/10 bg-white/[.06]'}`}>
-              <div className="text-base">{item.done ? '✓' : item.emoji}</div>
-              <p className="mt-0.5 text-[10px] font-extrabold text-white/90">{item.label}</p>
-              <p className="text-[9px] font-bold text-cyan-50/55">{item.done ? (isEn ? 'Saved' : 'اتسجل') : (isEn ? 'Not yet' : 'لسه')}</p>
-            </div>
-          ))}
         </div>
 
         <div data-testid="daily-care-journey" className="rounded-2xl border border-white/10 bg-white/[.06] p-3.5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-black">{isEn ? 'What you have recorded today' : 'إيه اللي سجلناه النهارده؟'}</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-cyan-50/65">{isEn ? 'You can add more whenever you like. There is no rush.' : 'تقدروا تكملوا التسجيل وقت ما تحبوا، مفيش حاجة لازم تخلص.'}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-cyan-50/85">{isEn ? 'You can add more whenever you like. There is no rush.' : 'تقدروا تكملوا التسجيل وقت ما تحبوا، مفيش حاجة لازم تخلص.'}</p>
             </div>
             <span className="rounded-xl border border-teal-200/20 bg-teal-200/10 px-2.5 py-1.5 text-xs font-black text-[#8AF0D0] tabular-nums">{completedEssentials}/3</span>
           </div>
@@ -177,10 +163,10 @@ export const HomeDailyExperience: React.FC<HomeDailyExperienceProps> = ({
               { id: 'meal', icon: '🥣', label: isEn ? 'Food' : 'الأكل', detail: isEn ? 'Meals' : 'الأكل', done: todayProgress.mealLogged },
               { id: 'care', icon: '💚', label: isEn ? 'Care' : 'العناية اليومية', detail: isEn ? 'Daily care' : 'الرعاية', done: todayProgress.careLogged },
             ].map((step, index) => (
-              <div key={step.id} className={`relative min-w-0 rounded-xl border p-2 text-center transition-colors ${step.done ? 'border-[#8AF0D0]/35 bg-[#8AF0D0]/10' : 'border-white/10 bg-black/10'}`}>
+              <div key={step.id} className={`relative min-w-0 rounded-xl border px-1.5 py-2 text-center transition-colors ${step.done ? 'border-[#8AF0D0]/35 bg-[#8AF0D0]/10' : 'border-white/10 bg-black/10'}`}>
                 <span className="mx-auto grid h-8 w-8 place-items-center rounded-full bg-white/10 text-base">{step.done ? '✓' : step.icon}</span>
-                <p className="mt-1.5 text-[10px] font-black">{isEn ? step.label : step.label}</p>
-                <p className="mt-0.5 text-[9px] text-cyan-50/60">{step.done ? (isEn ? 'Recorded' : 'اتسجلت') : step.detail}</p>
+                <p className="mt-1.5 break-words text-[11px] font-black leading-snug">{isEn ? step.label : step.label}</p>
+                <p className="mt-0.5 break-words text-[11px] leading-snug text-cyan-50/80">{step.done ? (isEn ? 'Recorded' : 'اتسجلت') : step.detail}</p>
                 {index < 2 && <span aria-hidden="true" className={`absolute -end-2 top-5 z-10 h-px w-2 ${step.done ? 'bg-[#8AF0D0]/70' : 'bg-white/20'}`} />}
               </div>
             ))}
@@ -205,13 +191,13 @@ export const HomeDailyExperience: React.FC<HomeDailyExperienceProps> = ({
             type="button"
             data-testid="home-daily-experience-mood"
             onClick={onOpenMood}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.08] px-4 py-3 text-xs font-extrabold text-white transition duration-200 hover:bg-white/[.14] active:scale-[.98]"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.08] px-4 py-3 text-xs font-extrabold text-white transition duration-200 hover:bg-white/[.14] active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D4850]"
           >
             <Heart size={15} />
             {isEn ? 'How are they feeling?' : 'حاسس بإيه النهارده؟'}
           </button>
         </div>
-        <p className="text-center text-[9px] font-medium leading-relaxed text-cyan-50/50">
+        <p className="text-center text-[11px] font-medium leading-relaxed text-cyan-50/80">
           {isEn ? 'No streaks. No pressure. Every small moment matters.' : 'مفيش سباق ولا ضغط.. كل لحظة صغيرة ليها قيمة.'}
         </p>
       </div>

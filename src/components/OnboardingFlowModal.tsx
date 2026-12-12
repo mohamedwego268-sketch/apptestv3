@@ -250,7 +250,7 @@ export const CompactPortalDropdown: React.FC<CompactPortalDropdownProps> = ({
           setIsOpen((prev) => !prev);
         }}
         onKeyDown={handleKeyDown}
-        className="w-full min-w-0 min-h-[42px] h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#0d9488] transition-colors cursor-pointer flex items-center justify-between gap-1 text-start"
+        className="w-full min-w-0 min-h-11 h-11 px-2.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors cursor-pointer flex items-center justify-between gap-1 text-start"
       >
         <span
           data-testid={`${testId}-label`}
@@ -260,7 +260,7 @@ export const CompactPortalDropdown: React.FC<CompactPortalDropdownProps> = ({
         </span>
         <span
           aria-hidden="true"
-          className={`text-[10px] text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 ${
+          className={`text-[11px] text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-150 ${
             isOpen ? 'rotate-180' : ''
           }`}
         >
@@ -301,7 +301,7 @@ export const CompactPortalDropdown: React.FC<CompactPortalDropdownProps> = ({
                   aria-selected={isSelected}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => handleSelectIndex(idx)}
-                  className={`w-full rounded-lg px-2.5 py-2 text-xs font-bold text-start leading-snug break-words whitespace-normal flex items-start justify-between gap-1.5 transition-colors cursor-pointer ${
+                  className={`min-h-11 w-full rounded-lg px-2.5 py-2 text-xs font-bold text-start leading-snug break-words whitespace-normal flex items-start justify-between gap-1.5 transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-[#0d9488] text-white'
                       : isFocused
@@ -313,7 +313,7 @@ export const CompactPortalDropdown: React.FC<CompactPortalDropdownProps> = ({
                     {opt.label}
                   </span>
                   {isSelected && (
-                    <span aria-hidden="true" className="text-[10px] font-black shrink-0 mt-0.5">
+                    <span aria-hidden="true" className="text-[11px] font-black shrink-0 mt-0.5">
                       ✓
                     </span>
                   )}
@@ -642,7 +642,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       setLocationMode('manual');
       setErrorMsg(isEn
         ? 'Location is unavailable in this browser. Please select your city manually.'
-        : 'خدمة تحديد الموقع غير متاحة في المتصفح. اختر المدينة يدويًا.');
+        : 'المتصفح مش قادر يحدد الموقع. اختاروا المدينة بنفسكم.');
       return;
     }
 
@@ -658,7 +658,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
           setErrorMsg(
             isEn
               ? 'Your location is outside the supported Arab countries. Please choose your country and city manually.'
-              : 'موقعك خارج نطاق الدول العربية المدعومة. اختر الدولة والمدينة يدويًا.'
+              : 'الموقع الحالي برّه الدول المتاحة هنا. اختاروا الدولة والمدينة بنفسكم.'
           );
           return;
         }
@@ -672,7 +672,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
           setErrorMsg(
             isEn
               ? 'Country detected, but the nearest supported city is not accurate enough. Please select your city manually.'
-              : 'تم تحديد الدولة، لكن لا يمكن تأكيد المدينة بدقة كافية. اختر مدينتك يدويًا.'
+              : 'عرفنا الدولة، بس المدينة مش واضحة كفاية. اختاروا مدينتكم بنفسكم.'
           );
         }
         setIsLocatingGps(false);
@@ -684,14 +684,14 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
           error.code === 1
             ? isEn
               ? 'Allow location permission for this site, then try again.'
-              : 'اسمح للمتصفح بالوصول للموقع ثم حاول مرة أخرى.'
+              : 'اسمحوا للمتصفح يوصل للموقع، وبعدها حاولوا تاني.'
             : error.code === 3
             ? isEn
               ? 'Location request timed out. Try again or select your city manually.'
-              : 'انتهت مهلة تحديد الموقع. حاول مرة أخرى أو اختر المدينة يدويًا.'
+              : 'تحديد الموقع أخد وقت طويل. حاولوا تاني أو اختاروا المدينة بنفسكم.'
             : isEn
             ? 'Could not determine your location. Select your city manually.'
-            : 'تعذر تحديد موقعك. اختر المدينة يدويًا.';
+            : 'مش قادرين نحدد الموقع. اختاروا المدينة بنفسكم.';
         setErrorMsg(message);
       },
       { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 }
@@ -743,7 +743,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
         setOtpStatusMsg(
           isEn
             ? `Verification code sent to ${params.cleanEmail}. Enter the 6-digit OTP to confirm your identity.`
-            : `تم إرسال رمز تحقق إلى ${params.cleanEmail}. أدخل الرمز لتأكيد البريد الإلكتروني وتفعيل المزامنة السحابية.`
+            : `بعتنا رمز تأكيد إلى ${params.cleanEmail}. اكتبوا الرمز عشان نأكد البريد ونكمّل ربط حساب الأسرة.`
         );
       } else {
         setPendingVerificationEmail(null);
@@ -818,7 +818,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
           effectiveAuthRes.error ||
             (isEn
               ? 'Saved locally on this device. Cloud database sync failed or is unavailable.'
-              : 'تم حفظ بياناتك محلياً؛ تعذرت المزامنة مع قاعدة البيانات السحابية حالياً.')
+              : 'بياناتكم اتحفظت على الجهاز، بس المزامنة مش شغالة دلوقتي.')
         );
       }
       return effectiveAuthRes;
@@ -827,7 +827,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       setDbSyncWarning(
         isEn
           ? 'Saved locally on this device. Cloud database sync failed or is unavailable.'
-          : 'تم حفظ بياناتك محلياً؛ تعذرت المزامنة مع قاعدة البيانات السحابية حالياً.'
+          : 'بياناتكم اتحفظت على الجهاز، بس المزامنة مش شغالة دلوقتي.'
       );
       return null;
     }
@@ -837,7 +837,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     const targetEmail = pendingVerificationEmail || email.trim();
     if (!verificationOtpCode.trim()) {
       setErrorMsg(
-        isEn ? 'Please enter the verification code.' : 'يرجى إدخال رمز التحقق المرسل لبريدك.'
+        isEn ? 'Please enter the verification code.' : 'اكتبوا رمز التأكيد اللي وصل لبريدكم.'
       );
       return;
     }
@@ -850,7 +850,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     if (!verifyRes.verified) {
       setErrorMsg(
         verifyRes.error ||
-          (isEn ? 'Invalid or expired verification code.' : 'رمز التحقق غير صالح أو منتهي الصلاحية.')
+          (isEn ? 'Invalid or expired verification code.' : 'الرمز مش صح أو وقته خلص. اطلبوا رمز جديد.')
       );
       return;
     }
@@ -862,13 +862,13 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     }
     setPendingVerificationEmail(null);
     setOtpStatusMsg(
-      isEn ? 'Identity verified. Connecting your family space…' : 'تم التحقق من الهوية. جارٍ ربط مساحة الأسرة…'
+      isEn ? 'Email confirmed. Connecting your family space…' : 'اتأكدنا من البريد. بنربط مساحة الأسرة دلوقتي…'
     );
 
     const coreCountry = activeCountryObj.mappedCoreCountry;
     const resolvedCity = resolvedSelectedCityId;
     if (!fullName.trim() || !phone.trim()) {
-      setErrorMsg(isEn ? 'Enter your name and phone number to continue.' : 'أدخل الاسم ورقم الجوال للمتابعة.');
+      setErrorMsg(isEn ? 'Enter your name and phone number to continue.' : 'اكتبوا الاسم ورقم الجوال عشان نكمّل.');
       return;
     }
     const postVerifyRes = await syncAuthAndLocationWithSupabase({
@@ -894,7 +894,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       setOtpStatusMsg(
         isEn
           ? `A new verification code was sent to ${targetEmail}.`
-          : `تمت إعادة إرسال رمز التحقق إلى ${targetEmail}.`
+          : `بعتنا رمز تأكيد جديد إلى ${targetEmail}.`
       );
     } else if (res.error) {
       setErrorMsg(res.error);
@@ -923,7 +923,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
           ? oauthRes.errorEn ||
               `OAuth provider (${provider}) is not enabled in Supabase Dashboard. Please use Email & Password.`
           : oauthRes.errorAr ||
-              `مزود تسجيل الدخول (${provider}) غير مفعّل في إعدادات Supabase حالياً. يرجى استخدام البريد الإلكتروني وكلمة المرور.`
+              'طريقة الدخول دي لسه مش مفعّلة. كمّلوا بالبريد الإلكتروني وكلمة المرور.'
       );
       return;
     }
@@ -949,15 +949,15 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     if (!cleanEmail || !cleanPassword || (authMode === 'signup' && (!cleanFullName || !cleanPhone || !country))) {
       setErrorMsg(isEn
         ? 'Enter a valid email and password; sign-up also requires your name and phone.'
-        : 'أدخل البريد الإلكتروني وكلمة المرور؛ والتسجيل الجديد يتطلب الاسم ورقم الهاتف أيضًا.');
+        : 'اكتبوا البريد الإلكتروني وكلمة المرور، ولو حساب جديد ضيفوا الاسم ورقم الجوال كمان.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrorMsg(isEn ? 'Enter a valid email address.' : 'أدخل بريدًا إلكترونيًا صحيحًا.');
+      setErrorMsg(isEn ? 'Enter a valid email address.' : 'اكتبوا بريد إلكتروني صح.');
       return;
     }
     if (cleanPassword.length < 8) {
-      setErrorMsg(isEn ? 'Password must be at least 8 characters.' : 'كلمة المرور يجب ألا تقل عن 8 أحرف.');
+      setErrorMsg(isEn ? 'Password must be at least 8 characters.' : 'كلمة المرور لازم تكون 8 حروف على الأقل.');
       return;
     }
 
@@ -1102,7 +1102,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       } else {
         setErrorMsg(authRes?.error || (isEn
           ? 'Authentication could not be completed. Your account data was not advanced.'
-          : 'تعذر إكمال تسجيل الدخول؛ لم ننتقل للخطوة التالية ولم نعتبر البيانات محفوظة.'));
+          : 'تسجيل الدخول ما كملش، فما روحناش للخطوة اللي بعدها وما اعتبرناش البيانات محفوظة.'));
       }
     } finally {
       setIsSubmitting(false);
@@ -1113,7 +1113,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     setErrorMsg(null);
     const trimmed = newChildName.trim();
     if (!trimmed) {
-      setErrorMsg(isEn ? 'Enter child name first.' : 'يرجى إدخال اسم الطفل أولاً.');
+      setErrorMsg(isEn ? 'Enter child name first.' : 'اكتبوا اسم الطفل الأول.');
       return;
     }
     const validation = validateChildInput({
@@ -1123,7 +1123,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     if (!validation.valid) {
       setErrorMsg(
         validation.error ||
-          (isEn ? 'Please check the child details.' : 'يرجى التحقق من بيانات الطفل.')
+          (isEn ? 'Please check the child details.' : 'راجعوا بيانات الطفل وحاولوا تاني.')
       );
       return;
     }
@@ -1176,7 +1176,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       setErrorMsg(
         isEn
           ? 'Please add at least one child profile before continuing.'
-          : 'يرجى إضافة ملف طفل واحد على الأقل قبل المتابعة.'
+          : 'ضيفوا ملف طفل واحد على الأقل عشان نكمّل.'
       );
       return;
     }
@@ -1189,7 +1189,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       setErrorMsg(
         isEn
           ? 'Please add at least one child profile before saving.'
-          : 'يرجى إضافة ملف طفل واحد على الأقل قبل الحفظ.'
+          : 'ضيفوا ملف طفل واحد على الأقل قبل الحفظ.'
       );
       setActiveView('CHILDREN');
       return;
@@ -1198,7 +1198,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     if (!verifiedUserUuid || !isValidUuid(verifiedUserUuid) || !verifiedFamilyUuid || !isValidUuid(verifiedFamilyUuid) || !authSyncedToDb) {
       setErrorMsg(isEn
         ? 'Verify your account and complete cloud family setup before saving the children.'
-        : 'لازم توثّق الحساب وتكتمل مزامنة مساحة الأسرة قبل حفظ بيانات الأطفال.');
+        : 'لازم تأكيد البريد وربط مساحة الأسرة يخلصوا قبل حفظ بيانات الأطفال.');
       setActiveView('AUTH');
       return;
     }
@@ -1249,14 +1249,14 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       setIsSubmitting(false);
       setDbSyncWarning(childrenSyncError || (isEn
         ? 'Children could not be confirmed in cloud storage. Please retry before completing setup.'
-        : 'لم نتمكن من تأكيد حفظ بيانات الأطفال سحابياً. أعد المحاولة قبل إكمال التسجيل.'));
+        : 'مش قادرين نتأكد إن بيانات الأطفال اتحفظت في حساب الأسرة. حاولوا تاني قبل ما نكمّل.'));
       return;
     }
     if (!finalSyncedToDb) {
       setDbSyncWarning(
         isEn
           ? 'Could not sync with cloud database; your family profile was saved locally on this device.'
-          : 'تعذر الحفظ في قاعدة البيانات السحابية؛ تم حفظ ملف عائلتك وأطفالك محلياً على هذا الجهاز.'
+          : 'الحفظ في حساب الأسرة ما تمش، بس ملف الأسرة والأطفال اتحفظ على الجهاز ده.'
       );
     }
 
@@ -1277,8 +1277,8 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanPartnerEmail)) {
         setIsSubmitting(false);
         setErrorMsg(isEn
-          ? 'Enter the co-parent email address so the invitation can be linked securely.'
-          : 'أدخل البريد الإلكتروني الصحيح لولي الأمر الآخر حتى نتمكن من إنشاء الدعوة وربطها بأمان.');
+          ? 'Enter the co-parent’s email so we can prepare and link the invitation.'
+          : 'اكتبوا بريد ولي الأمر التاني صح عشان نجهّز الدعوة ونربطها بالأسرة.');
         return;
       }
 
@@ -1295,7 +1295,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
         setIsSubmitting(false);
         setErrorMsg(invitationRes.error || (isEn
           ? 'The family invitation could not be created. Please retry or skip for now.'
-          : 'تعذر إنشاء دعوة الأسرة. أعد المحاولة أو تخطَّ هذه الخطوة مؤقتًا.'));
+          : 'مش قادرين نجهّز دعوة الأسرة دلوقتي. حاولوا تاني أو تخطّوا الخطوة دي.'));
         return;
       }
       coParentInvitationPending = true;
@@ -1388,7 +1388,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={isEn ? 'Close' : 'إغلاق'}
-              className="absolute top-2.5 end-2.5 min-w-[36px] min-h-[36px] rounded-full bg-slate-100 dark:bg-[#142430] text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-slate-200 transition-colors cursor-pointer"
+              className="absolute top-2.5 end-2.5 min-w-11 min-h-11 rounded-full bg-slate-100 dark:bg-[#142430] text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-slate-200 transition-colors cursor-pointer"
             >
               ✕
             </button>
@@ -1466,13 +1466,13 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onChange={(e) => setVerificationOtpCode(e.target.value)}
                   placeholder={isEn ? '6-digit OTP code' : 'رمز التحقق (6 أرقام)'}
                   aria-label={isEn ? 'Verification code' : 'رمز التحقق'}
-                  className="flex-1 min-h-[38px] px-3 rounded-xl border border-teal-300 dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-slate-900 dark:text-white text-center"
+                  className="flex-1 min-h-11 px-3 rounded-xl border border-teal-300 dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-slate-900 dark:text-white text-center"
                 />
                 <button
                   type="button"
                   data-testid="auth-otp-verify-btn"
                   onClick={handleVerifyIdentityOtp}
-                  className="min-h-[38px] px-3.5 rounded-xl bg-[#0d9488] text-white text-xs font-black cursor-pointer"
+                  className="min-h-11 px-3.5 rounded-xl bg-[#0d9488] text-white text-xs font-black cursor-pointer"
                 >
                   {isEn ? 'Verify' : 'تأكيد'}
                 </button>
@@ -1482,7 +1482,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   type="button"
                   data-testid="auth-otp-resend-btn"
                   onClick={handleResendIdentityOtp}
-                  className="text-[11px] font-bold text-[#0d9488] dark:text-[#2DD4BF] hover:underline cursor-pointer"
+                  className="min-h-11 px-3 text-[11px] font-bold text-[#0d9488] dark:text-[#2DD4BF] hover:underline cursor-pointer"
                 >
                   {isEn ? 'Resend verification code' : 'إعادة إرسال رمز التحقق'}
                 </button>
@@ -1504,7 +1504,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     setErrorMsg(null);
                     setAuthMode('signup');
                   }}
-                  className={`min-h-[40px] rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  className={`min-h-11 rounded-xl text-xs font-black transition-all cursor-pointer ${
                     authMode === 'signup'
                       ? 'bg-white dark:bg-[#0d9488] text-slate-900 dark:text-white shadow-2xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -1519,7 +1519,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     setErrorMsg(null);
                     setAuthMode('signin');
                   }}
-                  className={`min-h-[40px] rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  className={`min-h-11 rounded-xl text-xs font-black transition-all cursor-pointer ${
                     authMode === 'signin'
                       ? 'bg-white dark:bg-[#0d9488] text-slate-900 dark:text-white shadow-2xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -1535,7 +1535,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   type="button"
                   data-testid="role-toggle-dad"
                   onClick={() => handleSelectRole('dad')}
-                  className={`min-h-[40px] rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`min-h-11 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     parentRole === 'dad'
                       ? 'border-[#0d9488] bg-[#0d9488]/10 text-[#0d9488] dark:text-[#2DD4BF]'
                       : 'border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-slate-600 dark:text-slate-300'
@@ -1548,7 +1548,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   type="button"
                   data-testid="role-toggle-mom"
                   onClick={() => handleSelectRole('mom')}
-                  className={`min-h-[40px] rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`min-h-11 rounded-xl border text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     parentRole === 'mom'
                       ? 'border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-300'
                       : 'border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-slate-600 dark:text-slate-300'
@@ -1571,7 +1571,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder={isEn ? 'Full Name' : 'الاسم الكامل'}
                     aria-label={isEn ? 'Full Name' : 'الاسم الكامل'}
-                    className="w-full min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] transition-colors"
+                    className="w-full min-h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors"
                   />
                 </div>
               )}
@@ -1588,7 +1588,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={isEn ? 'Email Address' : 'البريد الإلكتروني'}
                   aria-label={isEn ? 'Email Address' : 'البريد الإلكتروني'}
-                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] transition-colors text-start"
+                  className="w-full min-h-11 px-3 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors text-start"
                 />
                 <input
                   id="auth-password-input"
@@ -1600,7 +1600,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={isEn ? 'Password' : 'كلمة المرور'}
                   aria-label={isEn ? 'Password' : 'كلمة المرور'}
-                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] transition-colors text-start"
+                  className="w-full min-h-11 px-3 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors text-start"
                 />
               </div>
 
@@ -1648,7 +1648,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                       onClick={handleDetectCurrentLocationGps}
                       title={isEn ? 'Detect Current Location (GPS)' : 'تحديد الموقع الحالي (GPS)'}
                       aria-label={isEn ? 'Current Location' : 'الموقع الحالي'}
-                      className={`min-h-[42px] px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-all cursor-pointer shrink-0 ${
+                      className={`min-h-11 px-2.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-all cursor-pointer shrink-0 ${
                         locationMode === 'gps'
                           ? 'border-[#0d9488] bg-[#0d9488]/12 text-[#0d9488] dark:text-[#2DD4BF]'
                           : 'border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-slate-600 dark:text-slate-300'
@@ -1668,7 +1668,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                           ? resolvedSelectedCity.labelEn || resolvedSelectedCity.nameEn || activeCountryObj.defaultCityEn
                           : resolvedSelectedCity.labelAr || resolvedSelectedCity.nameAr
                       }`}
-                      className="min-h-[42px] px-3 rounded-xl border border-teal-500/30 bg-teal-50/80 dark:bg-[#142430] text-[11px] font-black text-teal-900 dark:text-[#2DD4BF] inline-flex items-center justify-center gap-1 shrink-0 tabular-nums"
+                      className="min-h-11 px-3 rounded-xl border border-teal-500/30 bg-teal-50/80 dark:bg-[#142430] text-[11px] font-black text-teal-900 dark:text-[#2DD4BF] inline-flex items-center justify-center gap-1 shrink-0 tabular-nums"
                     >
                       <span>{activeCountryObj.dialCode}</span>
                       <span className="opacity-60">·</span>
@@ -1683,7 +1683,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder={isEn ? 'Phone Number' : 'رقم الهاتف'}
                       aria-label={isEn ? 'Phone Number' : 'رقم الهاتف'}
-                      className="w-full min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] transition-colors"
+                      className="w-full min-h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors"
                     />
                   </div>
                 </>
@@ -1695,7 +1695,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                 id="auth-primary-submit-btn"
                 data-testid="auth-primary-submit-btn"
                 disabled={isSubmitting}
-                className="w-full min-h-[42px] rounded-xl bg-[#0d9488] hover:bg-[#0f766e] active:scale-[0.99] text-white text-xs font-black shadow-sm transition-all cursor-pointer flex items-center justify-center"
+                className="w-full min-h-11 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] active:scale-[0.99] text-white text-xs font-black shadow-sm transition-all cursor-pointer flex items-center justify-center"
               >
                 {isSubmitting
                   ? isEn
@@ -1713,7 +1713,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   id="auth-review-app-btn"
                   data-testid="auth-review-app-btn"
                   onClick={onPreviewRequest}
-                  className="min-h-[38px] rounded-xl bg-gradient-to-r from-[#0d9488] to-[#269db4] text-white text-[11px] font-black shadow-2xs hover:brightness-105 active:scale-[0.98] transition-all flex items-center justify-center gap-1 cursor-pointer"
+                  className="min-h-11 rounded-xl bg-gradient-to-r from-[#0d9488] to-[#269db4] text-white text-[11px] font-black shadow-2xs hover:brightness-105 active:scale-[0.98] transition-all flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <span aria-hidden="true">👀</span>
                   <span>{isEn ? 'Review the App' : 'مراجعة التطبيق'}</span>
@@ -1723,7 +1723,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   id="auth-skip-preview-btn"
                   data-testid="auth-skip-preview-btn"
                   onClick={onPreviewRequest}
-                  className="min-h-[38px] rounded-xl border border-teal-600/25 bg-teal-50 dark:bg-[#142c32] text-teal-800 dark:text-teal-200 text-[11px] font-extrabold hover:bg-teal-100 dark:hover:bg-[#183a42] active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
+                  className="min-h-11 rounded-xl border border-teal-600/25 bg-teal-50 dark:bg-[#142c32] text-teal-800 dark:text-teal-200 text-[11px] font-extrabold hover:bg-teal-100 dark:hover:bg-[#183a42] active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
                 >
                   {isEn ? 'Skip for now' : 'تخطي الآن'}
                 </button>
@@ -1738,7 +1738,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     onClick={() => handleSocialQuickAuth('gmail')}
                     title="Gmail"
                     aria-label="Gmail"
-                    className="min-h-[38px] rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
+                    className="min-h-11 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
                   >
                     <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                       <path
@@ -1758,7 +1758,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                         d="M12 5.8c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.8 14.7 2 12 2 8.2 2 5 4.2 3.4 7.3l3.2 2.4c.8-2.5 3.1-3.9 5.4-3.9z"
                       />
                     </svg>
-                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">
                       Gmail
                     </span>
                   </button>
@@ -1769,7 +1769,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     onClick={() => handleSocialQuickAuth('icloud')}
                     title="iCloud"
                     aria-label="iCloud"
-                    className="min-h-[38px] rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
+                    className="min-h-11 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
                   >
                     <svg
                       className="w-3.5 h-3.5 text-slate-900 dark:text-white shrink-0"
@@ -1779,7 +1779,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     >
                       <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
                     </svg>
-                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">
                       iCloud
                     </span>
                   </button>
@@ -1790,7 +1790,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     onClick={() => handleSocialQuickAuth('facebook')}
                     title="Facebook"
                     aria-label="Facebook"
-                    className="min-h-[38px] rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
+                    className="min-h-11 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
                   >
                     <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                       <path
@@ -1798,7 +1798,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                         d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"
                       />
                     </svg>
-                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">
                       Facebook
                     </span>
                   </button>
@@ -1809,7 +1809,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     onClick={() => handleSocialQuickAuth('outlook')}
                     title="Outlook"
                     aria-label="Outlook"
-                    className="min-h-[38px] rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
+                    className="min-h-11 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] hover:border-slate-300 flex items-center justify-center gap-1 px-1.5 transition-all active:scale-95 cursor-pointer"
                   >
                     <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                       <path fill="#F25022" d="M3 3h8.5v8.5H3z" />
@@ -1817,7 +1817,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                       <path fill="#00A4EF" d="M3 12.5h8.5V21H3z" />
                       <path fill="#FFB900" d="M12.5 12.5H21V21h-8.5z" />
                     </svg>
-                    <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate">
                       Outlook
                     </span>
                   </button>
@@ -1833,12 +1833,12 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     setErrorMsg(null);
                     setAuthMode((prev) => (prev === 'signup' ? 'signin' : 'signup'));
                   }}
-                  className="min-h-[34px] px-3 rounded-xl text-[11px] font-bold text-[#0d9488] dark:text-[#2DD4BF] hover:underline inline-flex items-center justify-center cursor-pointer"
+                  className="min-h-11 px-3 rounded-xl text-[11px] font-bold text-[#0d9488] dark:text-[#2DD4BF] hover:underline inline-flex items-center justify-center cursor-pointer"
                 >
                   {authMode === 'signup'
                     ? isEn
                       ? 'Already have an account? Sign In'
-                      : 'لديك حساب بالفعل؟ تسجيل الدخول'
+                      : 'عندكم حساب؟ سجّلوا دخول'
                     : isEn
                     ? 'Create a new account'
                     : 'إنشاء حساب جديد'}
@@ -1854,7 +1854,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
             <div className="space-y-4">
               <div className="text-center">
                 <h2 className="text-base font-black text-slate-800 dark:text-slate-100">
-                  {isEn ? 'Children’s Profiles' : 'ملفات أطفالك'}
+                  {isEn ? 'Children’s Profiles' : 'ملفات أطفالكم'}
                 </h2>
               </div>
 
@@ -1907,7 +1907,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onChange={(e) => setNewChildName(e.target.value)}
                   placeholder={isEn ? 'Child Name' : 'اسم الطفل'}
                   aria-label={isEn ? 'Child Name' : 'اسم الطفل'}
-                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488]"
+                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1"
                 />
 
                 <div className="grid grid-cols-2 gap-2">
@@ -1941,7 +1941,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     value={newChildBirth}
                     onChange={(e) => setNewChildBirth(e.target.value)}
                     aria-label={isEn ? 'Birth Date' : 'تاريخ الميلاد'}
-                    className="w-full min-h-[48px] px-3 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#0d9488]"
+                    className="w-full min-h-[48px] px-3 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1"
                   />
                 </div>
 
@@ -1990,7 +1990,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   <p className="mt-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                     {isEn
                       ? 'Your account has joined the existing family space successfully.'
-                      : 'تم قبول دعوة الأسرة وربط حسابك بمساحة الأسرة الحالية بنجاح.'}
+                      : 'دعوة الأسرة اتقبلت، وحسابكم بقى مربوط بمساحة الأسرة.'}
                   </p>
                 )}
               </div>
@@ -2002,7 +2002,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onChange={(e) => setCoParentName(e.target.value)}
                   placeholder={isEn ? 'Co-Parent Name' : 'اسم ولي الأمر الآخر'}
                   aria-label={isEn ? 'Co-Parent Name' : 'اسم ولي الأمر الآخر'}
-                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488]"
+                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1"
                 />
                 <input
                   type="email"
@@ -2011,7 +2011,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onChange={(e) => setCoParentEmail(e.target.value)}
                   placeholder={isEn ? 'Co-Parent Email' : 'بريد ولي الأمر الآخر'}
                   aria-label={isEn ? 'Co-Parent Email' : 'بريد ولي الأمر الآخر'}
-                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] text-start"
+                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 text-start"
                 />
                 <input
                   type="tel"
@@ -2020,7 +2020,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onChange={(e) => setCoParentPhone(e.target.value)}
                   placeholder={isEn ? 'Co-Parent Phone' : 'رقم جوال ولي الأمر الآخر'}
                   aria-label={isEn ? 'Co-Parent Phone' : 'رقم جوال ولي الأمر الآخر'}
-                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] text-start"
+                  className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 text-start"
                 />
               </div>}
 
@@ -2049,7 +2049,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   onClick={() => handleFinalizeFlow(false)}
                   className="w-full min-h-[48px] rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer flex items-center justify-center"
                 >
-                  {isEn ? 'Skip for now' : 'تخطي في الوقت الحالي'}
+                  {isEn ? 'Skip for now' : 'تخطّوا دلوقتي'}
                 </button>
               </div>
             </div>
@@ -2059,12 +2059,12 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
             data-testid="onboarding-registration-copyright"
             className="mt-3 border-t border-slate-100 dark:border-[#1E3646] pt-2.5 pb-0.5 text-center"
           >
-            <p className="text-[10px] leading-5 font-bold text-slate-500 dark:text-slate-400">
+            <p className="text-[12px] leading-5 font-bold text-slate-500 dark:text-slate-400">
               {isEn
                 ? 'Nekbaar © 2027 — All rights reserved'
-                : 'نكبر © 2027 — جميع حقوق الملكية محفوظة'}
+                : 'نكبر © ٢٠٢٧'}
             </p>
-            <p className="text-[9px] leading-4 font-semibold text-slate-400 dark:text-slate-500">
+            <p className="text-[12px] leading-4 font-semibold text-slate-400 dark:text-slate-500">
               {isEn ? 'A family space, growing with love' : 'مساحة تجمعنا.. وبحبهم نكبر'}
             </p>
           </footer>
