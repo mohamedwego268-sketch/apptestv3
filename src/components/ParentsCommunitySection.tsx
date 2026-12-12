@@ -739,8 +739,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               </h3>
               <p className="text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
                 {isEn
-                  ? 'Tap a ring, or share your moment'
-                  : 'دوسوا على أي دائرة أو شاركوا لحظتكم'}
+                  ? 'Tap a ring, or save a moment — nothing is published automatically'
+                  : 'دوسوا على أي دائرة أو احفظوا لحظتكم — مفيش نشر تلقائي'}
               </p>
             </div>
           </div>
@@ -944,6 +944,16 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 className="w-full rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] p-3 text-xs sm:text-sm font-bold text-[var(--color-text)] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488]"
               />
             </div>
+
+            <p role="status" className="rounded-2xl border border-[#0d9488]/30 bg-[#eaf5f3] dark:border-[#0d9488]/35 dark:bg-[#10222b] px-3 py-2.5 text-[11px] font-extrabold leading-5 text-[#134e4a] dark:text-[#99f6e4]">
+              {onPersistState
+                ? (isEn
+                  ? '🔒 Parent-approved only: this is saved to your family space when you tap save — it is not published publicly or sent anywhere automatically. Please skip full names, school names, and addresses.'
+                  : '🔒 بموافقة ولي الأمر بس: اللحظة هتتحفظ في مساحة أسرتكم لما تدوسوا حفظ — مش هتتنشر بره ولا تتبعت لحد تلقائيًا. بلاش أسماء كاملة أو اسم مدرسة أو عنوان.')
+                : (isEn
+                  ? '🔒 Parent-approved only: this shows on this screen only when you tap show — it is not published or sent anywhere. Please skip full names, school names, and addresses.'
+                  : '🔒 بموافقة ولي الأمر بس: اللحظة هتظهر على الشاشة دي بس لما تدوسوا — مش هتتنشر ولا تتبعت لحد. بلاش أسماء كاملة أو اسم مدرسة أو عنوان.')}
+            </p>
 
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
@@ -1263,6 +1273,16 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] p-3.5 text-sm text-[var(--color-text)] min-h-[84px]"
               />
             </div>
+
+            <p role="status" className="rounded-2xl border border-[#0d9488]/30 bg-[#eaf5f3] dark:border-[#0d9488]/35 dark:bg-[#10222b] px-3 py-2.5 text-[11px] font-extrabold leading-5 text-[#134e4a] dark:text-[#99f6e4]">
+              {onPersistState
+                ? (isEn
+                  ? '🔒 Parent-approved only: your post is saved to your family space when you tap save — nothing is published publicly or sent automatically. Please skip full names, school names, and addresses.'
+                  : '🔒 بموافقة ولي الأمر بس: المشاركة هتتحفظ في مساحة أسرتكم لما تدوسوا حفظ — مفيش نشر عام ولا إرسال تلقائي. بلاش أسماء كاملة أو اسم مدرسة أو عنوان.')
+                : (isEn
+                  ? '🔒 Parent-approved only: your post shows on this screen only when you tap show — nothing is published or sent anywhere. Please skip full names, school names, and addresses.'
+                  : '🔒 بموافقة ولي الأمر بس: المشاركة هتظهر على الشاشة دي بس لما تدوسوا — مفيش نشر ولا إرسال لحد. بلاش أسماء كاملة أو اسم مدرسة أو عنوان.')}
+            </p>
 
             <div className="flex justify-end gap-2">
               <button

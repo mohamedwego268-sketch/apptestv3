@@ -6,6 +6,7 @@ import {
 } from '../services/MasterAppController';
 import { NEKBAAR_FOCUS_RING } from './DesignSystem';
 import { NekbaarAgentMoment, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
+import { StageNeedsCheckPanel, StoreNeedsChildInput } from './NekbaarMarketplaceExperience';
 
 export interface CatalogViewProps {
   lang?: LanguageCode;
@@ -16,6 +17,8 @@ export interface CatalogViewProps {
   onInspectItem?: (item: CommercialItem) => void;
   onAddToWishes?: (item: CommercialItem) => void;
   onShowToast?: (msg: string) => void;
+  /** Optional stage-needs wiring (see StageNeedsCheckPanel). Absent = panel hidden. */
+  storeNeedsChildren?: readonly StoreNeedsChildInput[];
 }
 
 // Small companion presence only: catalog welcome, empty search, add success —
@@ -23,12 +26,27 @@ export interface CatalogViewProps {
 // Sara's shared context (mother = coral, others teal; motion-off stops the
 // catalog's own transitions too). Never repeated on product cards.
 const CATALOG_MOTION_OFF_CSS = `
+/* Calm 3D: the share card lifts a breath on hover, never spins. */
+#master-catalog-view .nekbaar-catalog-share-card{transition:transform .25s ease-out,box-shadow .25s ease-out;transform-style:preserve-3d}
+@media (hover:hover) and (pointer:fine){
+#master-catalog-view .nekbaar-catalog-share-card:hover{transform:perspective(700px) rotateX(1.5deg) rotateY(-1.5deg) translateY(-2px)}
+}
 #master-catalog-view.nekbaar-motion-off *,#master-catalog-view.nekbaar-motion-off *::before,#master-catalog-view.nekbaar-motion-off *::after{animation:none!important;transition:none!important}
-#master-catalog-view.nekbaar-motion-off *:active{transform:none!important}
+#master-catalog-view.nekbaar-motion-off *:active,#master-catalog-view.nekbaar-motion-off .nekbaar-catalog-share-card:hover{transform:none!important}
 @media (prefers-reduced-motion: reduce){
 #master-catalog-view *,#master-catalog-view *::before,#master-catalog-view *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
-#master-catalog-view *:active{transform:none!important}
+#master-catalog-view *:active,#master-catalog-view .nekbaar-catalog-share-card:hover{transform:none!important}
 }`;
+
+// Short, honest titles: only the listing's own words, trimmed at a word
+// boundary — no added benefit, rating, discount or urgency claim.
+const shortHonestTitle = (value: string, maxLength = 62): string => {
+  const clean = (value || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const cut = clean.slice(0, maxLength + 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace >= 28 ? cut.slice(0, lastSpace) : clean.slice(0, maxLength)).trim()}…`;
+};
 
 // Safe catalog price: NaN/negative source prices display as unknown, never
 // as a negative or NaN amount, and never as a made-up zero.
@@ -91,6 +109,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   onInspectItem,
   onAddToWishes,
   onShowToast,
+  storeNeedsChildren,
 }) => {
   const isEn = lang === 'en';
   const { profile: agentProfile, motionEnabled } = useNekbaarAgentProfile();
@@ -111,6 +130,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const [visibleCount, setVisibleCount] = useState<number>(6);
   const [showAllCategories, setShowAllCategories] = useState<boolean>(false);
   const [addCelebrationKey, setAddCelebrationKey] = useState<number>(0);
+  // Safe share card: one open at a time, approval is per opening and never
+  // remembered — a parent ticks it each time before copying.
+  const [shareItemId, setShareItemId] = useState<number | null>(null);
+  const [parentApprovedShare, setParentApprovedShare] = useState<boolean>(false);
+  const [shareFeedback, setShareFeedback] = useState<string>('');
   const addCelebrationTimer = useRef<number | null>(null);
   // Instant lock: state alone lets a same-tick double tap start two refreshes.
   const refreshingRef = useRef(false);
@@ -251,6 +275,17 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         </div>
       </div>
 
+      {storeNeedsChildren !== undefined && !searchQuery.trim() && selectedCategory === 'all' && (
+        <StageNeedsCheckPanel
+          language={lang}
+          childrenList={storeNeedsChildren}
+          items={items}
+          isDemoCatalog={isPreviewCatalog}
+          onInspect={onInspectItem}
+          onAddToCart={onAddToCart}
+        />
+      )}
+
       {/* Search & Category Filter Row */}
       <div className="flex flex-col items-stretch justify-between gap-3">
         <div role="group" aria-label={isEn ? 'Filter by category' : 'التصفية حسب التصنيف'} className="-mx-1 flex items-center gap-1.5 overflow-x-auto flex-nowrap step-tabs-scroll px-1 py-1.5">
@@ -309,6 +344,23 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           const variants = cleanVariants(item.variants);
           const price = safeCatalogPrice(item.priceEGP, item.priceSAR, currency);
           const rating = safeRating(item.rating);
+          const fullTitle = isEn ? item.nameEn || locText(item.name, lang) : item.name;
+          const displayTitle = shortHonestTitle(fullTitle);
+          // Safe share text: name + a plain family line only — no price,
+          // rating, brand claim, child data or order detail, ever.
+          const shareText = isEn
+            ? `A little Nekbaar moment ♥\n${displayTitle}\nA family pick we wanted to share with you.`
+            : `لحظة صغيرة من نكبر ♥\n${displayTitle}\nاختيار عائلي حبّينا نشاركه معاكم.`;
+          const copyShareText = async () => {
+            if (!parentApprovedShare) return;
+            try {
+              if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+              await navigator.clipboard.writeText(shareText);
+              setShareFeedback(isEn ? 'Copied ✓ Paste it wherever you like — nothing was posted for you.' : 'اتنسخ ✓ الصقه في المكان اللي يعجبك، ومفيش حاجة اتنشرت لوحدها.');
+            } catch {
+              setShareFeedback(isEn ? 'Copy did not work here — select the text above and copy it yourself.' : 'النسخ ما اشتغلش هنا، حدّد النص اللي فوق وانسخه بنفسك.');
+            }
+          };
           return (
           <div
             key={item.id}
@@ -319,8 +371,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               <div className="flex items-start gap-2.5">
                 <span className="text-2xl shrink-0" aria-hidden="true">{item.emoji}</span>
                 <div className="min-w-0">
-                  <h4 className="break-words text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] leading-snug">
-                    {isEn ? item.nameEn || locText(item.name, lang) : item.name}
+                  <h4 title={displayTitle !== fullTitle ? fullTitle : undefined} className="break-words text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] leading-snug">
+                    {displayTitle}
                   </h4>
                   <p className="break-words text-xs leading-5 text-gray-600 dark:text-[#94A3B8]">
                     {locText(item.partnerBrand || item.sellerName || item.categoryLabel, lang)} ·{' '}
@@ -376,6 +428,16 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   </button>
                 )}
 
+                <button
+                  type="button"
+                  aria-expanded={shareItemId === item.id}
+                  onClick={() => { setShareItemId((current) => current === item.id ? null : item.id); setParentApprovedShare(false); setShareFeedback(''); }}
+                  aria-label={isEn ? `Safe share card for ${item.nameEn || item.name}` : `بطاقة مشاركة آمنة لـ${item.name}`}
+                  className={`min-h-[48px] px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer inline-flex items-center justify-center gap-1 ${NEKBAAR_FOCUS_RING}`}
+                >
+                  <span aria-hidden="true">↗</span> {isEn ? 'Share safely' : 'شارك بأمان'}
+                </button>
+
                 {onAddToCart && <button
                   type="button"
                   data-testid={`catalog-add-cart-${item.sequenceCode}`}
@@ -401,6 +463,26 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                 </button>}
               </div>
             </div>
+            {shareItemId === item.id && (
+              <div className="space-y-2.5 border-t border-[var(--color-border)]/60 pt-3 dark:border-[#1E3646]">
+                <div className="nekbaar-catalog-share-card rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-center shadow-sm dark:border-teal-900/60 dark:bg-teal-950/20">
+                  <p className="text-[11px] font-black text-teal-800 dark:text-teal-200">{isEn ? 'A little Nekbaar moment' : 'لحظة صغيرة من نكبر'} <span aria-hidden="true" className="text-[#e86a3d]">♥</span></p>
+                  <p className="mt-1 break-words text-sm font-extrabold leading-6 text-[var(--color-text)] dark:text-[#F8FAFC]">{displayTitle}</p>
+                  <p className="mt-1 text-xs font-semibold leading-5 text-gray-600 dark:text-[#CBD5E1]">{isEn ? 'A family pick we wanted to share with you.' : 'اختيار عائلي حبّينا نشاركه معاكم.'}</p>
+                </div>
+                <p className="text-[11px] font-semibold leading-5 text-gray-600 dark:text-[#94A3B8]">{isEn ? 'No price, rating or child details on this card. Nothing is posted automatically.' : 'البطاقة من غير سعر ولا تقييم ولا بيانات طفل، ومفيش نشر تلقائي.'}</p>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-extrabold leading-5 text-[var(--color-text)] dark:text-[#F8FAFC]">
+                  <input type="checkbox" checked={parentApprovedShare} onChange={(event) => setParentApprovedShare(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#0f766e]" />
+                  {isEn ? 'I am the parent and I approve copying this text' : 'أنا ولي الأمر وموافق على نسخ النص ده'}
+                </label>
+                <label className="block text-[11px] font-bold text-gray-600 dark:text-[#94A3B8]">
+                  {isEn ? 'Card text' : 'نص البطاقة'}
+                  <textarea readOnly rows={3} value={shareText} className={`mt-1 w-full resize-none rounded-xl border border-[var(--color-border)] bg-white px-2.5 py-2 text-xs font-semibold leading-5 text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#0B131A] dark:text-[#F8FAFC] ${NEKBAAR_FOCUS_RING}`} />
+                </label>
+                <button type="button" disabled={!parentApprovedShare} onClick={copyShareText} className={`min-h-11 w-full rounded-xl bg-[#0f766e] px-3 text-xs font-extrabold text-white transition hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-45 ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Copy card text' : 'انسخ نص البطاقة'}</button>
+                {shareFeedback && <p role="status" aria-live="polite" className="text-[11px] font-bold leading-5 text-teal-800 dark:text-teal-200">{shareFeedback}</p>}
+              </div>
+            )}
           </div>
           );
         })}

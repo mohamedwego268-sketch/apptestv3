@@ -257,10 +257,9 @@ export class OnboardingFlowController {
           gender: rawGender,
           ageStagePreset: rawPreset,
           birth: rawBirth,
-          interests:
-            capCleanText(item.interests, 500) ||
-            canonicalMatch?.interests ||
-            (rawGender === 'girl' ? 'الرسم والقصص' : 'السباحة والتركيب'),
+          // اهتمامات الطفل ما تتخترعش من اسمه أو نوعه: اللي ما اتكتبش يفضل فاضي
+          // لحد ما الأسرة تختاره بنفسها.
+          interests: capCleanText(item.interests, 500),
           avatarTheme: rawTheme,
         };
       });

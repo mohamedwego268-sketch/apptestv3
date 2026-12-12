@@ -992,6 +992,12 @@ export interface CommercialCatalogItem {
   providerName?: string;
   listingValidUntil?: string;
   isDemoData?: boolean;
+  /**
+   * Explicit store-need keys (see storeNeeds.ts) this demo item honestly
+   * matches, e.g. 'diapers'. Absent = no declared match; never infer one
+   * from category or name at runtime.
+   */
+  needKeys?: string[];
 }
 
 export type CommercialItem = CommercialCatalogItem;
@@ -1555,17 +1561,25 @@ export const DEFAULT_SEED: FamilySpaceState = {
 export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
   {
     id: 101,
-    title: '5 أنشطة لتنمية مهارات الطفل في المنزل',
-    titleEn: '5 Home Activities to Boost Child Skills',
-    summary: 'أنشطة عملية بالخامات المتاحة في البيت لتقوية التركيز، التآزر الحركي، واللغة من سن سنتين حتى 6 سنوات.',
-    summaryEn: 'Practical home activities to strengthen focus, motor skills, and language for ages 2–6.',
+    title: '5 أفكار لعب بسيطة في المنزل',
+    titleEn: '5 Simple Play Ideas at Home',
+    summary: 'أنشطة قصيرة بخامات متاحة للتمرّن على الملاحظة والحركة والحديث، مع مراعاة عمر الطفل وإشراف شخص بالغ.',
+    summaryEn: 'Short activities with everyday materials for practicing observation, movement, and conversation, matched to the child’s age and supervised by an adult.',
     body: [
-      'اللعب الموجه في المنزل من أهم أدوات بناء الدماغ وتطوير المهارات الحركية واللغوية دون الحاجة لشاشات أو ألعاب معقدة.',
-      '1. تصنيف الألوان والأحجام: استخدمي المكعبات أو أغطية بلاستيكية كبيرة الحجم بإشراف الكبار لتعليم الطفل الفرز والمقارنة.',
-      '2. صندوق الحواس: وعاء يحتوي على حبوب جافة أو رمل لعب مع أدوات غرف بإشراف الكبار لتقوية عضلات اليد الدقيقة قبل مرحلة الكتابة.',
-      '3. مسرح العرائس المنزلي: تمثيل مواقف يومية يساعد الطفل على التعبير عن مشاعره وبناء حصيلة لغوية غنية.',
-      '4. مسار التوازن: شريط لاصق ملون على الأرض يمشي عليه الطفل لتعزيز التوازن والتآزر الحركي.',
-      '5. المشاركة في مهام بسيطة: ترتيب الألعاب أو غسل الفواكه يعزز الثقة بالنفس والمسؤولية المبكرة.',
+      'اختاروا نشاطًا واحدًا يناسب عمر طفلكم واهتمامه، واتركوا له وقتًا للتجربة من غير تصحيح مستمر أو توقّع نتيجة محددة.',
+      '1. تصنيف الألوان والأحجام: استخدموا مكعبات أو قطعًا كبيرة لا يمكن ابتلاعها، ورتّبوها معًا بحسب اللون أو الحجم بإشراف شخص بالغ.',
+      '2. صندوق الحواس: قدّموا خامات نظيفة وآمنة لعمر الطفل مع أدوات للغرف والنقل، وراعوا الحساسية والنظافة والإشراف المستمر.',
+      '3. مسرح العرائس المنزلي: مثّلوا موقفًا يوميًا بسيطًا واتركوا للطفل اختيار الكلمات أو تغيير نهاية المشهد.',
+      '4. مسار على الأرض: ضعوا شريطًا لاصقًا على أرضية خالية، وامشوا عليه ببطء أو بجانبه بحسب قدرة الطفل وراحته.',
+      '5. مهمة مشتركة بسيطة: رتّبوا الألعاب أو اغسلوا الفاكهة معًا، واشكروا الطفل على مشاركته من غير مقارنة بغيره.',
+    ],
+    bodyEn: [
+      'Choose one activity that fits your child’s age and interests, and leave room to explore without constant correction or a promised outcome.',
+      '1. Sorting colors and sizes: use blocks or large pieces that cannot be swallowed, and sort them together under adult supervision.',
+      '2. Sensory box: offer clean, age-appropriate materials with scoops, keeping allergies, hygiene, and supervision in mind.',
+      '3. Home puppet play: act out a simple everyday scene and let your child choose the words or change the ending.',
+      '4. Floor path: place tape on a clear floor and walk on or beside it at a pace that feels comfortable for your child.',
+      '5. A simple shared task: tidy toys or wash fruit together, and thank your child for taking part without comparisons.',
     ],
     type: 'video',
     topic: 'milestones',
@@ -1578,19 +1592,19 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     emoji: '🎨',
     accentTone: 'aqua',
     reviewStatus: 'draft',
-    reviewerCredentialsAr: 'محتوى إرشادي عام من فريق نكبر',
-    reviewerCredentialsEn: 'General guidance from the Nekbaar team',
+    reviewerCredentialsAr: 'محتوى عام من فريق نكبر؛ ليس بديلًا عن مختص',
+    reviewerCredentialsEn: 'General Nekbaar content; not a substitute for a professional',
     videoConfig: {
       durationSeconds: 45,
       captionsAr: [
-        'مرحباً بكم في دليل الأنشطة المنزلية ثلاثية الأبعاد لتنمية مهارات طفلك.',
-        'الخطوة الأولى: فرز المكعبات حسب اللون والحجم لتقوية الانتباه البصري.',
-        'الخطوة الثانية: اللعب الحسي وتمارين التوازن لتعزيز الثقة والمهارات الحركية الدقيقة.',
+        'مرحبًا بكم في أفكار لعب منزلية بسيطة تناسب عمر الطفل.',
+        'الخطوة الأولى: فرز المكعبات بحسب اللون والحجم وملاحظة الفروق معًا.',
+        'الخطوة الثانية: لعب حسي ومسار أرضي آمن بإشراف شخص بالغ.',
       ],
       captionsEn: [
-        'Welcome to the 3D Home Activities Guide for boosting your child skills.',
-        'Step 1: Sort blocks by color and size to strengthen visual attention.',
-        'Step 2: Sensory play and balance tracks to build confidence and fine motor control.',
+        'Welcome to simple home play ideas matched to your child’s age.',
+        'Step 1: Sort blocks by color and size and notice the differences together.',
+        'Step 2: Try sensory play and a safe floor path with adult supervision.',
       ],
       chaptersAr: ['مقدمة اللعب الموجه', 'فرز الألوان والأحجام', 'صندوق الحواس والتوازن'],
       chaptersEn: ['Guided Play Intro', 'Sorting Colors & Sizes', 'Sensory Box & Balance'],
@@ -1598,14 +1612,19 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
   },
   {
     id: 102,
-    title: 'أهمية النوم الجيد للأطفال وجدول الساعات حسب العمر',
-    titleEn: 'Healthy Sleep Routines & Hours by Age',
-    summary: 'أفكار لروتين نوم هادي ومواعيد تقريبية حسب العمر.',
-    summaryEn: 'Ideas for a calm bedtime routine, with rough hours by age.',
+    title: 'أفكار لروتين نوم هادئ للأطفال',
+    titleEn: 'Ideas for a Calm Child Bedtime Routine',
+    summary: 'خطوات بسيطة ومرنة لنهاية اليوم، مع مراعاة اختلاف احتياجات الأطفال.',
+    summaryEn: 'Simple, flexible end-of-day steps that leave room for children’s different needs.',
     body: [
-      'النوم المنتظم بيساعد الطفل يرتاح ويستعيد نشاطه لليوم اللي بعده.',
-      'الأطفال من يوم حتى سنتين يحتاجون من 12 إلى 16 ساعة شاملة القيلولة، بينما يحتاج الأطفال من 3 إلى 5 سنوات من 10 إلى 13 ساعة يوميًا.',
-      'خطوات عملية: خفض الإضاءة قبل النوم بساعة، إيقاف الشاشات تمامًا، حمام دافئ، وقراءة قصة قصيرة بصوت هادئ في نفس الموعد كل ليلة.',
+      'قد يساعد تكرار إشارات هادئة قبل النوم بعض الأطفال على الاستعداد للراحة، ويختلف ما يناسب كل طفل وأسرة.',
+      'جرّبوا ترتيبًا قصيرًا يمكن تكراره، مثل تخفيف الإضاءة والضوضاء، والاستعداد للنوم، وقصة أو حديث هادئ عند الإمكان.',
+      'احتياجات النوم والقيلولة تختلف بحسب العمر والحالة الصحية؛ راجعوا طبيب الأطفال عند القلق المستمر، واتبعوا إرشادات النوم الآمن للرضّع.',
+    ],
+    bodyEn: [
+      'Repeating calm cues before bed may help some children get ready to rest; what works differs by child and family.',
+      'Try a short sequence you can repeat, such as lowering light and noise, getting ready for bed, and a story or quiet chat when possible.',
+      'Sleep and nap needs vary by age and health. Speak with your child’s clinician about ongoing concerns, and follow safe-sleep guidance for infants.',
     ],
     type: 'article',
     topic: 'sleep',
@@ -1618,19 +1637,24 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     emoji: '🌙',
     accentTone: 'lavender',
     reviewStatus: 'draft',
-    reviewerCredentialsAr: 'محتوى إرشادي عام من فريق نكبر',
-    reviewerCredentialsEn: 'General guidance from the Nekbaar team',
+    reviewerCredentialsAr: 'محتوى عام من فريق نكبر؛ ليس بديلًا عن مختص',
+    reviewerCredentialsEn: 'General Nekbaar content; not a substitute for a professional',
   },
   {
     id: 103,
-    title: 'تغذية الأطفال السليمة وأفكار وجبات مدرسية متوازنة',
-    titleEn: 'Balanced Child Nutrition & Lunchbox Ideas',
-    summary: 'كيف تقدمين وجبات غنية بالحديد والكالسيوم والفيتامينات بدون ضغط أو إجبار، مع بدائل صحية للحلويات.',
-    summaryEn: 'How to serve iron- and calcium-rich meals without pressure, plus healthy snack swaps.',
+    title: 'أفكار وجبات متنوعة للأطفال من غير ضغط',
+    titleEn: 'Varied Meal Ideas for Children Without Pressure',
+    summary: 'تقديم خيارات متنوعة تناسب عمر الطفل واحتياجاته، مع احترام الشهية والحساسية وملاحظات الطبيب.',
+    summaryEn: 'Offer varied choices that fit your child’s age and needs, while respecting appetite, allergies, and clinician guidance.',
     body: [
-      'تنوع الألوان في طبق الطفل بيساعد على تنوع العناصر الغذائية في أكله.',
-      'قسمي الطبق إلى: نصف للخضروات والفواكه المقطعة بأشكال جذابة، ربع للبروتين (بيض، جبن قريش، دجاج، بقوليات)، وربع للنشويات المعقدة.',
-      'تجنبي استخدام الحلوى كمكافأة، وقدمي المياه بانتظام طوال اليوم.',
+      'قدّموا أطعمة متنوعة من المتاح لدى الأسرة، مع تقطيعها وتجهيز قوامها بما يناسب عمر الطفل وقدرته على المضغ والبلع.',
+      'اتركوا للطفل اختيار الكمية من الخيارات المقدمة من غير إجبار أو مساومة، وراعوا أي حساسية أو تعليمات طبية مسجلة.',
+      'قدّموا الماء بانتظام، وراجعوا طبيب الأطفال أو مختص تغذية عند القلق بشأن النمو أو الشهية أو تنوع الأكل.',
+    ],
+    bodyEn: [
+      'Offer a variety of foods available to your family, cut and prepared in textures that fit your child’s age and chewing and swallowing ability.',
+      'Let your child choose how much to eat from what is offered, without force or bargaining, and follow any recorded allergy or medical guidance.',
+      'Offer water regularly, and speak with your child’s clinician or a dietitian if you are concerned about growth, appetite, or food variety.',
     ],
     type: 'guide',
     topic: 'food',
@@ -1643,18 +1667,22 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     emoji: '🥗',
     accentTone: 'rose',
     reviewStatus: 'draft',
-    reviewerCredentialsAr: 'محتوى إرشادي عام من فريق نكبر',
-    reviewerCredentialsEn: 'General guidance from the Nekbaar team',
+    reviewerCredentialsAr: 'محتوى عام من فريق نكبر؛ ليس بديلًا عن مختص',
+    reviewerCredentialsEn: 'General Nekbaar content; not a substitute for a professional',
   },
   {
     id: 104,
-    title: 'أفكار ألعاب تعليمية لتنمية التفكير المنطقي (5–8 سنوات)',
-    titleEn: 'Educational Game Ideas for Logical Thinking (5–8 Yrs)',
-    summary: 'مراجعة لألعاب الفك والتركيب والألغاز التي تبني مهارات حل المشكلات والاستعداد المدرسي.',
-    summaryEn: 'Review of puzzles and building sets that build problem-solving and school readiness.',
+    title: 'أفكار لعب واستكشاف للأطفال (5–8 سنوات)',
+    titleEn: 'Play and Exploration Ideas for Children (5–8 Yrs)',
+    summary: 'ألغاز وألعاب بناء وتجارب بسيطة للتجربة والحوار، بحسب اهتمام الطفل وقدرته.',
+    summaryEn: 'Puzzles, building play, and simple experiments for exploring and talking together, matched to the child’s interests and ability.',
     body: [
-      'في مرحلة 5 إلى 8 سنوات يتطور التفكير المنطقي والقدرة على التخطيط والعمل الجماعي.',
-      'الألعاب المفتوحة مثل المكعبات الهندسية، ألعاب المتاهات، والتجارب العلمية المنزلية بإشراف الكبار تمنح الطفل مساحة للابتكار والتجربة.',
+      'يختلف اهتمام الأطفال وإيقاع تعلّمهم؛ اختاروا نشاطًا يستمتع به طفلكم واتركوا له فرصة للمحاولة وتغيير الطريقة.',
+      'يمكن تجربة المكعبات أو المتاهات أو تجربة منزلية بسيطة وآمنة بإشراف شخص بالغ، مع الحديث عما لاحظه الطفل من غير اختبار أو مقارنة.',
+    ],
+    bodyEn: [
+      'Children’s interests and learning pace differ. Choose an activity your child enjoys and leave room to try and change approach.',
+      'Try blocks, mazes, or a simple, safe home experiment with adult supervision, and talk about what your child noticed without testing or comparisons.',
     ],
     type: 'video',
     topic: 'play',
@@ -1670,28 +1698,34 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     videoConfig: {
       durationSeconds: 40,
       captionsAr: [
-        'كيف نختار الألعاب التي تبني التفكير المنطقي وحل المشكلات من سن 5 إلى 8 سنوات؟',
-        'الألغاز الهندسية وتجارب الفك والتركيب تحفز الفص الجبهي والذاكرة العاملة.',
-        'شارك طفلك اللعب لمدة 20 دقيقة يومياً لتعزيز الحوار والثقة.',
+        'كيف نختار نشاط لعب يناسب اهتمام الطفل من سن 5 إلى 8 سنوات؟',
+        'جرّبوا الألغاز والبناء واتركوا للطفل وقتًا للمحاولة وتغيير الطريقة.',
+        'شاركوا طفلكم اللعب وقتًا قصيرًا عند الإمكان، واستمعوا إلى أفكاره.',
       ],
       captionsEn: [
-        'How to choose games that build logical thinking and problem-solving for ages 5–8?',
-        'Geometric puzzles and building sets stimulate executive function and working memory.',
-        'Join your child for 20 minutes daily to strengthen dialogue and confidence.',
+        'How can we choose play that fits a child’s interests at ages 5–8?',
+        'Try puzzles and building play, leaving time to experiment and change approach.',
+        'Join your child for a short play session when possible and listen to their ideas.',
       ],
-      chaptersAr: ['أهمية التفكير المنطقي', 'الألغاز الهندسية', 'اللعب التشاركي مع الوالدين'],
-      chaptersEn: ['Why Logical Thinking Matters', 'Geometric Puzzles', 'Co-play with Parents'],
+      chaptersAr: ['اختيار النشاط', 'الألغاز والبناء', 'اللعب المشترك'],
+      chaptersEn: ['Choosing an Activity', 'Puzzles and Building', 'Playing Together'],
     },
   },
   {
     id: 105,
-    title: 'التعامل التربوي مع نوبات الغضب والعناد عند الأطفال',
-    titleEn: 'Positive Parenting for Tantrums & Big Emotions',
-    summary: 'خطوات عملية لتسمية المشاعر، وضع حدود واضحة بهدوء، وبناء الأمان العاطفي بين الوالدين والطفل.',
-    summaryEn: 'Actionable steps for naming emotions, setting calm boundaries, and emotional safety.',
+    title: 'التعامل الهادئ مع المشاعر الكبيرة لدى الأطفال',
+    titleEn: 'Responding Calmly to Children’s Big Feelings',
+    summary: 'أفكار عامة للسلامة وتسمية المشاعر ووضع حد واضح ثم الإصلاح بعد الهدوء.',
+    summaryEn: 'General ideas for safety, naming feelings, holding a clear boundary, and repairing after calm returns.',
     body: [
-      'نوبات الغضب في السنوات الأولى هي تعبير عن مشاعر كبيرة لا يملك الطفل بعد الكلمات الكافية لوصفها.',
-      'الخطوة الأولى هي هدوء الوالدين، ثم النزول لمستوى نظر الطفل وتسمية شعوره: «أنا فاهم إنك زعلان عشان وقت اللعب خلص»، مع الحفاظ على الحد المتفق عليه بهدوء وثبات.',
+      'قد يعبّر الطفل عن الضيق بالبكاء أو الصراخ أو الرفض، خصوصًا عندما لا يجد كلمات كافية أو يكون متعبًا أو جائعًا.',
+      'ابدؤوا بالسلامة وتقليل الكلام، وسمّوا الشعور ببساطة: «أرى أنك منزعج لأن وقت اللعب انتهى»، مع الحفاظ على الحد المتفق عليه بهدوء.',
+      'بعد الهدوء، تحدثوا باختصار عما حدث وما يمكن فعله في المرة التالية. اطلبوا دعم مختص إذا تكرر السلوك بشدة أو أثّر في السلامة أو الحياة اليومية.',
+    ],
+    bodyEn: [
+      'A child may show distress through crying, shouting, or refusal, especially when words are hard to find or they are tired or hungry.',
+      'Start with safety and fewer words, and name the feeling simply: “I see you are upset because playtime has ended,” while calmly holding the agreed boundary.',
+      'After calm returns, briefly talk about what happened and what could help next time. Seek professional support if the behavior is frequent, intense, or affects safety or daily life.',
     ],
     type: 'article',
     topic: 'behavior',
@@ -1704,8 +1738,8 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     emoji: '💛',
     accentTone: 'rose',
     reviewStatus: 'draft',
-    reviewerCredentialsAr: 'محتوى إرشادي عام من فريق نكبر',
-    reviewerCredentialsEn: 'General guidance from the Nekbaar team',
+    reviewerCredentialsAr: 'محتوى عام من فريق نكبر؛ ليس بديلًا عن مختص',
+    reviewerCredentialsEn: 'General Nekbaar content; not a substitute for a professional',
   },
   {
     id: 106,
@@ -1714,8 +1748,12 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     summary: 'محتوى توعوي توضيحي — مثال على شكل المحتوى برعاية، من غير شريك حقيقي.',
     summaryEn: 'Illustrative checklist showing how sponsored content would be labeled — no real partner.',
     body: [
-      'قد يساعد اختيار منتجات لطيفة بلا عطور قوية على تقليل تهيّج بشرة الرضع، وراجعي طبيب الأطفال عند أي التهاب أو حساسية.',
+      'هذا مثال لشكل المحتوى فقط، وليس توصية بمنتج. اتبعوا تعليمات طبيب الأطفال عند ظهور تهيّج أو حساسية أو التهاب.',
       'ملاحظة الشفافية: هذا الدليل التوضيحي مصنف كمحتوى برعاية تجارية (Sponsored) للتمييز الصريح بين المقالات التربوية المستقلة والعروض الترويجية.',
+    ],
+    bodyEn: [
+      'This only illustrates the content format and is not a product recommendation. Follow your child’s clinician’s guidance for irritation, allergy, or inflammation.',
+      'Transparency note: this illustrative guide is labeled as sponsored content to distinguish it clearly from independent parenting articles and promotions.',
     ],
     type: 'guide',
     topic: 'health',
@@ -1737,8 +1775,12 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     summary: 'قصة مكتوبة مع نغمات هادية للمعاينة، ونصها الكامل موجود تحت.',
     summaryEn: 'A written story with gentle sample tones and its full text below.',
     body: [
-      'اقروا مع طفلكم قصة «رحلة القمر الصغير» قبل النوم، واسمعوا النغمات التجريبية لو حبيتوا.',
-      'النص الكامل موجود هنا عشان تقروه بصوتكم لطفلكم.'
+      'اقرؤوا مع طفلكم قصة «رحلة القمر الصغير» قبل النوم، واستمعوا إلى النغمات التجريبية إن رغبتم.',
+      'النص الكامل متاح هنا لتقرؤوه بصوتكم لطفلكم.'
+    ],
+    bodyEn: [
+      'Read “Little Moon Journey” with your child before bed, and listen to the sample tones if you wish.',
+      'The full text is available here to read aloud in your own voice.'
     ],
     type: 'audio',
     topic: 'emotions',
@@ -1762,13 +1804,19 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
   },
   {
     id: 108,
-    title: 'علم نفس الطفل وتخفيف التوتر الأسري والاحتراق الوالدي',
-    titleEn: 'Child Psychology, Parent Well-Being & Reducing Burnout',
-    summary: 'كيف ينعكس هدوء الأم والأب وتناغم العلاقة الزوجية مباشرة على شعور الطفل بالأمان النفسي.',
-    summaryEn: 'How parent well-being and harmonious co-parenting directly shape a child’s emotional security.',
+    title: 'رفاه الوالدين وتقاسم مسؤوليات الأسرة',
+    titleEn: 'Parent Wellbeing and Sharing Family Responsibilities',
+    summary: 'أفكار عامة لطلب الدعم وتقاسم المهام والراحة، من غير تشخيص أو وعود بنتيجة محددة.',
+    summaryEn: 'General ideas for asking for support, sharing tasks, and resting, without diagnosis or promised outcomes.',
     body: [
-      'رعاية الطفل تبدأ من رعاية الوالدين لأنفسهم؛ تقسيم المهام اليومية بوضوح بين الأم والأب يقلل الإرهاق بنسبة كبيرة.',
-      'تخصيص 15 دقيقة يومياً للحوار الهادئ بين الزوجين بعيداً عن ضغوط المهام يعيد التوازن العاطفي للأسرة كلها.',
+      'قد يخفف الاتفاق الواضح على المهام اليومية وطلب المساعدة عند الحاجة بعض الضغط عن الوالدين، ويختلف ما يناسب كل أسرة.',
+      'إن أمكن، خصّصوا وقتًا قصيرًا لحوار هادئ أو استراحة، ولا تنتظروا الإنهاك الكامل قبل طلب المساندة.',
+      'إذا استمر الإرهاق أو الضيق أو أثّر في النوم أو العمل أو رعاية الأسرة، تحدثوا مع مختص صحي أو نفسي موثوق؛ واطلبوا مساعدة عاجلة عند وجود خطر على السلامة.',
+    ],
+    bodyEn: [
+      'Clear agreements about daily tasks and asking for help when needed may ease some pressure for parents; what fits differs by family.',
+      'When possible, set aside a short time for a calm conversation or a break, and do not wait for complete exhaustion before asking for support.',
+      'If exhaustion or distress persists or affects sleep, work, or family care, speak with a trusted health or mental-health professional; seek urgent help if safety is at risk.',
     ],
     type: 'article',
     topic: 'parent_wellbeing',
@@ -1781,17 +1829,20 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
     emoji: '🧘‍♀️',
     accentTone: 'aqua',
     reviewStatus: 'draft',
-    reviewerCredentialsAr: 'محتوى إرشادي عام من فريق نكبر',
-    reviewerCredentialsEn: 'General guidance from the Nekbaar team',
+    reviewerCredentialsAr: 'محتوى عام من فريق نكبر؛ ليس بديلًا عن مختص',
+    reviewerCredentialsEn: 'General Nekbaar content; not a substitute for a professional',
   },
   {
     id: 109,
-    title: 'معرض البطاقات المرئية ثلاثية الأبعاد: الاستعداد للحضانة والمدرسة',
-    titleEn: '3D Visual Cards Gallery: Smooth Nursery & School Transition',
-    summary: 'شرائح مرئية تفاعلية لتأهيل الطفل نفسيًا واجتماعيًا لأول أيام الحضانة أو المدرسة بدون قلق الانفصال.',
-    summaryEn: 'Interactive 3D visual slides preparing children socially and emotionally for nursery or school without separation anxiety.',
+    title: 'بطاقات مرئية: الاستعداد للحضانة والمدرسة',
+    titleEn: 'Visual Cards: Getting Ready for Nursery and School',
+    summary: 'أفكار بسيطة للتعرف إلى المكان وخطوات اليوم، مع احترام مشاعر الطفل وإيقاعه.',
+    summaryEn: 'Simple ideas for becoming familiar with the place and the day’s steps, while respecting the child’s feelings and pace.',
     body: [
-      'استعرض البطاقات البصرية ثلاثية الأبعاد مع طفلك لشرح خطوات يوم الحضانة أو المدرسة بطريقة ممتعة ومطمئنة.',
+      'استعرضوا البطاقات مع طفلكم للحديث عن خطوات يوم الحضانة أو المدرسة، واتركوا له فرصة لطرح الأسئلة أو التعبير عن القلق.',
+    ],
+    bodyEn: [
+      'Look through the cards with your child to talk about the nursery or school day, leaving room for questions or worries.',
     ],
     type: 'gallery',
     topic: 'school_transition',
@@ -1808,29 +1859,29 @@ export const MEDIA_CONTENT_CATALOG: MediaContentItem[] = [
       {
         titleAr: '1. طقس الوداع الصباحي المطمئن',
         titleEn: '1. Reassuring Morning Goodbye Ritual',
-        captionAr: 'قبلة وعناق قصير مع وعد واضح بموعد العودة يمنح الطفل ثقة وأمانًا.',
-        captionEn: 'A warm hug and a clear promise of pickup time give your child confidence and safety.',
+        captionAr: 'وداع قصير وواضح، مع شرح من سيأتي ومتى بحسب ما تعرفونه فعلًا.',
+        captionEn: 'A short, clear goodbye, explaining who will come and when based on what you actually know.',
         iconId: 'children',
       },
       {
         titleAr: '2. استكشاف ركن الألعاب والأصدقاء',
         titleEn: '2. Exploring the Play Corner & Friends',
-        captionAr: 'التعرف المسبق على المعلمة ومكان اللعب يقلل رهبة المكان الجديد.',
-        captionEn: 'Meeting the teacher and seeing the play area beforehand eases unfamiliarity.',
+        captionAr: 'التعرف المسبق إلى المعلمة ومكان اللعب قد يجعل المكان أكثر ألفة لبعض الأطفال.',
+        captionEn: 'Meeting the teacher and seeing the play area beforehand may make the place feel more familiar for some children.',
         iconId: 'games',
       },
       {
         titleAr: '3. وجبة صحية مألوفة من البيت',
         titleEn: '3. Familiar Healthy Lunchbox from Home',
-        captionAr: 'وجود فاكهة أو وجبة يحبها الطفل يربطه بدفء المنزل أثناء اليوم الدراسي.',
-        captionEn: 'Packing a favorite fruit or snack connects the child with home comfort.',
+        captionAr: 'وجبة مألوفة تناسب قواعد المكان واحتياجات الطفل الغذائية.',
+        captionEn: 'A familiar snack that fits the setting’s rules and the child’s dietary needs.',
         iconId: 'health',
       },
       {
         titleAr: '4. لقاء العودة ومشاركة حكايات اليوم',
         titleEn: '4. Pickup Reunion & Sharing Today’s Stories',
-        captionAr: 'اسأل طفلك عن أجمل لحظة مرت عليه اليوم بدلاً من الأسئلة العامة.',
-        captionEn: 'Ask your child about the happiest moment of their day rather than generic questions.',
+        captionAr: 'اسألوا طفلكم عن لحظة يتذكرها من اليوم، واتركوا له اختيار مقدار ما يريد مشاركته.',
+        captionEn: 'Ask your child about a moment they remember from the day, and let them choose how much to share.',
         iconId: 'family',
       },
     ],
@@ -1842,6 +1893,7 @@ const BASE_COMMERCIAL_SEED: CommercialCatalogItem[] = [
     id: 201,
     name: 'لعبة بازل ومكعبات مونتيسوري الخشبية لتنمية الذكاء (60 قطعة)',
     nameEn: 'Interactive Montessori Wooden Skill Set (60 pcs)',
+    needKeys: ['board-games-puzzles', 'stacking-play'],
     kind: 'product',
     category: 'toys',
     categoryLabel: 'ألعاب مونتيسوري',
@@ -1870,6 +1922,7 @@ const BASE_COMMERCIAL_SEED: CommercialCatalogItem[] = [
     id: 202,
     name: 'طقم قطن مصري ناعم للبيت والحضانة (3 قطع) — مثال للمعاينة',
     nameEn: 'Egyptian Cotton Daily Comfort Set (3 pcs) — preview example',
+    needKeys: ['everyday-clothing'],
     kind: 'product',
     category: 'clothing',
     categoryLabel: 'ألبسة قطنية',
@@ -1898,6 +1951,7 @@ const BASE_COMMERCIAL_SEED: CommercialCatalogItem[] = [
     id: 203,
     name: 'بوكس التوفير العائلي للعناية اليومية وحفاضات الأطفال',
     nameEn: 'Family Care & Diapers Value Bundle',
+    needKeys: ['diapers', 'wipes'],
     kind: 'offer',
     category: 'essentials',
     categoryLabel: 'مستلزمات عائلية',
@@ -2054,6 +2108,8 @@ interface CategoryExpansionTemplate {
     /** Internal preview-ordering tag only; 'bestseller' here is sample data, not a sales claim. */
     tag: 'bestseller' | 'new' | 'deal' | 'recommended';
     variants: string[];
+    /** Explicit store-need keys only where the match is clear; absent = unmatched. */
+    needKeys?: string[];
   }>;
 }
 
@@ -2102,6 +2158,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'برج التعلم الخشبي المساعد للطفل في المطبخ (Montessori Tower)',
         nameEn: 'Foldable Wooden Montessori Kitchen Helper Tower',
+        needKeys: ['step-stool'],
         descAr: 'بيخلي طفلك يقف بأمان جنبك في المطبخ أو عند الحوض عشان يغسل إيده ويشاركك تحضير الأكل.',
         descEn: 'Preview example: adjustable wooden standing tower; adult supervision required.',
         priceEGP: 1890,
@@ -2132,6 +2189,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'مكعبات البناء المغناطيسية الشفافة الملونة (100 قطعة)',
         nameEn: 'Magnetic Translucent Building Tiles (100 pcs)',
+        needKeys: ['stacking-play'],
         descAr: 'قطع مغناطيسية قوية لبناء القلاع والأشكال الهندسية ثلاثية الأبعاد وتنمية الخيال المكاني.',
         descEn: '100-piece 3D magnetic architectural tiles for creative STEM play.',
         priceEGP: 960,
@@ -2192,6 +2250,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'بازل خريطة مصر والعالم العربي الخشبي البارز',
         nameEn: '3D Wooden Egypt & Arab World Map Puzzle',
+        needKeys: ['board-games-puzzles'],
         descAr: 'عرف طفلك على محافظات مصر والدول العربية ومعالمها بطريقة ممتعة وتفاعلية باللمس.',
         descEn: 'Educational tactile wooden puzzle of Egypt governorates & Arab countries.',
         priceEGP: 360,
@@ -2579,6 +2638,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'طقم بيجاما نوم قطنية ناعمة برسومات الفضاء والنجوم',
         nameEn: 'Cozy Starlight Cotton Sleepwear Set (preview example)',
+        needKeys: ['sleep-clothing'],
         descAr: 'مثال للمعاينة: بيجاما قطنية ناعمة بأستك مريح؛ تركيبة القماش تتأكد من البائع الحقيقي.',
         descEn: 'Ultra-soft breathable cotton pajama set with gentle comfort waistband.',
         priceEGP: 490,
@@ -2595,6 +2655,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'حذاء خطوات الطفل الأول المرن (مثال للمعاينة)',
         nameEn: 'Ergonomic First-Steps Non-Slip Toddler Shoes',
+        needKeys: ['first-shoes-optional'],
         descAr: 'مثال للمعاينة: جزمة خفيفة ومرنة بنعل مطاطي؛ المقاس والخامة يتأكدوا من البائع، ومن غير وعد بمنع الانزلاق.',
         descEn: 'Preview example: lightweight flexible toddler shoes with a rubber sole; no slip-prevention promise.',
         priceEGP: 780,
@@ -2609,6 +2670,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'جاكيت خفيف مبطن قطن ومقاوم للهواء والمطر للمدرسة والخروجات',
         nameEn: 'Lightweight Quilted Windproof Kids Jacket',
+        needKeys: ['seasonal-layer'],
         descAr: 'جاكيت شيك وخفيف ببطانة قطنية ناعمة وزعبوط بيتفك، مثالي لنزول المدرسة والحضانة الصبح بدري.',
         descEn: 'Stylish quilted jacket with warm cotton lining and detachable hood.',
         priceEGP: 920,
@@ -2625,6 +2687,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'باقة 5 سالوبيتات قطنية للبيبي بكباسين (0–24 شهر) — مثال للمعاينة',
         nameEn: '5-Pack Cotton Baby Bodysuits — preview example',
+        needKeys: ['everyday-clothing'],
         descAr: 'مثال للمعاينة: 5 قطع قطنية بكباسين سهلة الغيار؛ تركيبة القماش وخامة الكباسين تتأكد من البائع الحقيقي.',
         descEn: 'Preview example: 5-pack cotton bodysuits with easy-change snaps; fabric and snap materials to be confirmed by the real seller.',
         priceEGP: 690,
@@ -2655,6 +2718,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'ترينج رياضي قطن ميلتون مريح للنادي والحضانة (سويت شيرت وبنطلون)',
         nameEn: 'Soft Cotton French-Terry Kids Tracksuit Set',
+        needKeys: ['sports-clothing'],
         descAr: 'طقم عملي جداً للتمرين والحضانة بجيوب بسوستة وركب مقواة تستحمل الجري واللعب اليومي.',
         descEn: 'Durable cotton French-terry tracksuit with reinforced knees for active play.',
         priceEGP: 810,
@@ -2669,6 +2733,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'كيس نوم الرضع القطني (Baby Sleeping Bag) — مثال للمعاينة',
         nameEn: 'Cotton Baby Sleep Sack — preview example',
+        needKeys: ['sleep-clothing'],
         descAr: 'مثال للمعاينة: كيس نوم بسوستة مزدوجة؛ المقاس ودرجة الدفا يتأكدوا من البائع، واتبعي دايمًا إرشادات النوم الآمن وطبيب الأطفال.',
         descEn: 'Preview example: wearable sleep sack with a two-way zipper; size and warmth rating to be confirmed by the seller — always follow safe-sleep guidance and your pediatrician.',
         priceEGP: 620,
@@ -2683,6 +2748,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'مجموعة 6 شرابات قطنية بنقط سيليكون للبيت (مثال للمعاينة)',
         nameEn: '6-Pack Cotton Socks with Silicone Grip Dots (preview example)',
+        needKeys: ['everyday-clothing'],
         descAr: 'مثال للمعاينة: شرابات قطنية بنقط سيليكون من تحت؛ من غير وعد بمنع الانزلاق، والإشراف مطلوب على الأرضيات الناعمة.',
         descEn: 'Preview example: cotton crew socks with silicone grip dots; no slip-prevention promise.',
         priceEGP: 280,
@@ -2727,6 +2793,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'طقم ملابس داخلية قطن مصري مسرح فائق النعومة (6 قطع)',
         nameEn: '6-Piece Combed Egyptian Cotton Underwear Set',
+        needKeys: ['clothing-basics'],
         descAr: 'مثال للمعاينة: قطن مسرح ناعم بدون تيكت داخلي؛ تركيبة القماش تتأكد من البائع الحقيقي.',
         descEn: 'Preview example: tagless combed cotton undershirts and briefs; fabric composition to be confirmed by the real seller.',
         priceEGP: 520,
@@ -2752,6 +2819,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'شنطة ظهر تنظيم مستلزمات البيبي الذكية ومفرش الغيار المحمول',
         nameEn: 'Smart Baby Care Organizer Backpack & Changing Pad',
+        needKeys: ['travel-change-kit'],
         descAr: 'شنطة شيك ومريحة لضهر ماما وبابا، فيها 3 جيوب حرارية للرضعات ومفرش غيار وتربروف وخطافات للعربية.',
         descEn: 'Ergonomic parent backpack with 3 thermal bottle pockets and stroller straps.',
         priceEGP: 1120,
@@ -2768,6 +2836,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'طقم أدوات أكل سيليكون للرضع (8 قطع بقاعدة شفط) — مثال للمعاينة',
         nameEn: 'Silicone Baby Feeding Set (8 pcs) — preview example',
+        needKeys: ['toddler-utensils', 'first-cup'],
         descAr: 'طبق مقسم بيلزق في الترابيزة عشان مايتقلبش، مع معالق طرية للثة البيبي وكوباية تدريب مانعة للانسكاب.',
         descEn: 'Preview example: suction-base divided plate, soft spoons, and training cup; materials to be confirmed by the real seller.',
         priceEGP: 460,
@@ -2798,6 +2867,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'جهاز بخار وتجفيف للببرونات (يسع 6 ببرونات) — مثال للمعاينة',
         nameEn: '6-Bottle Steam Sterilizer & Dryer — preview example',
+        needKeys: ['feeding-tools-optional'],
         descAr: 'مثال للمعاينة: جهاز دورة بخار وتجفيف للببرونات والتيتينات؛ مدة الدورة وفعاليتها حسب تعليمات المصنّع للمنتج الحقيقي.',
         descEn: 'Preview example: steam-and-dry cycle for bottles and pacifiers; cycle time and effectiveness per the real product manufacturer instructions.',
         priceEGP: 1950,
@@ -2842,6 +2912,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'مجموعة أدوات حماية البيت من الحواف والفيش والأدراج (36 قطعة) — مثال للمعاينة',
         nameEn: 'Home Childproofing Kit (36 pcs) — preview example',
+        needKeys: ['home-safety-check'],
         descAr: 'مثال للمعاينة: أغطية فيش وزوايا سيليكون وأقفال دولاب؛ أدوات مساعدة ومش بديل عن إشراف الكبار.',
         descEn: 'Preview example: socket covers, corner guards, and cabinet locks — aids only, not a substitute for adult supervision.',
         priceEGP: 340,
@@ -2856,6 +2927,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'بانيو استحمام البيبي القابل للطي مع ترمومتر حرارة ديجيتال ومخدة عائمة',
         nameEn: 'Foldable Baby Bathtub with Digital Thermometer & Cushion',
+        needKeys: ['bath-basics'],
         descAr: 'مثال للمعاينة: بانيو بعرض لدرجة حرارة المية ومخدة طرية؛ اتبعي تعليمات السلامة والمصنّع، وماتسيبيش البيبي لوحده أبدًا.',
         descEn: 'Space-saving foldable tub with built-in water temperature display and newborn pad.',
         priceEGP: 1150,
@@ -3474,6 +3546,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'موسوعة حكايات قبل النوم المصورة لتهدئة الطفل وغرس القيم (10 قصص)',
         nameEn: 'Illustrated Bedtime Values Story Collection (10 Books)',
+        needKeys: ['picture-books'],
         descAr: '10 قصص مصورة بورق مقوى وألوان هادية بتعلم الصدق، المشاركة، والامتنان وبتساعد طفلك ينام وهو مطمن.',
         descEn: '10 soothing illustrated hardcover bedtime stories nurturing kindness and gratitude.',
         priceEGP: 480,
@@ -3490,6 +3563,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'مجموعة الكتب القماشية التفاعلية ذات الملامس المختلفة للرضع (4 كتب)',
         nameEn: 'Crinkle Sensory Touch-and-Feel Cloth Books Set (4 pcs)',
+        needKeys: ['picture-books'],
         descAr: 'مثال للمعاينة: كتب قماشية قابلة للغسيل بأصوات خشخشة وذيول حيوانات بارزة؛ الخامات وتحذيرات العمر تتأكد من ملصق المنتج الحقيقي.',
         descEn: 'Preview example: washable crinkle cloth books with 3D animal tails; materials and age warnings to be confirmed from the real product label.',
         priceEGP: 340,
@@ -3534,6 +3608,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'قصة مخصصة باسم وصورة طفلك الكرتونية «بطل الحكاية»',
         nameEn: 'Personalized Storybook Starring Your Child’s Name & Avatar',
+        needKeys: ['picture-books'],
         descAr: 'قصة مطبوعة مخصوص باسم طفلك وشكل شعره وملامحه وهو بيخوض مغامرة شيقة بتزود ثقته في نفسه وحبه للقراءة.',
         descEn: 'Custom-printed hardcover adventure book featuring your child as the hero.',
         priceEGP: 550,
@@ -3548,6 +3623,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'موسوعة «لماذا وكيف؟» العلمية المصورة للأطفال الفضوليين (5–8 سنوات)',
         nameEn: 'Why & How? Illustrated Kids Science Encyclopedia',
+        needKeys: ['picture-books'],
         descAr: 'إجابات مبسطة ومصورة على كل أسئلة طفلك الذكية: ليه السما زرقاء؟ إزاي الطيارة بتطير؟ وإزاي جسمنا بيشتغل؟',
         descEn: 'Illustrated answers to 200+ curious questions about space, body, and nature.',
         priceEGP: 390,
@@ -3562,6 +3638,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'سلسلة قصص الأنبياء والصحابة المصورة للأطفال بأسلوب مشوق ومبسط',
         nameEn: 'Illustrated Stories of the Prophets for Young Readers',
+        needKeys: ['picture-books'],
         descAr: 'رسومات دافية ولغة عربية سلسة ومشكولة بتحبب الطفل في السيرة والقصص القرآنية من صغره.',
         descEn: 'Warm, age-appropriate illustrated stories of the Prophets with vowelized Arabic.',
         priceEGP: 460,
@@ -3604,6 +3681,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'كتاب المجسمات المنبثقة ثلاثي الأبعاد (Pop-Up Dinosaurs & Space)',
         nameEn: '3D Pop-Up Interactive Dinosaurs & Space Book',
+        needKeys: ['picture-books'],
         descAr: 'أول ما الطفل يفتح الصفحة بتطلع مجسمات ثلاثية الأبعاد متحركة تبهر عينه وتشده لعالم القراءة.',
         descEn: 'Spectacular 3D paper-engineered pop-up book of dinosaurs and planets.',
         priceEGP: 440,
@@ -3643,6 +3721,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'لانش بوكس حراري مقسم من الستانلس ستيل (مثال للمعاينة)',
         nameEn: 'Leak-Proof 304 Stainless Steel Bento Lunchbox',
+        needKeys: ['lunch-box'],
         descAr: 'مثال للمعاينة: لانش بوكس مقسم لـ 4 خانات بقفل سهل؛ الخامات وإحكام الغلق ومدة حفظ الحرارة تتأكد من البائع الحقيقي.',
         descEn: 'Preview example: insulated stainless steel bento box; materials, seal, and heat retention to be confirmed by the real seller.',
         priceEGP: 590,
@@ -3703,6 +3782,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'زمزمية مياه حرارية ستانلس ستيل تحفظ البرودة 12 ساعة بشاليموه سيليكون',
         nameEn: 'Insulated Stainless Steel Kids Water Bottle with Silicone Straw',
+        needKeys: ['water-bottle'],
         descAr: 'مثال للمعاينة: زمزمية بشاليموه سيليكون لتشجيع طفلك يشرب مية طول يوم الحضانة والتمرين؛ إحكام الغلق يتأكد من البائع الحقيقي.',
         descEn: 'Double-wall vacuum insulated 400ml kids bottle with flip-top straw.',
         priceEGP: 390,
@@ -3916,6 +3996,7 @@ const CATEGORY_CATALOG_BLUEPRINTS: CategoryExpansionTemplate[] = [
       {
         nameAr: 'سجادة لعب الأطفال المبطنة القابلة للطي والمقاومة للسوائل (XPE Play Mat)',
         nameEn: 'Reversible Cushioned Waterproof XPE Folding Play Mat (200×180 cm)',
+        needKeys: ['play-mat'],
         descAr: 'مثال للمعاينة: سجادة مبطنة سُمك 1.5 سم بوجهين ورسومات تعليمية هادية وسهلة المسح؛ الخامات تتأكد من البائع، وهي مش بديل عن إشراف الكبار.',
         descEn: 'Preview example: 1.5cm cushioned reversible folding mat; materials to be confirmed by the seller — not a substitute for adult supervision.',
         priceEGP: 1180,
@@ -4047,6 +4128,7 @@ function buildCompleteCommercialCatalog(): CommercialCatalogItem[] {
         ageStage: entry.age,
         collectionTag: entry.tag,
         variants: entry.variants,
+        ...(entry.needKeys ? { needKeys: [...entry.needKeys] } : {}),
         specificationsAr: [
           'عرض تجريبي لتوضيح شكل صفحة المنتج',
           'الدفع والتوصيل والاسترجاع لسه مش مفعّلين',
@@ -5175,11 +5257,11 @@ export function calculateChildAge(
       months: 0,
       years: 0,
       stageCode: '0-2',
-      stageTitle: lang === 'en' ? 'Early Years (0–8 yrs)' : 'مرحلة الطفولة المبكرة',
+      stageTitle: lang === 'en' ? 'Early childhood (0–8 years)' : 'مرحلة الطفولة المبكرة (0–8 سنوات)',
       milestoneTip:
         lang === 'en'
-          ? 'Add birth date to unlock tailored developmental milestones from day 1 to 8 years.'
-          : 'أضف تاريخ الميلاد لعرض إرشادات النمو والتطور المخصصة لعمر طفلك من أول يوم لحد 8 سنين.',
+          ? 'Add a birth date to see general age-based ideas. This is not a developmental assessment.'
+          : 'أضيفوا تاريخ الميلاد لعرض أفكار عامة بحسب العمر؛ وليست هذه الإرشادات تقييمًا للنمو.',
     };
   }
   const birthDate = new Date(birth + 'T12:00:00');
@@ -5189,8 +5271,11 @@ export function calculateChildAge(
       months: 0,
       years: 0,
       stageCode: '0-2',
-      stageTitle: 'مرحلة الطفولة',
-      milestoneTip: 'تأكد من صحة تاريخ الميلاد.',
+      stageTitle: lang === 'en' ? 'Early childhood' : 'مرحلة الطفولة المبكرة',
+      milestoneTip:
+        lang === 'en'
+          ? 'Check that the birth date is correct to see general age-based ideas.'
+          : 'تحققوا من صحة تاريخ الميلاد لعرض أفكار عامة بحسب العمر.',
     };
   }
 
@@ -5206,8 +5291,10 @@ export function calculateChildAge(
   let label = '';
   if (lang === 'en') {
     label = months < 24 ? `${months} mo` : `${years} yrs`;
+  } else if (months < 24) {
+    label = months === 1 ? 'شهر واحد' : months === 2 ? 'شهران' : months <= 10 ? `${months} أشهر` : `${months} شهرًا`;
   } else {
-    label = months < 24 ? `${months} شهر` : `${years} سنوات`;
+    label = years === 2 ? 'سنتان' : `${years} سنوات`;
   }
 
   if (months < 24) {
@@ -5216,11 +5303,11 @@ export function calculateChildAge(
       months,
       years,
       stageCode: '0-2',
-      stageTitle: lang === 'en' ? 'Stage 1: Discovery & Bonding (0–2 yrs)' : 'المرحلة الأولى: الترابط والاكتشاف الحسي (0–2 سنة)',
+      stageTitle: lang === 'en' ? 'Stage 1: Connection and Exploration (0–2 years)' : 'المرحلة الأولى: التواصل والاستكشاف (0–2 سنة)',
       milestoneTip:
         lang === 'en'
-          ? 'Focus on sensory play, consistent sleep cues, responsive talking, and routine vaccinations.'
-          : 'التركيز في هذه المرحلة على الأمان العاطفي، تنظيم النوم، التحدث المستمر مع الطفل، ومتابعة التطعيمات الأساسية.',
+          ? 'General ideas include responsive interaction, play, and calm sleep cues. Follow your local vaccination schedule and clinician guidance.'
+          : 'من الأفكار العامة: التفاعل المستجيب واللعب وإشارات نوم هادئة، مع اتباع جدول التطعيم المحلي وإرشادات الطبيب.',
     };
   }
   if (years < 5) {
@@ -5229,11 +5316,11 @@ export function calculateChildAge(
       months,
       years,
       stageCode: '2-5',
-      stageTitle: lang === 'en' ? 'Stage 2: Language & Independence (2–5 yrs)' : 'المرحلة الثانية: بناء اللغة والاستقلالية (2–5 سنوات)',
+      stageTitle: lang === 'en' ? 'Stage 2: Language and Growing Independence (2–5 years)' : 'المرحلة الثانية: اللغة والاستقلالية التدريجية (2–5 سنوات)',
       milestoneTip:
         lang === 'en'
-          ? 'Encourage imaginative play, naming feelings, daily storytime, and simple self-care habits.'
-          : 'شجّعوا اللعب التخيلي، تسمية المشاعر بهدوء، قراءة قصة يومية، ومشاركة الطفل في مهام بسيطة كترتيب ألعابه.',
+          ? 'General ideas include imaginative play, naming feelings, shared reading when possible, and small choices or tasks matched to your child’s ability.'
+          : 'من الأفكار العامة: اللعب التخيلي، وتسمية المشاعر بهدوء، والقراءة المشتركة عند الإمكان، وخيارات أو مهام بسيطة تناسب قدرة الطفل.',
     };
   }
   return {
@@ -5241,11 +5328,11 @@ export function calculateChildAge(
     months,
     years,
     stageCode: '5-8',
-    stageTitle: lang === 'en' ? 'Stage 3: School Readiness & Logic (5–8 yrs)' : 'المرحلة الثالثة: الاستعداد المدرسي والتفكير المنطقي (5–8 سنوات)',
+    stageTitle: lang === 'en' ? 'Stage 3: School and Growing Independence (5–8 years)' : 'المرحلة الثالثة: المدرسة والاستقلالية التدريجية (5–8 سنوات)',
     milestoneTip:
       lang === 'en'
-        ? 'Support logical puzzles, team sports, reading habits, and structured daily routines.'
-        : 'دعم مهارات حل المشكلات، الرياضة الجماعية، القراءة المستقلة، وبناء المسؤولية وتنظيم الوقت.',
+        ? 'General ideas include play and reading matched to interests, movement with adult supervision, and small responsibilities agreed together. Children develop at different paces.'
+        : 'من الأفكار العامة: لعب وقراءة بحسب الاهتمام، وحركة بإشراف شخص بالغ، ومسؤوليات صغيرة تتفقون عليها معًا؛ ويختلف إيقاع نمو الأطفال.',
   };
 }
 
@@ -5932,7 +6019,7 @@ export function generateThreeDailyNotifications(
       categoryLabelEn: 'Morning Notification (1/3) · Daily Tip & Routine',
       titleAr: `${parentTitleAr}: بداية يوم هادئة${primaryKid ? ` مع ${primaryKid.name}` : ''}`,
       titleEn: `${parentTitleEn}: A Calm Start to the Day${primaryKid ? ` with ${primaryKid.name}` : ''}`,
-      bodyAr: `صباح الخير يا ${parentProfile.fullName.split(' ')[0]} 🌿 اختاروا خطوة بسيطة وواضحة لبداية اليوم، واسألوا طفلكم إيه اللي يساعده يستعد. مش لازم كل حاجة تمشي بشكل مثالي.`,
+      bodyAr: `صباح الخير يا ${parentProfile.fullName.split(' ')[0]} 🌿 اختاروا خطوة بسيطة وواضحة لبداية اليوم، واسألوا طفلكم عما يساعده على الاستعداد. لا يلزم أن يسير كل شيء على نحو مثالي.`,
       bodyEn: `Good morning, ${parentProfile.fullName.split(' ')[0]}. Choose one simple step for the morning and ask your child what would help them get ready. The day does not have to go perfectly.`,
       childName: primaryKid?.name,
       ageStage: primaryAge?.stageCode,
@@ -5952,7 +6039,7 @@ export function generateThreeDailyNotifications(
         ? `استراحة الظهيرة ووقت تواصل مع ${secondaryKid.name}${secondaryAge?.label ? ` (${secondaryAge.label})` : ''}`
         : 'استراحة الظهيرة ووقت تواصل للأسرة',
       titleEn: secondaryKid ? `A Midday Reset with ${secondaryKid.name}` : 'A Midday Reset for the Family',
-      bodyAr: 'لو الوقت مناسب، اعملوا استراحة قصيرة تناسب سن طفلكم واهتمامه: حركة خفيفة، لعب مشترك، قراءة، أو حديث بسيط عن يومه. اختاروا نشاطًا واحدًا من غير ضغط.',
+      bodyAr: 'إن كان الوقت مناسبًا، خذوا استراحة قصيرة تناسب عمر طفلكم واهتمامه: حركة خفيفة، أو لعب مشترك، أو قراءة، أو حديث بسيط عن يومه. اختاروا نشاطًا واحدًا من غير ضغط.',
       bodyEn: 'If the timing works, offer a short break that fits your child’s age and interests: gentle movement, shared play, reading, or a relaxed chat about the day. One simple option is enough.',
       childName: secondaryKid?.name,
       ageStage: secondaryAge?.stageCode,
@@ -5970,7 +6057,7 @@ export function generateThreeDailyNotifications(
       categoryLabelEn: 'Evening Notification (3/3) · Bedtime & Emotional Check-in',
       titleAr: `${parentTitleAr}: طقس الهدوء المسائي وقصة قبل النوم`,
       titleEn: `${parentTitleEn}: Evening Wind-Down & Bedtime Story`,
-      bodyAr: `قبل النوم، جرّبوا روتينًا هادئًا يناسب طفلكم: قصة قصيرة، حديث بسيط، أو نشاط مريح بعيدًا عن الشاشات. اسألوه عن شيء أحبّه في يومه، من غير ضغط لو مش حابب يتكلم 🌙.`,
+      bodyAr: `قبل النوم، جرّبوا روتينًا هادئًا يناسب طفلكم: قصة قصيرة، أو حديث بسيط، أو نشاط مريح بعيدًا عن الشاشات. اسألوه عن شيء أحبّه في يومه، من غير ضغط إن لم يرغب في الكلام 🌙.`,
       bodyEn: 'Try a calm bedtime routine that suits your child: a short story, a gentle chat, or a relaxing screen-free activity. You can ask what they enjoyed today, without pressure if they do not feel like talking. 🌙',
       childName: primaryKid?.name,
       ageStage: primaryAge?.stageCode,
@@ -5985,11 +6072,11 @@ export function generateThreeDailyNotifications(
           id: `notif-${parentId}-support-morning`,
           slot: 'support' as const,
           scheduledTime: 'رسالة دعم · الصباح',
-          categoryLabelAr: 'دعم نفسي للأم',
+          categoryLabelAr: 'رفاه الأم ودعمها',
           categoryLabelEn: 'Emotional Support for Mom',
-          titleAr: 'صباحك مش لازم يبدأ بالكمال 💚',
+          titleAr: 'صباحك لا يحتاج إلى الكمال 💚',
           titleEn: 'Your Morning Does Not Have to Be Perfect 💚',
-          bodyAr: 'خدي نفسًا وابدئي بالأهم فقط. مش مطلوب منك تخلصي كل حاجة النهارده، وطلب المساعدة أو تأجيل مهمة مش تقصير. وجودك واهتمامك لهما قيمة.',
+          bodyAr: 'خذي نفسًا وابدئي بالأهم فقط. لا يلزم أن تنهي كل شيء اليوم، وطلب المساعدة أو تأجيل مهمة ليس تقصيرًا. حضورك واهتمامك لهما قيمة.',
           bodyEn: 'Take a breath and start with what matters most. You do not have to finish everything today. Asking for help or postponing a task is not failure; your care matters.',
         },
         {
@@ -6000,8 +6087,8 @@ export function generateThreeDailyNotifications(
           categoryLabelEn: 'Mom’s Wellbeing',
           titleAr: 'احتياجاتك جزء من رعاية الأسرة',
           titleEn: 'Your Needs Are Part of Caring for Your Family',
-          bodyAr: 'لو تقدري، خدي استراحة قصيرة واشربي مية وكلمي شخصًا ترتاحي له. الاهتمام بنفسك مش أنانية، ومش لازم تستني لحد ما تنهكي.',
-          bodyEn: 'If you can, take a short break, drink some water, and connect with someone you trust. Caring for yourself is not selfish, and you do not have to wait until you are exhausted.',
+          bodyAr: 'إن أمكن، خذي استراحة قصيرة واشربي الماء وتحدثي مع شخص ترتاحين إليه. العناية بنفسك ليست أنانية، ولا يلزم أن تنتظري حتى الإنهاك. وإذا استمر الضيق أو أثّر في حياتك اليومية، فاطلبي دعم مختص موثوق.',
+          bodyEn: 'If you can, take a short break, drink some water, and connect with someone you trust. Caring for yourself is not selfish, and you do not have to wait until you are exhausted. If distress persists or affects daily life, seek support from a trusted professional.',
         },
         {
           id: `notif-${parentId}-support-evening`,
@@ -6009,9 +6096,9 @@ export function generateThreeDailyNotifications(
           scheduledTime: 'رسالة دعم · المساء',
           categoryLabelAr: 'تقدير ومساندة الأم',
           categoryLabelEn: 'Encouragement for Mom',
-          titleAr: 'مش كل يوم لازم يكون مثاليًا',
+          titleAr: 'لا يلزم أن يكون كل يوم مثاليًا',
           titleEn: 'Not Every Day Has to Be Perfect',
-          bodyAr: 'افتكري موقفًا صغيرًا كنتِ حاضرة فيه مع أسرتك اليوم. ولو اليوم كان مرهقًا، ده لا يقلل من قيمتك ولا من حبك. بكرة فرصة جديدة، ومسموح لك ترتاحي.',
+          bodyAr: 'تذكّري موقفًا صغيرًا كنتِ حاضرة فيه مع أسرتك اليوم. وإن كان اليوم مرهقًا، فهذا لا يقلل من قيمتك أو محبتك. غدًا فرصة جديدة، ومن حقك أن ترتاحي.',
           bodyEn: 'Remember one small moment when you were present for your family today. If the day was hard, it does not reduce your worth or your love. Tomorrow is another chance, and you are allowed to rest.',
         },
       ]
@@ -6020,11 +6107,11 @@ export function generateThreeDailyNotifications(
           id: `notif-${parentId}-support-morning`,
           slot: 'support' as const,
           scheduledTime: 'رسالة دعم · الصباح',
-          categoryLabelAr: 'دعم نفسي للأب',
+          categoryLabelAr: 'رفاه الأب ودعمه',
           categoryLabelEn: 'Emotional Support for Dad',
-          titleAr: 'ابدأ يومك بخطوة واحدة كفاية',
+          titleAr: 'ابدأ يومك بخطوة واحدة تكفي',
           titleEn: 'One Good Step Is Enough to Begin',
-          bodyAr: 'مش مطلوب منك تحل كل التحديات مرة واحدة. اختار أولوية واحدة، وافتكر إن الحضور والاستماع والمشاركة في المسؤولية أشكال مهمة من الرعاية.',
+          bodyAr: 'لا يلزم أن تحل كل التحديات مرة واحدة. اختر أولوية واحدة، وتذكّر أن الحضور والاستماع وتقاسم المسؤولية أشكال مهمة من الرعاية.',
           bodyEn: 'You do not have to solve every challenge at once. Choose one priority, and remember that being present, listening, and sharing responsibility are meaningful forms of care.',
         },
         {
@@ -6035,8 +6122,8 @@ export function generateThreeDailyNotifications(
           categoryLabelEn: 'Dad’s Wellbeing',
           titleAr: 'من حقك تطلب المساندة',
           titleEn: 'You Are Allowed to Ask for Support',
-          bodyAr: 'لو الضغوط زادت، شارك اللي حاسس به مع شخص تثق فيه، واتفق مع شريكك على توزيع أوضح للمسؤوليات. مش لازم تشيل كل شيء وحدك.',
-          bodyEn: 'If pressure builds, talk with someone you trust and agree with your partner on a clearer sharing of responsibilities. You do not have to carry everything alone.',
+          bodyAr: 'إذا زادت الضغوط، شارك ما تشعر به مع شخص تثق به، واتفق مع شريكك على توزيع أوضح للمسؤوليات. لا يلزم أن تحمل كل شيء وحدك. وإذا استمر الضيق أو أثّر في حياتك اليومية، فاطلب دعم مختص موثوق.',
+          bodyEn: 'If pressure builds, talk with someone you trust and agree with your partner on a clearer sharing of responsibilities. You do not have to carry everything alone. If distress persists or affects daily life, seek support from a trusted professional.',
         },
         {
           id: `notif-${parentId}-support-evening`,
@@ -6046,7 +6133,7 @@ export function generateThreeDailyNotifications(
           categoryLabelEn: 'Encouragement for Dad',
           titleAr: 'تواجدك الهادئ له معنى',
           titleEn: 'Your Calm Presence Matters',
-          bodyAr: 'حتى اللحظات الصغيرة من اللعب أو الاستماع أو مساعدة الأسرة بتفرق. قيّم يومك برفق، ومش لازم تكون مثاليًا عشان تكون أبًا حاضرًا ومحبًا.',
+          bodyAr: 'حتى اللحظات الصغيرة من اللعب أو الاستماع أو مساعدة الأسرة لها معنى. قيّم يومك برفق، ولا يلزم أن تكون مثاليًا لتكون أبًا حاضرًا ومحبًا.',
           bodyEn: 'Small moments of play, listening, or helping your family matter. Be gentle with yourself; you do not have to be perfect to be a present and caring dad.',
         },
       ];
@@ -6067,8 +6154,8 @@ export function generateThreeDailyNotifications(
     scheduledTime: 'دائم · أمان الحساب',
     categoryLabelAr: 'تنبيه أمان الحساب والصلاحيات (نشط دائمًا)',
     categoryLabelEn: 'Account & Family Safety Alert (Always Active)',
-    titleAr: 'حماية الحساب وصلاحيات الأطفال مفعّلة',
-    titleEn: 'Account Security & Child Access Controls Active',
+    titleAr: 'حالة حماية الحساب وصلاحيات الأطفال',
+    titleEn: 'Account Security and Child Access Status',
     bodyAr: `هاتف الحساب (${parentProfile.phoneCode} ${maskedPhone}) ${parentProfile.phoneVerified ? 'موثّق ✅' : 'بانتظار التحقق'}. تظل إشعارات الأمان وتغييرات الصلاحيات نشطة حتى أثناء ساعات الهدوء (${prefs.quietHoursStart} – ${prefs.quietHoursEnd}).`,
     bodyEn: `Account phone (${parentProfile.phoneCode} ${maskedPhone}) is ${parentProfile.phoneVerified ? 'verified ✅' : 'pending verification'}. Security and permission alerts stay active even during Quiet Hours (${prefs.quietHoursStart} – ${prefs.quietHoursEnd}).`,
     read: state.readNotificationIds.includes(`notif-${parentId}-security`),

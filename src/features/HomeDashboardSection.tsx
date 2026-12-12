@@ -5,6 +5,7 @@ import {
   ChildColorThemeId,
   ChildProfile,
   CommercialItem,
+  CountryCode,
   FamilySpaceState,
   LanguageCode,
   RoutineTask,
@@ -13,6 +14,7 @@ import {
   getChildVisualIdentitySpec,
   getDefaultCityForCountry,
   getCountryTimezone,
+  isSupportedCountryCode,
   isTaskCompletedOnDate,
   isTaskScheduledForDate,
   locText,
@@ -43,6 +45,7 @@ import {
   DAY_PART_SPEC,
   GrowthTree,
   NourAgentMoment,
+  SafeFamilyShareMoment,
   NourDelightStyles,
   NOUR_LIST_PAGE_SIZE,
   getDayPart,
@@ -133,6 +136,8 @@ export interface HomeDashboardSectionProps {
   onOpenStoreCategory?: (catId: string) => void;
   onReplaySplash?: () => void;
   onOpenFamilyPlanner?: () => void;
+  /** بلد عرض معروف من حساب حقيقي؛ لا يُمرَّر من بذرة المعاينة حتى لا تُفرض لهجة. */
+  displayCountry?: CountryCode;
 }
 
 /**
@@ -295,6 +300,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
   onOpenStoreCategory,
   onReplaySplash,
   onOpenFamilyPlanner,
+  displayCountry,
 }) => {
   const isEn = lang === 'en';
   const [selectedKidId, setSelectedKidId] = useState<number | null>(null);
@@ -497,6 +503,16 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
   const [completedSportByKid, setCompletedSportByKid] = useState<Record<number, boolean>>({});
   const [showPromoShowcase, setShowPromoShowcase] = useState<boolean>(true);
 
+  // اللهجة اختيارية ومبنية على بلد معروف فقط: إما قيمة صريحة من الأب،
+  // أو حالة أسرة موثّقة بمعرّف صالح. بذرة المعاينة/الضيف بلدها افتراضي،
+  // فنمرّر undefined ويبقى الترحيب فصيحًا مبسطًا من غير فرض لهجة.
+  const knownDisplayCountry: CountryCode | undefined = isSupportedCountryCode(displayCountry)
+    ? displayCountry
+    : typeof state.verifiedFamilyId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(state.verifiedFamilyId.trim()) &&
+        isSupportedCountryCode(state.country)
+      ? state.country
+      : undefined;
   const activeCity = state.city || getDefaultCityForCountry(state.country);
   const localizedCity = locText(activeCity, lang);
 
@@ -1137,7 +1153,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
         titleAr: `٢٠ دقيقة مسار توازن الألوان والقفز المرح في البيت مع ${activeKidName}`,
         titleEn: `20-Min Color Hopscotch & Creative Movement with ${activeKidName}`,
         descAr: 'ادمجوا الحركة مع تسمية الألوان أو المشاعر إذا كان الطفل مهتمًا بذلك.',
-        descEn: 'Combines gross motor hopping with color and emotion naming after nursery.',
+        descEn: 'Combine movement with naming colors or feelings if your child is interested.',
         time: '04:30 م',
       },
       balance: {
@@ -1146,7 +1162,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
         titleAr: `١٥ دقيقة تمارين تنفس الفراشة وتوازن الشجرة مع بطاقات المشاعر لـ ${activeKidName}`,
         titleEn: `15-Min Butterfly Breathing & Tree Pose with Emotion Cards for ${activeKidName}`,
         descAr: 'جرّبوا التنفس الهادئ والتعبير عن المشاعر دون مطالبة الطفل بإيقاف البكاء أو كبت إحساسه.',
-        descEn: 'Teaches self-regulation and calm emotional expression without tantrums.',
+        descEn: 'Try gentle breathing and naming feelings without asking your child to stop crying or hide what they feel.',
         time: '05:15 م',
       },
       cardio: {
@@ -1154,7 +1170,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
         badgeEn: '💃 Musical Freeze Dance & Agility',
         titleAr: `١٥ دقيقة لعبة الحركة والتوقف الموسيقية مع أحد الوالدين لـ ${activeKidName}`,
         titleEn: `15-Min Musical Freeze Dance with a Parent for ${activeKidName}`,
-        descAr: 'تقوّي التحكم في الاندفاع والانتباه السمعي وتملأ البيت بالضحك.',
+        descAr: 'لعبة للحركة والاستماع والتوقف مع الموسيقى، من غير توقّع نتيجة سلوكية محددة.',
         descEn: 'A playful way to practice listening and shared enjoyment without expecting a specific behavioral outcome.',
         time: '06:00 م',
       },
@@ -1169,25 +1185,25 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
   const parentWellbeingMessage = useMemo(() => {
     if (effectiveTimeBucket === 'morning') {
       return {
-        titleAr: 'ابدأ يومك برفق مع نفسك',
-        titleEn: 'Begin the day gently with yourself',
-        bodyAr: 'مش مطلوب منك تبدأ اليوم بكل الإجابات. اختار أولوية واحدة، واطلب المساعدة لو محتاج. رعايتك لنفسك جزء من رعاية الأسرة.',
-        bodyEn: 'You do not need every answer to begin the day. Choose one priority and ask for help when you need it. Caring for yourself is part of caring for your family.',
+        titleAr: 'ابدؤوا اليوم برفق مع أنفسكم',
+        titleEn: 'Begin the day gently with yourselves',
+        bodyAr: 'لا يلزم أن تبدأوا اليوم بكل الإجابات. اختاروا أولوية واحدة، واطلبوا المساعدة عند الحاجة. العناية بأنفسكم جزء من العناية بالأسرة.',
+        bodyEn: 'You do not need every answer to begin the day. Choose one priority and ask for help when you need it. Caring for yourselves is part of caring for your family.',
       };
     }
     if (effectiveTimeBucket === 'afternoon') {
       return {
-        titleAr: 'خد مساحة صغيرة لنفسك',
-        titleEn: 'Make a little space for yourself',
-        bodyAr: 'لو تقدر، خُد استراحة قصيرة وشارك اللي شاغلك مع شخص تثق فيه. مش لازم تشيل كل المسؤوليات وحدك.',
-        bodyEn: 'If you can, take a short break and share what is on your mind with someone you trust. You do not have to carry every responsibility alone.',
+        titleAr: 'خذوا مساحة صغيرة لأنفسكم',
+        titleEn: 'Make a little space for yourselves',
+        bodyAr: 'إن أمكن، خذوا استراحة قصيرة وشاركوا ما يشغلكم مع شخص تثقون به. لا يلزم أن تحملوا كل المسؤوليات وحدكم.',
+        bodyEn: 'If you can, take a short break and share what is on your minds with someone you trust. You do not have to carry every responsibility alone.',
       };
     }
     return {
-      titleAr: 'اليوم الصعب مش معناه إنك قصّرت',
+      titleAr: 'اليوم الصعب لا يعني أنكم قصّرتم',
       titleEn: 'A difficult day does not mean you failed',
-      bodyAr: 'افتكر لحظة واحدة كنت فيها حاضرًا مع أسرتك، حتى لو كانت بسيطة. اسمح لنفسك ترتاح؛ مفيش يوم لازم يكون مثالي.',
-      bodyEn: 'Remember one small moment when you were present for your family. Allow yourself to rest; no day has to be perfect.',
+      bodyAr: 'تذكّروا لحظة واحدة كنتم فيها حاضرين مع أسرتكم، ولو كانت بسيطة. اسمحوا لأنفسكم بالراحة؛ لا يلزم أن يكون أي يوم مثاليًا.',
+      bodyEn: 'Remember one small moment when you were present for your family. Allow yourselves to rest; no day has to be perfect.',
     };
   }, [effectiveTimeBucket]);
 
@@ -1537,6 +1553,16 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                   )}
                   <GrowthTree done={doneTodayCount} total={scopedTodayTasks.length} isEn={isEn} dark />
                 </div>
+                )}
+
+                {/* لحظة مشاركة آمنة: بعد إنجاز فعلي بس، وبموافقة ولي الأمر كل مرة */}
+                {doneTodayCount > 0 && (
+                  <SafeFamilyShareMoment
+                    isEn={isEn}
+                    done={doneTodayCount}
+                    total={scopedTodayTasks.length}
+                    onShowToast={onShowToast}
+                  />
                 )}
 
                 <details className="group rounded-2xl border border-white/15 bg-white/[0.07]">
@@ -3122,6 +3148,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             addSuggestedTaskOnce(taskName, timeStr, kidId, 'دعم ومساندة الأسرة', 'daily', 'مشترك')
           }
           language={lang}
+          country={knownDisplayCountry}
           activeParentRole={isMotherActive ? 'mother' : 'father'}
           motherName={motherShortAr}
           fatherName={fatherShortAr}
@@ -3335,6 +3362,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
           </section>
           <React.Suspense fallback={<div className="min-h-24 animate-pulse motion-reduce:animate-none rounded-2xl bg-slate-100/70 dark:bg-white/5" role="status" aria-label={isEn ? 'Loading section' : 'بنحمّل القسم'} />}><StoriesLibraryView
             lang={lang}
+            country={knownDisplayCountry}
             kids={state.kids}
             onOpenChildren={() => navigateTo('children')}
             onShowToast={onShowToast}

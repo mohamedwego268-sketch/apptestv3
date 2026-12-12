@@ -30,6 +30,9 @@ export interface SectionToolsDrawerProps {
   subtitleEn?: string;
   /** Optional active filter/sort count badge shown on the compact trigger button */
   badgeCount?: number;
+  /** معنى العدد لما ما يكونش فلاتر مفعّلة (مثلًا إشعارات غير مقروءة). */
+  badgeCountLabelAr?: string;
+  badgeCountLabelEn?: string;
   /** Optional quick action chips rendered inside the slide-over drawer */
   quickActions?: SectionQuickAction[];
   /** Optional shopping cart item count; when onOpenCart is provided, renders a cart shortcut inside the drawer and badge on trigger */
@@ -76,6 +79,8 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
   subtitleAr = 'الفلاتر والفرز والاختصارات السريعة',
   subtitleEn = 'Filters, sorting & quick actions',
   badgeCount = 0,
+  badgeCountLabelAr,
+  badgeCountLabelEn,
   quickActions = [],
   cartItemCount = 0,
   onOpenCart,
@@ -164,8 +169,8 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
         aria-label={`${isEn ? titleEn : titleAr}${
           effectiveBadgeCount > 0
             ? isEn
-              ? `, ${effectiveBadgeCount} active`
-              : `، ${effectiveBadgeCount} مفعّلة`
+              ? `, ${effectiveBadgeCount} ${badgeCountLabelEn || 'active'}`
+              : `، ${effectiveBadgeCount} ${badgeCountLabelAr || 'مفعّلة'}`
             : ''
         }${
           showCartInSection && safeCartItemCount > 0
@@ -202,6 +207,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
         {effectiveBadgeCount > 0 && (
           <span
             data-testid="section-tools-active-badge"
+            title={isEn ? badgeCountLabelEn : badgeCountLabelAr}
             className="min-w-[18px] h-[18px] px-1 rounded-md bg-[#0f766e] text-white text-[11px] leading-none font-black inline-flex items-center justify-center tabular-nums leading-none"
           >
             {effectiveBadgeCount}
@@ -410,6 +416,7 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                             className={`min-h-11 px-3 py-2 rounded-[14px] border text-xs font-extrabold inline-flex items-center justify-between gap-1.5 transition-colors motion-reduce:transition-none cursor-pointer text-start ${NEKBAAR_FOCUS_RING} ${toneClass}`}
                           >
                             <span className="inline-flex items-center gap-1.5 min-w-0">
+                              {action.active && <span aria-hidden="true" className="text-xs shrink-0">✓</span>}
                               {action.icon && <span aria-hidden="true" className="text-xs shrink-0">{action.icon}</span>}
                               <span className="break-words leading-snug">{isEn ? action.labelEn : action.labelAr}</span>
                             </span>
@@ -454,11 +461,11 @@ export const SectionToolsDrawer: React.FC<SectionToolsDrawerProps> = ({
                     }}
                     className={`min-h-11 px-3 py-2 rounded-[14px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] text-xs font-extrabold text-slate-600 dark:text-[#CBD5E1] hover:text-[var(--color-text)] cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                   >
-                    {isEn ? 'Reset' : 'إعادة ضبط'}
+                    {isEn ? 'Reset search & filters' : 'إعادة ضبط البحث والفلاتر'}
                   </button>
                 ) : (
                   <span className="text-[11px] font-bold text-slate-600 dark:text-[#CBD5E1]">
-                    {isEn ? 'Choices apply right away' : 'يتم تطبيق الاختيارات فورًا'}
+                    {isEn ? 'Tool choices apply right away; anything needing Save says so beside it' : 'اختيارات الأدوات بتتطبق فورًا، وأي حاجة محتاجة حفظ مكتوب جنبها'}
                   </span>
                 )}
 

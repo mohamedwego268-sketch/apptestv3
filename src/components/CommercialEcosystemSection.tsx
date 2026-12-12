@@ -17,7 +17,7 @@ import {
   locText,
 } from '../domain/familySpaceCore';
 import { ThreeDIcon } from './ThreeDVisuals';
-import { NekbaarMarketplaceExperience } from './NekbaarMarketplaceExperience';
+import { NekbaarMarketplaceExperience, StoreNeedsChildInput } from './NekbaarMarketplaceExperience';
 import { SectionToolsDrawer } from './SectionToolsDrawer';
 import {
   CARD_STOCK_PHOTO_URLS,
@@ -73,6 +73,12 @@ interface CommercialEcosystemSectionProps {
    * وأي prop صريح هنا بيغلب السياق.
    */
   agentProfile?: NekbaarAgentProfile;
+  /**
+   * Optional stage-needs wiring from App: one entry per child with stable
+   * householdId/childId and ageMonths from the real birth date (null =
+   * unknown, no recommendations). Absent = stage-needs panel stays hidden.
+   */
+  storeNeedsChildren?: readonly StoreNeedsChildInput[];
 }
 
 const CATEGORY_TONE_MAP: Record<string, PastelTone> = {
@@ -249,6 +255,15 @@ const cleanVariants = (item: CommercialCatalogItem): string[] => [...new Set(
 const FEATURED_RANK: Record<string, number> = { bestseller: 0, deal: 1, recommended: 2, new: 3 };
 const formatCount = (value: number, language?: LanguageCode): string =>
   value.toLocaleString(language === 'en' ? 'en-US' : 'ar-SA');
+// Short, honest titles: only the listing's own words, trimmed at a word
+// boundary — no added benefit, rating, discount or urgency claim.
+const shortHonestTitle = (value: string, maxLength = 54): string => {
+  const clean = (value || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const cut = clean.slice(0, maxLength + 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace >= 24 ? cut.slice(0, lastSpace) : clean.slice(0, maxLength)).trim()}…`;
+};
 // Unsplash demo imagery arrives at w=800/900 even into 48-216px slots:
 // offer card-sized widths. URLs without a w= parameter (seller/partner
 // imagery) are never rewritten or given fake width descriptors.
@@ -300,6 +315,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   pendingServiceBooking = null,
   onConsumePendingServiceBooking = () => {},
   agentProfile: agentProfileProp,
+  storeNeedsChildren,
 }) => {
   // ملف الأم (أو غيرها) من السياق المشترك، والـprop الصريح بيغلبه.
   // motionEnabled من نفس السياق: إيقاف الحركة يسري على الاحتفال والميلان والتمرير الناعم هنا كمان.
@@ -1295,6 +1311,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
 
   // إعادة طلب تجريبي: بنرجّع نفس المنتجات والمقاسات للسلة، من غير طلب/دفع جديد.
   const [reorderFeedback, setReorderFeedback] = useState<{ orderId: string; ok: boolean; partial: boolean } | null>(null);
+  // Safe moment share card (confirmed demo): approval is asked fresh and
+  // never remembered; copying is the only action, nothing auto-posts.
+  const [momentShareOpen, setMomentShareOpen] = useState(false);
+  const [parentApprovedShare, setParentApprovedShare] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
   const reorderTimerRef = useRef<number | null>(null);
   const reorderLockRef = useRef<{ orderId: string; at: number } | null>(null);
   useEffect(() => () => {
@@ -1375,6 +1396,34 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   useEffect(() => {
     if (celebrationKey) celebratedOrderRef.current = celebrationKey;
   }, [celebrationKey]);
+  // Leaving the confirmed moment (or a different demo order) drops any
+  // share approval — it is never carried over.
+  useEffect(() => {
+    if (storeFlowStep !== 'confirmed') {
+      setMomentShareOpen(false);
+      setParentApprovedShare(false);
+      setShareFeedback('');
+    }
+  }, [storeFlowStep, latestOrder?.id]);
+  const momentShareNames = (latestOrder?.items && latestOrder.items.length > 0
+    ? latestOrder.items.map((item) => item.name)
+    : cartEnriched.map((ci) => (isEn ? ci.product.nameEn : ci.product.name))
+  ).slice(0, 3).map((name) => shortHonestTitle(name, 42));
+  // Safe moment text: short names only. Deliberately no price/total, order
+  // id, address, child data or any claim that something was bought/shipped.
+  const momentShareText = isEn
+    ? `A little Nekbaar moment ♥\nWe finished a demo pick together${momentShareNames.length ? `: ${momentShareNames.join(' · ')}` : ''}.`
+    : `لحظة صغيرة من نكبر ♥\nخلّصنا تجربة اختيار سوا${momentShareNames.length ? `: ${momentShareNames.join(' · ')}` : ''}.`;
+  const copyMomentShareText = async () => {
+    if (!parentApprovedShare) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(momentShareText);
+      setShareFeedback(isEn ? 'Copied ✓ Paste it wherever you like — nothing was posted for you.' : 'اتنسخ ✓ الصقه في المكان اللي يعجبك، ومفيش حاجة اتنشرت لوحدها.');
+    } catch {
+      setShareFeedback(isEn ? 'Copy did not work here — select the text above and copy it yourself.' : 'النسخ ما اشتغلش هنا، حدّد النص اللي فوق وانسخه بنفسك.');
+    }
+  };
 
   const handleCompleteDemoOrder = () => {
     if (demoCheckoutLockRef.current) return;
@@ -1540,6 +1589,9 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         onToggleComparePanel={() => setShowComparePanel((prev) => !prev)}
         getItemGallery={getItemGallery}
         isDemoCatalog={isDemoCatalog}
+        storeNeedsChildren={storeNeedsChildren}
+        storeNeedsItems={activeCatalogSource}
+        onAddNeedToCart={(item, variant) => onAddToCart(item, variant)}
       />
     );
   }
@@ -2414,15 +2466,21 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
             .nekbaar-cart-line-in { animation: nekbaar-cart-line-in .35s ease-out; }
             .nekbaar-celebrate-pop { animation: nekbaar-celebrate-pop .55s ease-out; }
             .nekbaar-celebrate-dot { animation: nekbaar-celebrate-dot .9s ease-out forwards; }
+            .nekbaar-share-card { transition: transform .25s ease-out, box-shadow .25s ease-out; transform-style: preserve-3d; }
+            @media (hover: hover) and (pointer: fine) {
+              .nekbaar-share-card:hover { transform: perspective(700px) rotateX(1.5deg) rotateY(-1.5deg) translateY(-2px); }
+            }
             @media (prefers-reduced-motion: reduce) {
               .nekbaar-add-pop, .nekbaar-cart-line-in, .nekbaar-celebrate-pop, .nekbaar-celebrate-dot { animation: none !important; }
               .nekbaar-celebrate-dot { display: none !important; }
-              .nekbaar-product-photo { transform: none !important; transition: none !important; }
+              .nekbaar-product-photo, .nekbaar-share-card { transform: none !important; transition: none !important; }
             }
             /* إيقاف الحركة من سياق الشخصية يسري هنا كمان، مش بس على الأفاتار */
             .nekbaar-motion-off .nekbaar-add-pop, .nekbaar-motion-off .nekbaar-cart-line-in,
             .nekbaar-motion-off .nekbaar-celebrate-pop, .nekbaar-motion-off .nekbaar-celebrate-dot { animation: none !important; }
             .nekbaar-motion-off .nekbaar-celebrate-dot { display: none !important; }
+            .nekbaar-motion-off .nekbaar-share-card { transition: none !important; }
+            .nekbaar-motion-off .nekbaar-share-card:hover { transform: none !important; }
             .nekbaar-motion-off button { transition: none !important; }
             .nekbaar-motion-off button:active { transform: none !important; }
           `}</style>
@@ -2490,7 +2548,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 ).map((item, idx) => (
                   <li key={`${item.productId}-${item.variant || 'default'}-${idx}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-xs">
                     <span className="min-w-0">
-                      <span className="font-extrabold leading-5 text-[var(--color-text)] break-words">{item.name}</span>
+                      <span title={item.name} className="font-extrabold leading-5 text-[var(--color-text)] break-words">{shortHonestTitle(item.name)}</span>
                       <span className="text-[var(--color-muted)]"> × {safePositiveInteger(item.quantity) ?? '—'}</span>
                       {item.variant && <span className="ms-1.5 inline-flex rounded-full bg-teal-500/10 px-2 py-0.5 text-[11px] font-extrabold leading-4 text-teal-800 dark:text-teal-200">📏 {isEn ? 'Size: ' : 'المقاس: '}{locText(item.variant, language)}</span>}
                     </span>
@@ -2501,6 +2559,28 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-extrabold text-[var(--color-text)]">
                 <span>{isEn ? 'Estimated product total' : 'إجمالي المنتجات التقديري'}</span>
                 <span className="tabular-nums">{formatSafeCurrency(latestOrder ? latestOrder.totalAmount : grandTotal, latestOrder ? latestOrder.currency : currency, language)}</span>
+              </div>
+              <div className="space-y-2.5">
+                <button type="button" aria-expanded={momentShareOpen} onClick={() => { setMomentShareOpen((open) => !open); setParentApprovedShare(false); setShareFeedback(''); }} className="min-h-11 w-full rounded-xl px-4 text-xs font-extrabold text-[var(--color-muted)] transition hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"><span aria-hidden="true">↗</span> {isEn ? 'Share this moment safely' : 'شارك اللحظة دي بأمان'}</button>
+                {momentShareOpen && (
+                  <div className="space-y-2.5">
+                    <div className="nekbaar-share-card rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-center shadow-sm dark:border-teal-900/60 dark:bg-teal-950/20">
+                      <p className="text-[11px] font-black text-teal-800 dark:text-teal-200">{isEn ? 'A little Nekbaar moment' : 'لحظة صغيرة من نكبر'} <span aria-hidden="true" className="text-[#e86a3d]">♥</span></p>
+                      <p className="mt-1 break-words text-[13px] font-extrabold leading-6 text-[var(--color-text)]">{isEn ? 'We finished a demo pick together' : 'خلّصنا تجربة اختيار سوا'}{momentShareNames.length ? `: ${momentShareNames.join(' · ')}` : ''}</p>
+                    </div>
+                    <p className="text-[11px] font-semibold leading-5 text-[var(--color-muted)]">{isEn ? 'No prices, order number or child details on this card. Nothing is posted automatically.' : 'البطاقة من غير أسعار ولا رقم طلب ولا بيانات طفل، ومفيش نشر تلقائي.'}</p>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-extrabold leading-5 text-[var(--color-text)]">
+                      <input type="checkbox" checked={parentApprovedShare} onChange={(event) => setParentApprovedShare(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#0f766e]" />
+                      {isEn ? 'I am the parent and I approve copying this text' : 'أنا ولي الأمر وموافق على نسخ النص ده'}
+                    </label>
+                    <label className="block text-[11px] font-bold text-[var(--color-muted)]">
+                      {isEn ? 'Card text' : 'نص البطاقة'}
+                      <textarea readOnly rows={3} value={momentShareText} className="mt-1 w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-xs font-semibold leading-5 text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] dark:border-[#1E3646] dark:bg-[#0B131A]" />
+                    </label>
+                    <button type="button" disabled={!parentApprovedShare} onClick={copyMomentShareText} className="min-h-11 w-full rounded-xl bg-[#0f766e] px-3 text-xs font-extrabold text-white transition hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{isEn ? 'Copy card text' : 'انسخ نص البطاقة'}</button>
+                    {shareFeedback && <p role="status" aria-live="polite" className="text-[11px] font-bold leading-5 text-teal-800 dark:text-teal-200">{shareFeedback}</p>}
+                  </div>
+                )}
               </div>
               <PrimaryCtaButton variant="emerald" size="lg" aria-expanded={showOrders} aria-controls="store-order-history" className="w-full min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]" onClick={() => { if (showOrders) { setShowOrders(false); setShowCartPanel(false); setStoreFlowStep('catalog'); } else { setShowOrders(true); window.setTimeout(() => document.querySelector('[data-testid="store-order-history"]')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 80); } }}>
                 <span>{showOrders ? (isEn ? 'Keep shopping' : 'كمّل تسوق') : (isEn ? 'See your demo orders' : 'شوف طلباتك التجريبية')}</span>
@@ -2568,8 +2648,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                             {ci.product.emoji}
                           </span>
                           <div className="min-w-0">
-                            <div className="text-xs font-extrabold leading-5 text-[var(--color-text)] break-words">
-                              {isEn ? ci.product.nameEn : ci.product.name}
+                            <div title={isEn ? ci.product.nameEn : ci.product.name} className="text-xs font-extrabold leading-5 text-[var(--color-text)] break-words">
+                              {shortHonestTitle(isEn ? ci.product.nameEn : ci.product.name)}
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5">
                               {ci.selectedVariant && <span className="inline-flex rounded-full bg-teal-500/10 px-2 py-0.5 text-[11px] font-extrabold leading-4 text-teal-800 dark:text-teal-200 break-words">📏 {isEn ? 'Size / option: ' : 'المقاس / الاختيار: '}{locText(ci.selectedVariant, language)}</span>}
@@ -2652,6 +2732,15 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 </p>
 
                 <div className="space-y-1.5 border-t border-[var(--color-border)]/70 pt-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-bold text-[var(--color-muted)]">
+                    <span>{isEn ? 'Kinds in cart' : 'أنواع في السلة'}</span>
+                    <span className="tabular-nums">{formatCount(cartEnriched.length, language)}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-bold text-[var(--color-muted)]">
+                    <span>{isEn ? 'Total pieces' : 'عدد القطع'}</span>
+                    <span className="tabular-nums">{formatCount(cartTotalCount, language)}</span>
+                  </div>
+                  <p className="text-[11px] font-semibold leading-5 text-[var(--color-muted)]">{isEn ? 'Check each size and quantity, then finish when it looks right.' : 'راجع المقاس والعدد في كل سطر، وبعدين كمّل وانت مطمّن.'}</p>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-extrabold text-[var(--color-text)]">
                     <span>{isEn ? 'Estimated product total' : 'إجمالي المنتجات التقديري'}</span>
                     <span className="tabular-nums text-base">
@@ -2721,6 +2810,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <div className="min-w-0">
                 <h3 ref={demoOrdersHeadingRef} tabIndex={-1} className="text-sm font-black text-[var(--color-text)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{isEn ? 'Your demo orders' : 'طلباتك التجريبية'}</h3>
                 <p className="mt-1 text-xs leading-5 text-[var(--color-muted)]">{isEn ? 'Saved here for the demo only · no payment, no delivery' : 'محفوظة هنا للتجربة بس · مفيش دفع ولا توصيل حقيقي'}</p>
+                <p className="mt-1 text-xs font-bold leading-5 text-teal-800 dark:text-teal-200">{isEn ? 'Reorder only puts the items back in your cart — no new order or payment.' : 'إعادة الطلب بترجّع المنتجات للسلة بس، من غير طلب أو دفع جديد.'}</p>
               </div>
             </div>
             <span className="text-[11px] font-bold text-[var(--color-muted)]">{formatCount(Math.min(visibleDemoOrderCount, orders.length), language)} / {formatCount(orders.length, language)}</span>
@@ -2750,7 +2840,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-xs font-black text-[var(--color-text)]" dir="ltr">#{order.id}</p>
                   </div>
-                  <p className="mt-0.5 break-words text-xs leading-5 text-[var(--color-muted)]">{order.items.slice(0, 4).map((item) => `${item.name}${item.variant ? ` (${item.variant})` : ''} × ${safePositiveInteger(item.quantity) === null ? '—' : formatCount(safePositiveInteger(item.quantity) as number, language)}`).join(' · ')}{order.items.length > 4 ? ` · +${formatCount(order.items.length - 4, language)} ${isEn ? 'more items' : 'بنود كمان'}` : ''} · {Number.isNaN(new Date(order.createdAt).getTime()) ? <span title={order.createdAt}>{isEn ? 'date not recorded' : 'التاريخ مش مسجل'}</span> : new Date(order.createdAt).toLocaleDateString(isEn ? 'en-US' : 'ar-SA')}</p>
+                  <p className="mt-0.5 break-words text-xs leading-5 text-[var(--color-muted)]">{order.items.slice(0, 4).map((item) => `${shortHonestTitle(item.name, 42)}${item.variant ? ` (${item.variant})` : ''} × ${safePositiveInteger(item.quantity) === null ? '—' : formatCount(safePositiveInteger(item.quantity) as number, language)}`).join(' · ')}{order.items.length > 4 ? ` · +${formatCount(order.items.length - 4, language)} ${isEn ? 'more items' : 'بنود كمان'}` : ''} · {Number.isNaN(new Date(order.createdAt).getTime()) ? <span title={order.createdAt}>{isEn ? 'date not recorded' : 'التاريخ مش مسجل'}</span> : new Date(order.createdAt).toLocaleDateString(isEn ? 'en-US' : 'ar-SA')}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <p className="text-xs font-black text-[var(--color-text)]">{formatSafeCurrency(order.totalAmount, order.currency, language)}</p>
@@ -2762,7 +2852,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   >
                     {reorderFeedback?.orderId === order.id && reorderFeedback.ok
                       ? isEn ? 'Back in cart ✓' : 'رجع للسلة ✓'
-                      : isEn ? '↺ Reorder demo' : '↺ إعادة الطلب'}
+                      : isEn ? '↺ Back to cart' : '↺ رجّعه للسلة'}
                   </button>
                   {reorderFeedback?.orderId === order.id && (
                     <p role="status" aria-live="polite" className="max-w-[180px] text-end text-[11px] font-bold leading-4 text-[var(--color-muted)]">

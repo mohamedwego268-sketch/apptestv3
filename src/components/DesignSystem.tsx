@@ -3,6 +3,7 @@ import { LanguageCode } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec, getProductUnsplashImageUrl } from '../domain/cardBackgrounds';
 import { AiRobotHeadIcon, ThreeDIcon, ThreeDIconId } from './ThreeDVisuals';
 import { NekbaarAgentAvatar } from './NekbaarAgentAvatar';
+import { safeHttpsUrl } from '../services/safeHttpsUrl';
 
 export { AiRobotHeadIcon };
 
@@ -52,7 +53,7 @@ export const NEKBAAR_RADIUS = {
 } as const;
 
 export const NEKBAAR_FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] dark:focus-visible:ring-[#2DD4BF] dark:focus-visible:ring-offset-[#101D26]';
+  'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]';
 
 /**
  * Shared, calm motion utilities (defined in nekbaar-visual-quality.css).
@@ -135,6 +136,7 @@ export const SoftFilledIcon: React.FC<SoftFilledIconProps> = ({
 
   return (
     <span
+      aria-hidden="true"
       data-soft-icon-box={id}
       className={`nekbar-soft-icon-box ${boxClasses} inline-flex items-center justify-center shrink-0 select-none ${className}`}
     >
@@ -498,7 +500,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
       data-banner-carousel="true"
       data-autoplay-enabled={slides.length > 1 && autoPlayMs > 0 && !userPaused && !reducedMotion && !manualMotionOff ? 'true' : 'false'}
       data-banner-variant={current.ctaVariant || 'orange'}
-      className="image-bg-card relative rounded-[22px] overflow-hidden select-none transition-all duration-300 ease-in-out motion-reduce:transition-none shadow-sm"
+      className="image-bg-card relative rounded-[22px] overflow-hidden select-none transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-in-out motion-reduce:transition-none shadow-sm"
       style={{
         backgroundImage: bgSpec.backgroundImageCss,
       }}
@@ -535,7 +537,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
       aria-label={ariaLabel || (isEn ? 'Nekbaar highlights' : 'لافتات نكبر')}
     >
       <div role="group" aria-roledescription={isEn ? 'slide' : 'شريحة'} aria-label={`${(activeIdx % slides.length) + 1} / ${slides.length}`} aria-live={userPaused || isPaused || reducedMotion || manualMotionOff ? 'polite' : 'off'} className="p-4 sm:p-5 flex flex-row items-center justify-between gap-2.5 min-h-[88px] sm:min-h-[96px] text-start">
-        <div className="image-card-glass-panel rounded-[16px] p-3 sm:p-3.5 space-y-1 max-w-xl flex-1 flex flex-col items-start transition-all duration-300 ease-in-out min-w-0">
+        <div className="image-card-glass-panel rounded-[16px] p-3 sm:p-3.5 space-y-1 max-w-xl flex-1 flex flex-col items-start transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-in-out min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 max-w-full">
             <span className="image-card-badge inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] leading-tight font-extrabold shrink-0">
               <ThreeDIcon id={current.iconId} size={11} />
@@ -552,7 +554,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
             <button
               type="button"
               onClick={current.onCtaClick}
-              className={`min-h-11 px-3.5 py-2 rounded-[14px] text-xs font-extrabold motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.97] transition-all duration-300 motion-reduce:transition-none ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING} ${btnTone}`}
+              className={`min-h-11 px-3.5 py-2 rounded-[14px] text-xs font-extrabold motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.97] transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 motion-reduce:transition-none ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING} ${btnTone}`}
             >
               {current.ctaLabel}
             </button>
@@ -586,7 +588,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
                 >
                   <span
                     aria-hidden="true"
-                    className={`h-2 rounded-full transition-all duration-300 ease-in-out ${
+                    className={`h-2 rounded-full transition-[width,background-color] duration-300 ease-in-out ${
                       isCurrent
                         ? 'w-5 bg-[#E86A3D]'
                         : 'w-2 bg-[var(--color-text)]/40 hover:bg-[var(--color-text)]/60'
@@ -613,7 +615,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
               type="button"
               onClick={() => setActiveIdx((prev) => (prev - 1 + slides.length) % slides.length)}
               aria-label={isEn ? 'Previous Slide' : 'الشريحة السابقة'}
-              className={`w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-all duration-300 ease-in-out active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+              className={`w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-in-out active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
             >
               {isEn ? '‹' : '›'}
             </button>
@@ -621,7 +623,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
               type="button"
               onClick={() => setActiveIdx((prev) => (prev + 1) % slides.length)}
               aria-label={isEn ? 'Next Slide' : 'الشريحة التالية'}
-              className={`w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-all duration-300 ease-in-out active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+              className={`w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-in-out active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
             >
               {isEn ? '›' : '‹'}
             </button>
@@ -661,14 +663,14 @@ export const InnerScreenTopBar: React.FC<InnerScreenTopBarProps> = ({
   return (
     <div
       data-sticky-topbar="true"
-      className={`sticky top-[48px] z-20 glass-sticky-subheader backdrop-blur-md rounded-[20px] border ${toneClasses.card} px-2.5 py-1.5 shadow-2xs flex items-center justify-between gap-2 transition-all duration-200`}
+      className={`sticky top-[48px] z-20 glass-sticky-subheader backdrop-blur-md rounded-[20px] border ${toneClasses.card} px-2.5 py-1.5 shadow-2xs flex items-center justify-between gap-2 transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-200`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <button
           type="button"
           onClick={onBack}
           aria-label={backLabel || (isEn ? 'Back to Home' : 'رجوع للرئيسية')}
-          className={`min-h-11 px-3 py-2 rounded-[14px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] hover:border-[#0d9488] text-[var(--color-text)] dark:text-[#F8FAFC] text-xs font-extrabold inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-all shrink-0 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+          className={`min-h-11 px-3 py-2 rounded-[14px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] hover:border-[#0d9488] text-[var(--color-text)] dark:text-[#F8FAFC] text-xs font-extrabold inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-[transform,box-shadow,background-color,border-color,color,opacity] shrink-0 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
         >
           <span className="text-xs leading-none">{isEn ? '←' : '→'}</span>
           <span className="leading-none">{backLabel || (isEn ? 'Back' : 'رجوع')}</span>
@@ -925,7 +927,7 @@ export const FullScreenNavigationLoader: React.FC<FullScreenNavigationLoaderProp
       role="status"
       aria-live="polite"
       aria-busy={!fadingOut}
-      className={`fixed inset-0 z-[80] flex min-h-dvh w-full items-center justify-center overflow-hidden px-6 py-10 transition-all duration-300 ease-out ${fadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+      className={`fixed inset-0 z-[80] flex min-h-dvh w-full items-center justify-center overflow-hidden px-6 py-10 transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-out ${fadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
       style={{
         background: 'linear-gradient(145deg, var(--color-surface) 0%, var(--color-control-muted) 52%, var(--color-surface) 100%)',
         backdropFilter: 'blur(16px)',
@@ -1128,7 +1130,7 @@ export const FriendlyEmptyState: React.FC<FriendlyEmptyStateProps> = ({
     <div
       id={id}
       data-testid="friendly-empty-state"
-      className={`soft-card-surface rounded-[22px] border border-dashed ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3.5 shadow-2xs animate-page-enter motion-reduce:animate-none transition-all duration-300 ease-in-out motion-reduce:transition-none`}
+      className={`soft-card-surface rounded-[22px] border border-dashed ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3.5 shadow-2xs animate-page-enter motion-reduce:animate-none transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-in-out motion-reduce:transition-none`}
     >
       {presence === 'none' ? (
         <div className="relative flex items-center justify-center">
@@ -1263,7 +1265,7 @@ export const CollapsibleSectionCard: React.FC<CollapsibleSectionCardProps> = ({
       id={id}
       data-collapsible-section="true"
       data-expanded={isExpanded ? 'true' : 'false'}
-      className={`soft-card-surface rounded-[22px] border shadow-sm transition-all duration-300 ease-in-out overflow-hidden bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] ${cardToneClasses} ${className}`}
+      className={`soft-card-surface rounded-[22px] border shadow-sm transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-in-out overflow-hidden bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] ${cardToneClasses} ${className}`}
     >
       <div className={`w-full min-h-11 p-4 sm:p-5 flex items-center justify-between gap-2.5 select-none hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors duration-300 ease-in-out motion-reduce:transition-none ${headerClassName}`}>
         <h3 className="min-w-0 flex-1">
@@ -1371,7 +1373,7 @@ export const GlobalToastSnackbar: React.FC<GlobalToastSnackbarProps> = ({
           onBlur={() => { closeFocusedRef.current = false; }}
           onClick={onClose}
           aria-label={isEn ? 'Dismiss notification' : 'إغلاق التنبيه'}
-          className={`-my-2 -me-2 w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/15 hover:bg-white/25 text-white text-base font-bold flex items-center justify-center shrink-0 transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+          className={`-my-2 -me-2 w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/15 hover:bg-white/25 text-white text-base font-bold flex items-center justify-center shrink-0 transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING}`}
         >
           ×
         </button>
@@ -1464,7 +1466,11 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
   const metaDetailsId = `nk-card-meta-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const isDark = darkMode !== undefined ? darkMode : domDark;
   const toneClasses = PASTEL_CARD_TONES[tone] || PASTEL_CARD_TONES.teal;
-  const safeCustomImageUrl = customImageUrl && (/^https:\/\//i.test(customImageUrl) || /^\/(?!\/)/.test(customImageUrl)) ? customImageUrl : undefined;
+  const safeCustomImageUrl =
+    safeHttpsUrl(customImageUrl) ??
+    (customImageUrl && /^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/.test(customImageUrl) && !customImageUrl.includes('..')
+      ? customImageUrl
+      : undefined);
   const resolvedStockUrl = safeCustomImageUrl || getProductUnsplashImageUrl(categoryKey, itemIdOrIndex);
   const bgSpec = getCardBackgroundSpec(categoryKey, isDark, resolvedStockUrl);
 
@@ -1473,7 +1479,7 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
       id={id}
       data-testid={testId}
       data-master-card="true"
-      className={`rounded-[22px] border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md motion-safe:hover:scale-[1.005] motion-safe:active:scale-[0.99] transition-all motion-reduce:transition-none group ${className}`}
+      className={`rounded-[22px] border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md motion-safe:hover:scale-[1.005] motion-safe:active:scale-[0.99] transition-[transform,box-shadow,background-color,border-color,color,opacity] motion-reduce:transition-none group ${className}`}
     >
       <div className="space-y-1.5" data-card-layer="1-core">
         {/* Structured Top Image Thumbnail */}
@@ -1495,6 +1501,8 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
             alt="" aria-hidden="true"
             loading="lazy"
             decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={false}
             onError={(e) => {
               const target = e.currentTarget;
               // مرة واحدة بس: لو البديل المحلي وقع هو كمان، ما نلفش في حلقة أخطاء.
@@ -2165,7 +2173,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                 aria-pressed={isSelected}
                 data-testid={`mood-option-${opt.id}`}
                 onClick={() => handleChooseMood(opt)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-[14px] text-xs sm:text-sm font-extrabold border transition-all inline-flex items-center gap-1.5 whitespace-normal break-words leading-snug cursor-pointer ${NEKBAAR_FOCUS_RING} ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-[14px] text-xs sm:text-sm font-extrabold border transition-[transform,box-shadow,background-color,border-color,color,opacity] inline-flex items-center gap-1.5 whitespace-normal break-words leading-snug cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                   isSelected
                     ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-2xs'
                     : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#FF8C61]'
@@ -2213,7 +2221,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
               <div
                 key={member.id}
                 data-testid={`diagnostic-card-${member.id}`}
-                className={`rounded-[20px] border-2 p-4 flex flex-col justify-between gap-3.5 transition-all ${
+                className={`rounded-[20px] border-2 p-4 flex flex-col justify-between gap-3.5 transition-[transform,box-shadow,background-color,border-color,color,opacity] ${
                   isHighlighted
                     ? `${memberAccentBorder} shadow-xs`
                     : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/25 dark:bg-[#0B131A]/60'
@@ -2271,7 +2279,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                                     isEn ? opt.textEn : opt.textAr
                                   );
                                 }}
-                                className={`flex-1 min-w-[92px] min-h-[44px] px-3 py-2 rounded-[14px] text-xs sm:text-sm font-extrabold border transition-all inline-flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-snug cursor-pointer ${NEKBAAR_FOCUS_RING} ${
+                                className={`flex-1 min-w-[92px] min-h-[44px] px-3 py-2 rounded-[14px] text-xs sm:text-sm font-extrabold border transition-[transform,box-shadow,background-color,border-color,color,opacity] inline-flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-snug cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                                   isPicked
                                     ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-2xs'
                                     : 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#FF8C61]'
@@ -2449,7 +2457,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                     data-testid={`diagnostic-member-pill-${m.id}`}
                     aria-pressed={isFocused}
                     onClick={() => setActiveMemberTab(m.id)}
-                    className={`min-h-11 px-2.5 py-1.5 rounded-[14px] border text-start transition-all flex items-center justify-between gap-1.5 cursor-pointer ${NEKBAAR_FOCUS_RING} ${
+                    className={`min-h-11 px-2.5 py-1.5 rounded-[14px] border text-start transition-[transform,box-shadow,background-color,border-color,color,opacity] flex items-center justify-between gap-1.5 cursor-pointer ${NEKBAAR_FOCUS_RING} ${
                       isFocused
                         ? 'border-[#0d9488] bg-teal-500/12 text-[var(--color-text)] dark:text-[#F8FAFC] shadow-2xs'
                         : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] hover:border-[#0d9488]/60'
@@ -2515,7 +2523,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                       null
                     );
                   }}
-                  className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[14px] bg-[#0f766e] hover:bg-[#115e59] text-white text-xs sm:text-sm font-black shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 inline-flex items-center justify-center gap-2 disabled:opacity-70 ${NEKBAAR_FOCUS_RING}`}
+                  className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[14px] bg-[#0f766e] hover:bg-[#115e59] text-white text-xs sm:text-sm font-black shadow-xs transition-[transform,box-shadow,background-color,border-color,color,opacity] active:scale-95 cursor-pointer shrink-0 inline-flex items-center justify-center gap-2 disabled:opacity-70 ${NEKBAAR_FOCUS_RING}`}
                 >
                   <span aria-hidden="true">＋</span>
                   <span className="leading-snug">

@@ -62,6 +62,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = React.memo(({
           onClick={() => onNavigate('home')}
           aria-current={activePage === 'home' ? 'page' : undefined}
           aria-label={isEn ? 'Nekbaar — Home' : 'نكبر — الرئيسية'}
+          title={isEn ? 'Back to Home' : 'الرجوع للرئيسية'}
           className={`flex min-h-11 min-w-0 w-full items-center gap-2 rounded-[14px] text-start group cursor-pointer ${NEKBAAR_FOCUS_RING}`}
         >
           <div className={`w-9 h-9 rounded-[14px] bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white flex items-center justify-center shadow-2xs transition-transform motion-reduce:transition-none motion-reduce:group-hover:scale-100 shrink-0 ${motionEnabled ? 'group-hover:scale-105' : ''}`}>
@@ -115,6 +116,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = React.memo(({
                 : 'الإشعارات'
             }
             aria-current={activePage === 'notifications' ? 'page' : undefined}
+            title={isEn ? 'Family alerts and parent support' : 'تنبيهات الأسرة ورسائل دعم الأب والأم'}
             className={`relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[14px] border flex items-center justify-center transition-[border-color,background-color,transform] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer ${motionEnabled ? 'active:scale-95' : ''} ${NEKBAAR_FOCUS_RING} ${
               activePage === 'notifications'
                 ? 'border-[#0d9488] bg-[#0d9488]/12'
@@ -142,7 +144,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = React.memo(({
             aria-haspopup="dialog"
             aria-expanded={isProfileDrawerOpen}
             aria-controls="master-control-slidebar"
-            aria-label={isEn ? 'Open navigation menu' : 'فتح القائمة الجانبية'}
+            aria-label={isEn ? 'Open menu — family account, quick settings and navigation' : 'فتح القائمة — حساب الأسرة والإعدادات السريعة والتنقل'}
+            title={isEn ? 'Account, quick settings and navigation' : 'الحساب والإعدادات السريعة والتنقل'}
             className={`nekbaar-header-menu-btn relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-[14px] ${NEKBAAR_FOCUS_RING} border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] shadow-2xs transition-[border-color,background-color,transform] hover:border-[#0d9488] ${motionEnabled ? 'active:scale-95' : ''} motion-reduce:transition-none motion-reduce:active:scale-100 dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC]`}
           >
             <span className="flex flex-col items-center justify-center gap-[3px] w-3.5" aria-hidden="true">

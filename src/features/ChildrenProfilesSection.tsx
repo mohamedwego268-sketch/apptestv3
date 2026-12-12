@@ -56,13 +56,16 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
   // نجمة اليوم بعدّ واحد لكل الأطفال، مش مسح مهام كامل لكل بطاقة.
   // مفتاح اليوم في الاعتماد: بعد نص الليل النجمة ما تفضلش بتاعة إمبارح.
   const todayISO = dateLocalISO(new Date());
-  const doneTodayByKid = useMemo(() => {
-    const counts = new Map<number, number>();
+  // كأب داخل بسرعة: عايز أعرف «لسه إيه النهاردة؟» من غير ما أفتح كل بطاقة.
+  // بنعدّ المجدول والمنجز الحقيقيين للنهاردة بس، من غير أي تقدير.
+  const todayByKid = useMemo(() => {
+    const counts = new Map<number, { scheduled: number; done: number }>();
     for (const task of state.tasks) {
-      if (task.kidId == null) continue;
-      if (isTaskScheduledForDate(task, todayISO) && isTaskCompletedOnDate(task, todayISO)) {
-        counts.set(Number(task.kidId), (counts.get(Number(task.kidId)) || 0) + 1);
-      }
+      if (task.kidId == null || !isTaskScheduledForDate(task, todayISO)) continue;
+      const entry = counts.get(Number(task.kidId)) || { scheduled: 0, done: 0 };
+      entry.scheduled += 1;
+      if (isTaskCompletedOnDate(task, todayISO)) entry.done += 1;
+      counts.set(Number(task.kidId), entry);
     }
     return counts;
   }, [state.tasks, todayISO]);
@@ -143,7 +146,14 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
 
             // نجمة اليوم بإنجاز النهاردة الحقيقي بس: مهمة مجدولة النهاردة
             // وخلصت النهاردة، مش done قديم شايل من يوم فات.
-            const kidDoneTasksCount = doneTodayByKid.get(kid.id) || 0;
+            const kidToday = todayByKid.get(kid.id) || { scheduled: 0, done: 0 };
+            const kidDoneTasksCount = kidToday.done;
+            const kidRemainingToday = Math.max(0, kidToday.scheduled - kidToday.done);
+            const todayNextStep = kidToday.scheduled === 0
+              ? (isEn ? 'No tasks scheduled today' : 'مفيش مهام مجدولة النهاردة')
+              : kidRemainingToday === 0
+                ? (isEn ? `All ${kidToday.scheduled} of today’s tasks are done 🎉` : `خلصت مهام النهاردة كلها (${kidToday.scheduled}) 🎉`)
+                : (isEn ? `${kidRemainingToday} of ${kidToday.scheduled} tasks left today` : `لسه ${kidRemainingToday} من ${kidToday.scheduled} مهمة النهاردة`);
             const safeHeightCm = nourFormatGrowthMeasurement(kid.growthHeightCm, 'heightCm');
             const safeWeightKg = nourFormatGrowthMeasurement(kid.growthWeightKg, 'weightKg');
 
@@ -185,10 +195,14 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                 bodyContent={
                   <details className="group">
                     <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-1 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]">
-                      <span>{isEn ? 'More about them' : 'تفاصيل أكتر'}</span>
+                      <span>{isEn ? 'More about them' : 'تفاصيل أكتر'} · {todayNextStep}</span>
                       <span className="transition-transform motion-reduce:transition-none group-open:rotate-180" aria-hidden="true">⌄</span>
                     </summary>
                     <div className="space-y-3 pt-1">
+                    <p role="status" className="rounded-xl border border-[#0d9488]/25 bg-[#e6f4f1] dark:border-[#0d9488]/35 dark:bg-[#142430] px-3 py-2 text-xs font-extrabold leading-relaxed text-[#134e4a] dark:text-[#99f6e4]">
+                      {isEn ? 'Next step today: ' : 'خطوة النهاردة: '}{todayNextStep}
+                      {kidToday.scheduled === 0 && (isEn ? ' — add one from the routine when you are ready.' : ' — زوّدوا واحدة من الروتين وقت ما تحبوا.')}
+                    </p>
                     {/* Dedicated Color Identity Selector */}
                     <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">

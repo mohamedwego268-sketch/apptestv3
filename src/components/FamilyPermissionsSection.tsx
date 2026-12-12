@@ -808,6 +808,11 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             <p className="text-[11px] font-semibold text-[var(--color-muted)] mt-1">
               {isEn ? 'Welcome in — each person only sees what belongs to them.' : 'أهلاً بيكم — كل فرد هيشوف اللي يخصّه بس، على مهلكم خطوة خطوة.'}
             </p>
+            <p role="status" className="mt-2 rounded-xl border border-teal-200 bg-white/80 dark:border-[#1E3646] dark:bg-[#101D26] px-3 py-2 text-[11px] font-extrabold leading-5 text-teal-950 dark:text-[#99f6e4]">
+              {isEn
+                ? 'Your next steps: 1) check your own account below, 2) pick the invitee’s role, 3) review their access before sending. This preview code grants no real access by itself — nobody joins for real until a parent approves the actual invitation.'
+                : 'خطوتكم الجاية: ١) راجعوا حسابكم تحت، ٢) اختاروا صفة المدعو، ٣) راجعوا صلاحياته قبل الإرسال. كود المعاينة ده لوحده مش بيدّي صلاحية حقيقية — محدش بينضم فعليًا غير بموافقة ولي الأمر على الدعوة الحقيقية.'}
+            </p>
           </div>
 
           <div className="flex items-center gap-1 bg-[var(--color-control-muted)] p-0.5 rounded-lg border border-slate-200/70 dark:border-[#1E3646]">

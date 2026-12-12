@@ -101,6 +101,19 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
   })();
+  // كأب: التاريخ لوحده مش كفاية، عايز «لمين؟ وإمتى بالنسبة لليوم؟» في سطر واحد.
+  const nextEventWho = nextEvent?.childId
+    ? (kidMap[String(nextEvent.childId)] ? locText(kidMap[String(nextEvent.childId)].name, lang) : (isEn ? 'Child not in the list' : 'طفل مش في القائمة'))
+    : (isEn ? 'Whole family' : 'الأسرة كلها');
+  const nextEventWhen = (() => {
+    if (!nextEvent || !nourIsRealDateKey(nextEvent.date)) return '';
+    const dayMs = 24 * 60 * 60 * 1000;
+    const diff = Math.round((Date.parse(`${nextEvent.date}T00:00:00Z`) - Date.parse(`${todayISO}T00:00:00Z`)) / dayMs);
+    if (!Number.isFinite(diff) || diff < 0) return '';
+    if (diff === 0) return isEn ? 'today' : 'النهاردة';
+    if (diff === 1) return isEn ? 'tomorrow' : 'بكرة';
+    return isEn ? `in ${diff} days` : `بعد ${diff} يوم`;
+  })();
   const rangePressed = {
     today: eventFrom === todayISO && eventTo === todayISO,
     next7: eventFrom === todayISO && eventTo === plus7ISO,
@@ -128,8 +141,8 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
               {todayFormattedCombined}
               {nextEvent
                 ? isEn
-                  ? ` · Next: ${locText(nextEvent.title, lang)} · ${nextEvent.date}${nextEvent.time ? ` · ${locText(nextEvent.time, lang)}` : ''}`
-                  : ` · أقرب موعد: ${locText(nextEvent.title, lang)} · ${nextEvent.date}${nextEvent.time ? ` · ${locText(nextEvent.time, lang)}` : ''}`
+                  ? ` · Next: ${locText(nextEvent.title, lang)} · ${nextEventWho}${nextEventWhen ? ` · ${nextEventWhen}` : ''} · ${nextEvent.date}${nextEvent.time ? ` · ${locText(nextEvent.time, lang)}` : ''}`
+                  : ` · أقرب موعد: ${locText(nextEvent.title, lang)} · ${nextEventWho}${nextEventWhen ? ` · ${nextEventWhen}` : ''} · ${nextEvent.date}${nextEvent.time ? ` · ${locText(nextEvent.time, lang)}` : ''}`
                 : ''}
             </p>
           </div>

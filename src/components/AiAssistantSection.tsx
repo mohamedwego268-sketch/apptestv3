@@ -9,6 +9,7 @@ import {
 import { PrimaryCtaButton } from './DesignSystem';
 import {
   NekbaarAgentAvatar,
+  NekbaarAgentDuo,
   NekbaarAgentMoment,
   NekbaarAgentMood,
   NekbaarAgentProfile,
@@ -19,6 +20,8 @@ import {
   NekbaarAgentRole,
   NekbaarAgentTopic,
   generateLocalReply,
+  nekbaarFirstName,
+  shouldHideUserBubble,
 } from '../services/nekbaarAgent';
 
 /** توافق مع الاستدعاءات الحالية في App/المودالز — بيتحول لموضوع بداية. */
@@ -62,6 +65,10 @@ const QUICK_CHIPS: Record<NekbaarAgentRole, Array<{ topic: NekbaarAgentTopic; ar
     { topic: 'health', ar: '🩺 صحة عامة', en: '🩺 General wellbeing' },
     { topic: 'store', ar: '🛒 إعادة طلب من المتجر', en: '🛒 Store reorder list' },
     { topic: 'food', ar: '🍱 أكل ولانش بوكس', en: '🍱 Food & lunchbox' },
+    { topic: 'learning', ar: '🎨 تعلم باللعب', en: '🎨 Learning through play' },
+    { topic: 'potty', ar: '🚽 تدريب الحمام', en: '🚽 Potty training' },
+    { topic: 'weaning', ar: '🍼 فطام تدريجي', en: '🍼 Gentle weaning' },
+    { topic: 'speech', ar: '💬 كلام ونطق', en: '💬 Speech & words' },
   ],
   father: [
     { topic: 'today', ar: '💛 النهاردة محتاج إيه؟', en: '💛 What does today need?' },
@@ -69,6 +76,9 @@ const QUICK_CHIPS: Record<NekbaarAgentRole, Array<{ topic: NekbaarAgentTopic; ar
     { topic: 'routine', ar: '🌙 روتين المساء', en: '🌙 Evening routine' },
     { topic: 'behavior', ar: '💛 تهدئة العصبية والعناد', en: '💛 Calming big feelings' },
     { topic: 'store', ar: '🛒 إيه ناقص للبيت؟', en: "🛒 What's running low?" },
+    { topic: 'learning', ar: '🎨 تعلم باللعب', en: '🎨 Learning through play' },
+    { topic: 'speech', ar: '💬 كلام ونطق', en: '💬 Speech & words' },
+    { topic: 'potty', ar: '🚽 تدريب الحمام', en: '🚽 Potty training' },
   ],
   child: [
     { topic: 'story', ar: '🌙 احكيلي قصة', en: '🌙 Tell me a story' },
@@ -108,6 +118,7 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
       kid?.id ?? null,
       kid?.name ?? null,
       kid?.birth ?? null,
+      kid?.gender ?? null,
       kid?.interests ?? null,
     ]);
   const identitySignature = identitySignatureFor(selectedKid);
@@ -119,11 +130,15 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
   ) => ({
     role: forRole,
     language: (isEn ? 'en' : 'ar') as 'ar' | 'en',
-    parentName: displayParentName,
-    childName: kid ? locText(kid.name, language) : displayKidName,
+    parentName: nekbaarFirstName(displayParentName) || displayParentName,
+    childName: (kid ? nekbaarFirstName(locText(kid.name, language)) : undefined) || displayKidName,
     // العمر والاهتمامات من نفس الطفل اللي الاسم منه — مش من اختيار قديم.
     childAgeLabel: kid ? calculateChildAge(kid.birth, language).label : undefined,
     childInterests: kid ? locText(kid.interests, language) : undefined,
+    // جنس/عمر الطفل المختار نفسه لضبط الضمائر والفئة العمرية بس —
+    // لا عنوان ولا مدرسة ولا ملاحظات صحية بتعدي للوكيل أصلًا.
+    childGender: kid?.gender,
+    childAgeYears: kid ? calculateChildAge(kid.birth, language).years : undefined,
   });
 
   const nextIdRef = useRef(1);
@@ -139,7 +154,9 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
     kid: ChildProfile | undefined = selectedKid,
     withStep = false,
   ): ChatMessage => {
-    const kidName = kid ? locText(kid.name, language) : displayKidName;
+    // الاسم الأول بس في الترحيب — الاسم الكامل ما يظهرش في الفقاعات.
+    const kidName = (kid ? nekbaarFirstName(locText(kid.name, language)) : undefined)
+      || nekbaarFirstName(displayKidName) || displayKidName;
     const reply = withStep
       ? generateLocalReply({
           message: '',
@@ -337,7 +354,8 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
     const userId = nextId();
     const agentId = nextId();
     // ما نعيدش عرض أسرار/بيانات حساسة في فقاعة المستخدم؛ الرد بيشرح السبب بهدوء.
-    const hideUserText = reply.safety === 'privacy' || reply.safety === 'sensitive-child';
+    // عنوان/مدرسة الأهل بيتخفوا كمان حتى لو الرد نفسه عادي.
+    const hideUserText = shouldHideUserBubble(text, reply);
     setMessages((prev) => [
       ...prev.slice(-59),
       {
@@ -395,6 +413,9 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
               بتتكلم، فوش الهيدر بيختفي (بنفس مكانه) لحد ما تخلص. */}
           {mood === 'thinking' || mood === 'celebrate' ? (
             <span aria-hidden="true" className="h-16 w-16 shrink-0" />
+          ) : role === null ? (
+            /* أول انطباع: الشخصيتين معًا لحد ما اللي بيكلمنا يختار دوره بنفسه */
+            <NekbaarAgentDuo size={64} mood={mood} lively={mood === 'welcome'} data-testid="ai-welcome-duo" />
           ) : (
             <NekbaarAgentAvatar
               size={64}
@@ -409,6 +430,13 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
             <p className="text-base sm:text-lg font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
               {isEn ? 'Nekbaar Helper 💛' : 'مساعد نكبر 💛'}
             </p>
+            {role === null && (
+              <p className="mt-0.5 text-xs font-semibold leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">
+                {isEn
+                  ? 'One small step for your child’s day — routine, play, food or sleep, without the clutter.'
+                  : 'خطوة صغيرة واحدة ليوم طفلكم — روتين أو لعب أو أكل أو نوم، من غير زحمة.'}
+              </p>
+            )}
             {/* إفصاح واحد ثابت — الترحيب بيقول الباقي، فمفيش تكرار. */}
             <p role="note" className="mt-0.5 text-xs font-bold leading-relaxed text-[#0f766e] dark:text-[#2DD4BF]">
               {isEn
@@ -450,16 +478,20 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
                   data-testid={`ai-role-${r.id}`}
                   onClick={() => chooseRole(r.id)}
                   onKeyDown={(event) => onRoleKeyDown(event, index)}
-                  className={`min-h-[44px] flex-1 rounded-full border px-2 py-2 text-xs sm:text-sm font-black transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] ${
+                  className={`min-h-[44px] flex-1 rounded-full border px-2 py-1.5 text-xs sm:text-sm font-black transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] ${
                     selected
-                      ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                      ? r.id === 'mother'
+                        ? 'bg-[#c2512c] text-white border-[#c2512c]'
+                        : 'bg-[#0f766e] text-white border-[#0f766e]'
                       : role === null
                         ? 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-dashed border-[#0d9488] hover:border-[#0f766e]'
                         : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646] hover:border-[#0d9488]'
                   }`}
                 >
-                  <span aria-hidden="true">{r.emoji} </span>
-                  {isEn ? r.en : r.ar}
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <NekbaarAgentAvatar size={26} profile={r.id} mood={selected ? 'welcome' : 'idle'} />
+                    <span>{isEn ? r.en : r.ar}</span>
+                  </span>
                 </button>
               );
             })}
@@ -615,7 +647,7 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(
               placeholder={
                 role === 'child'
                   ? isEn ? 'Ask for a story or a game… 🎈' : 'اطلب قصة أو لعبة… 🎈'
-                  : isEn ? `Ask about ${displayKidName}'s day…` : role === 'mother' ? `اسألي عن يوم ${displayKidName}…` : `اسأل عن يوم ${displayKidName}…`
+                  : isEn ? `Ask about ${nekbaarFirstName(displayKidName) || displayKidName}'s day…` : role === 'mother' ? `اسألي عن يوم ${nekbaarFirstName(displayKidName) || displayKidName}…` : `اسأل عن يوم ${nekbaarFirstName(displayKidName) || displayKidName}…`
               }
               className="flex-1 min-w-0 min-h-[48px] rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-4 py-2.5 text-base sm:text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488] focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
             />

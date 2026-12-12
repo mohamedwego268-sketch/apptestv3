@@ -451,7 +451,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
             className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
           />
           <span>
-            {isEn ? 'Play on this screen' : 'اللعب شغال على الشاشة دي'}
+            {isEn ? 'Parent approved: play on this screen' : 'موافقة ولي الأمر: اللعب شغال هنا'}
           </span>
         </label>
         <button
@@ -549,6 +549,14 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
         })}
       </div>
 
+      {kids.length === 0 && parentApprovedSession && (
+        <p role="status" className="rounded-2xl border border-[#0d9488]/30 bg-[#eaf5f3] dark:border-[#0d9488]/35 dark:bg-[#10222b] px-3.5 py-2.5 text-xs font-extrabold leading-relaxed text-[#134e4a] dark:text-[#99f6e4]">
+          {isEn
+            ? 'No child profile yet — play here is just for trying, and nothing is credited to a child. Add a profile from the children section when you are ready.'
+            : 'لسه مفيش ملف طفل — اللعب هنا للتجربة بس، ومفيش إنجاز هيتنسب لطفل. زوّدوا ملف من قسم الأطفال وقت ما تحبوا.'}
+        </p>
+      )}
+
       {!parentApprovedSession ? (
         <NekbaarAgentMoment
           kind="welcome"
@@ -591,6 +599,9 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   ? `Bravo ${activeKidName || 'champ'}! Matched all 6 pairs in ${moves} moves!`
                   : `أحسنت يا ${activeKidName || 'بطل'}! أتممت مطابقة جميع البطاقات في ${moves} محاولة!`
               }
+              detail={isEn ? 'Next: play again, or pick another game above.' : 'الخطوة الجاية: العبوا تاني، أو اختاروا لعبة تانية من فوق.'}
+              actionLabel={isEn ? 'Play again' : 'العبوا تاني'}
+              onAction={handleResetMemoryGame}
             />
           )}
 
@@ -843,6 +854,9 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   ? `Wonderful job ${activeKidName || 'champ'}! You solved the picture puzzle!`
                   : `رائع جدًا يا ${activeKidName || 'بطل'}! ركّبت لوحة الطبيعة بالترتيب الصحيح!`
               }
+              detail={isEn ? 'Next: shuffle for a new round, or pick another game above.' : 'الخطوة الجاية: بعثروا لجولة جديدة، أو اختاروا لعبة تانية من فوق.'}
+              actionLabel={isEn ? 'Shuffle again' : 'بعثروا تاني'}
+              onAction={handleShufflePuzzle}
             />
           )}
 

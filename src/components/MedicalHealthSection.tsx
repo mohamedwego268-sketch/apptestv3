@@ -527,6 +527,12 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
               onAction={() => { setActiveTab('doctors'); focusSection(); }}
             />
           ) : (
+          <>
+          <p className="text-[12px] font-bold leading-relaxed text-[var(--color-muted)]" role="note">
+            {isEn
+              ? '🔒 Before adding sensitive details, check who can see them in family permissions. Only record what you are comfortable sharing there.'
+              : '🔒 قبل ما تضيفوا تفاصيل حساسة، راجعوا مين يقدر يشوفها من صلاحيات الأسرة، وسجّلوا بس اللي مرتاحين لمشاركته هناك.'}
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {visibleKids.map((kid) => {
               const age = calculateChildAge(kid.birth, language);
@@ -607,6 +613,7 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
               );
             })}
           </div>
+          </>
           )}
           {kidWindow.hidden > 0 && (
             <button
@@ -907,7 +914,7 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
               </div>
               <div className="min-w-0">
                 <label htmlFor="booking-time" className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
-                  {isEn ? 'Time' : 'الوقت'}
+                  {isEn ? 'Time (optional)' : 'الوقت (اختياري)'}
                 </label>
                 <input
                   id="booking-time"
@@ -921,7 +928,7 @@ export const MedicalHealthSection: React.FC<MedicalHealthSectionProps> = ({
 
             <div>
               <label htmlFor="booking-note" className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
-                {isEn ? 'Note for the doctor (optional)' : 'ملاحظة للطبيب (اختياري)'}
+                {isEn ? 'A note for yourselves (optional — not sent to the doctor)' : 'ملاحظة ليكم (اختياري — مش بتتبعت للطبيب)'}
               </label>
               <textarea
                 id="booking-note"

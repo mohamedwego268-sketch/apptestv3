@@ -16,6 +16,7 @@ import {
   locText,
   MAX_IMPORTED_FAMILY_JSON_CHARS,
   ParentProfileThemeSpec,
+  resolveCityRegionId,
 } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
 import { t } from '../domain/i18n';
@@ -25,6 +26,11 @@ import { SectionToolsDrawer } from '../components/SectionToolsDrawer';
 
 export interface ProfileSettingsSectionProps {
   state: FamilySpaceState;
+  /** بلد/مدينة/عملة العرض لولي الأمر النشط (من ملفه) — للعرض في الترويسة بس،
+   *  وإعدادات دولة خدمة الأسرة تحت بتفضل من state زي ما هي. */
+  displayCountry?: CountryCode;
+  displayCity?: string;
+  displayCurrency?: CurrencyCode;
   parentProfileSpec: ParentProfileThemeSpec;
   unreadNotifCount: number;
   showInnerSettings: boolean;
@@ -65,6 +71,9 @@ export interface ProfileSettingsSectionProps {
 
 export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
   state,
+  displayCountry,
+  displayCity,
+  displayCurrency,
   parentProfileSpec,
   unreadNotifCount,
   showInnerSettings,
@@ -161,6 +170,9 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
 
   const [dismissedCurrencySuggestion, setDismissedCurrencySuggestion] = useState<string | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  // تصدير النسخة الاحتياطية مشاركة لملف فيه بيانات الأسرة، فمش بيحصل
+  // بضغطة عابرة: خطوة تأكيد بتقول إيه اللي هيطلع وإزاي يتحفظ بأمان.
+  const [exportConfirmSource, setExportConfirmSource] = useState<'drawer' | 'backup' | null>(null);
   const actionGuardRef = useRef<Record<string, number>>({});
   const onceBriefly = (key: string, ms = 900) => {
     const now = Date.now();
@@ -208,6 +220,61 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
     }
   };
 
+  const generalSettingsDirty =
+    settingsParentName.trim() !== (state.parentName || '').trim() ||
+    settingsRole !== state.role ||
+    settingsLanguage !== state.language ||
+    settingsCalendarMode !== state.calendarMode;
+
+  const closeExportConfirmation = (source: 'drawer' | 'backup') => {
+    setExportConfirmSource(null);
+    window.requestAnimationFrame(() => {
+      const trigger = source === 'drawer'
+        ? document.querySelector<HTMLElement>('[data-testid="section-tool-chip-export-backup"]')
+        : document.getElementById('settings-export-backup-btn');
+      trigger?.focus({ preventScroll: true });
+    });
+  };
+
+  const renderExportConfirmation = (source: 'drawer' | 'backup') => (
+    <div
+      data-testid={`settings-export-confirm-${source}`}
+      role="group"
+      aria-labelledby={`settings-export-confirm-title-${source}`}
+      className="rounded-2xl border border-amber-300 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/25 px-3.5 py-3 space-y-2.5"
+    >
+      <p id={`settings-export-confirm-title-${source}`} className="text-xs font-extrabold text-[var(--color-text)]">
+        {lang === 'en' ? 'Before you export: this file holds family data' : 'قبل التصدير: الملف ده فيه بيانات الأسرة'}
+      </p>
+      <p className="text-[11px] font-semibold leading-5 text-[var(--color-muted)]">
+        {lang === 'en'
+          ? 'It can include children, family members and routines. Keep it private — do not share it publicly or in group chats. If another parent needs it, send it directly and only to them.'
+          : 'ممكن يشمل الأطفال وأفراد الأسرة والروتين. خلّوه خاص، ومش للمشاركة العامة ولا جروبات المحادثة. ولو ولي الأمر التاني محتاجه، يتبعت له مباشرة وليه بس.'}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          autoFocus
+          onClick={() => closeExportConfirmation(source)}
+          className={`min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] text-xs font-extrabold text-[var(--color-text)] cursor-pointer ${NEKBAAR_ACCESSIBILITY_CLASSES.focusRing}`}
+        >
+          {lang === 'en' ? 'Not now' : 'مش دلوقتي'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (!onceBriefly('export')) return;
+            setExportConfirmSource(null);
+            onExportJson();
+          }}
+          className={`min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-xs font-extrabold text-white cursor-pointer ${NEKBAAR_MOTION_CLASSES.press} ${NEKBAAR_ACCESSIBILITY_CLASSES.focusRing}`}
+        >
+          {lang === 'en' ? 'I understand — export privately' : 'فاهمين — صدّروا النسخة بخصوصية'}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <section className="space-y-2.5" aria-label={lang === 'en' ? 'Profile & Settings' : 'حساب الأسرة والإعدادات'}>
       {/* Compact Profile Hero Warm Image Card for Unified Family Space */}
@@ -236,12 +303,12 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
               <h2 className="image-card-title text-sm font-extrabold mt-0.5 leading-snug">
                 {lang === 'en' ? parentProfileSpec.greetingEn : parentProfileSpec.greetingAr}
               </h2>
-              <div className="image-card-subtitle text-[11px] font-bold tabular-nums leading-tight">
-                {getCountryMetadata(state.country).flag}{' '}
+              <div className="image-card-subtitle text-[11px] font-bold tabular-nums leading-tight" data-testid="profile-display-location">
+                {getCountryMetadata(displayCountry ?? state.country).flag}{' '}
                 {lang === 'en'
-                  ? getCountryMetadata(state.country).nameEn
-                  : getCountryMetadata(state.country).nameAr}{' '}
-                · {locText(state.city || getDefaultCityForCountry(state.country), lang)} · {state.currency}
+                  ? getCountryMetadata(displayCountry ?? state.country).nameEn
+                  : getCountryMetadata(displayCountry ?? state.country).nameAr}{' '}
+                · {locText(displayCity || state.city || getDefaultCityForCountry(displayCountry ?? state.country), lang)} · {displayCurrency ?? state.currency}
               </div>
             </div>
           </div>
@@ -260,15 +327,39 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
         sectionId="settings"
         titleAr="أدوات الإعدادات"
         titleEn="Settings tools"
+        subtitleAr="مظهر وراحة وخصوصية واختصارات سريعة"
+        subtitleEn="Appearance, comfort, privacy & shortcuts"
         badgeCount={unreadNotifCount}
+        badgeCountLabelAr="إشعارات غير مقروءة"
+        badgeCountLabelEn="unread notifications"
         quickActions={[
           {
             id: 'toggle-inner-settings',
             icon: '⚙️',
-            labelAr: showInnerSettings ? 'إخفاء الإعدادات' : 'إعدادات الحساب',
-            labelEn: showInnerSettings ? 'Hide Settings' : 'App Settings',
+            labelAr: showInnerSettings ? 'إخفاء كل الإعدادات' : 'كل إعدادات الحساب',
+            labelEn: showInnerSettings ? 'Hide All Settings' : 'All App Settings',
             active: showInnerSettings,
             onClick: onToggleShowInnerSettings,
+          },
+          {
+            id: 'country-language',
+            icon: '🌍',
+            labelAr: 'البلد واللغة',
+            labelEn: 'Country & Language',
+            onClick: () => {
+              if (!showInnerSettings) onToggleShowInnerSettings();
+              onShowToast(lang === 'en'
+                ? 'Settings are open below: language is in the first card, country and city in the last one. Changes apply after Save.'
+                : 'فتحنا الإعدادات تحت: اللغة في أول بطاقة، والبلد والمدينة في آخر بطاقة. التغيير بيطبق بعد الحفظ.');
+            },
+          },
+          {
+            id: 'notifications',
+            icon: '🔔',
+            labelAr: 'الإشعارات',
+            labelEn: 'Notifications',
+            badge: unreadNotifCount > 0 ? unreadNotifCount : undefined,
+            onClick: () => onNavigateTo('notifications'),
           },
           {
             id: 'edit-account',
@@ -289,13 +380,14 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
             icon: '💾',
             labelAr: 'تصدير نسخة احتياطية',
             labelEn: 'Export Backup',
-            onClick: () => { if (onceBriefly('export')) onExportJson(); },
+            closeOnSelect: false,
+            onClick: () => setExportConfirmSource('drawer'),
           },
         ]}
       >
         <div className="space-y-2.5">
           <div className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-            {lang === 'en' ? 'Quick Appearance & Language' : 'اختصارات المظهر واللغة'}
+            {lang === 'en' ? 'Quick Appearance & Comfort' : 'اختصارات المظهر والراحة'}
           </div>
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-1.5">
             <button
@@ -369,9 +461,10 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] text-[var(--color-text)]'
               }`}
             >
-              {motionOff ? (lang === 'en' ? 'Motion off' : 'الحركة موقوفة') : (lang === 'en' ? 'Motion on' : 'الحركة شغالة')}
+              {motionOff ? (lang === 'en' ? 'Off — tap to turn on' : 'موقوفة — اضغطوا للتشغيل') : (lang === 'en' ? 'On — tap to stop' : 'شغالة — اضغطوا للإيقاف')}
             </button>
           </div>
+          {exportConfirmSource === 'drawer' && renderExportConfirmation('drawer')}
         </div>
       </SectionToolsDrawer>
 
@@ -421,13 +514,19 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
                     onChange={(e) => onChangeSettingsRole(e.target.value as ParentThemeRole)}
                     className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-base sm:text-sm text-[var(--color-text)]"
                   >
-                    <option value="mom">{lang === 'en' ? 'Mother Mode — Rose' : 'الأم — روز'}</option>
-                    <option value="dad">{lang === 'en' ? 'Father Mode — Aqua' : 'الأب — أكوا'}</option>
+                    <option value="mom">{lang === 'en' ? 'Mother — Coral' : 'الأم — مرجاني'}</option>
+                    <option value="dad">{lang === 'en' ? 'Father — Teal' : 'الأب — تيل'}</option>
                     <option value="high-contrast">
                       {lang === 'en' ? 'High Contrast — Readability' : 'ألوان أوضح — لسهولة القراءة'}
                     </option>
                   </select>
                 </div>
+
+                <p className="text-[11px] font-semibold leading-5 text-[var(--color-muted)]">
+                  {lang === 'en'
+                    ? 'Mom is coral and Dad is teal across Nekbaar. Language and theme changes apply only after you save below.'
+                    : 'الأم مرجانية والأب تيل في نكبر كلها. تغيير اللغة والشكل بيطبق بس بعد الحفظ من تحت.'}
+                </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -462,8 +561,17 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
                   </div>
                 </div>
 
+                {generalSettingsDirty && (
+                  <p role="status" data-testid="settings-general-unsaved-note" className="text-[11px] font-extrabold leading-5 text-amber-700 dark:text-amber-300">
+                    {lang === 'en'
+                      ? 'You have unsaved changes here — tap Save changes to apply the name, theme, language and calendar.'
+                      : 'في تغييرات لسه ما اتحفظتش هنا — اضغطوا «حفظ التغييرات» عشان الاسم والشكل واللغة والتاريخ يتطبقوا.'}
+                  </p>
+                )}
                 <PrimaryCtaButton variant="purple" onClick={() => { if (onceBriefly('save-general')) onSaveGeneralSettings(); }}>
-                  {lang === 'en' ? 'Save Preferences' : 'حفظ التفضيلات'}
+                  {generalSettingsDirty
+                    ? (lang === 'en' ? 'Save Changes' : 'حفظ التغييرات')
+                    : (lang === 'en' ? 'Save Preferences' : 'حفظ التفضيلات')}
                 </PrimaryCtaButton>
               </div>
             </CollapsibleSectionCard>
@@ -483,8 +591,10 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <button
+                      id="settings-export-backup-btn"
                       type="button"
-                      onClick={() => { if (onceBriefly('export')) onExportJson(); }}
+                      aria-expanded={exportConfirmSource === 'backup'}
+                      onClick={() => setExportConfirmSource('backup')}
                       className={`min-h-[44px] px-4 py-2 rounded-2xl text-xs font-extrabold border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] shadow-2xs inline-flex items-center gap-1.5 cursor-pointer ${NEKBAAR_ACCESSIBILITY_CLASSES.focusRing}`}
                     >
                       <SoftFilledIcon id="shield" size={16} />
@@ -513,8 +623,12 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
                     </button>
                   </div>
 
+                  {exportConfirmSource === 'backup' && renderExportConfirmation('backup')}
                   <p id="settings-import-backup-hint" className="text-[11px] font-bold leading-5 text-[var(--color-muted)]">
                     {lang === 'en' ? 'Import accepts a Nekbaar JSON backup up to about 4 MB; larger files are refused before they are read.' : 'الاستيراد بيقبل نسخة نكبر الاحتياطية بصيغة JSON لحد حوالي ٤ ميجا، والملف الأكبر بيترفض قبل ما يتقرأ.'}
+                  </p>
+                  <p data-testid="settings-backup-privacy-note" className="text-[11px] font-bold leading-5 text-[var(--color-muted)]">
+                    {lang === 'en' ? 'An exported backup contains your family data — keep the file somewhere private, like you would a family document.' : 'النسخة المصدّرة فيها بيانات أسرتكم، فخلّوا الملف في مكان خاص زي أي مستند عائلي مهم.'}
                   </p>
                   <div className="pt-3 border-t border-emerald-200/60 flex flex-wrap items-center gap-2">
                     <button
@@ -590,6 +704,18 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
                       );
                     })}
                   </select>
+                  <p data-testid="settings-country-meaning-note" className="mt-1 text-[11px] font-semibold leading-5 text-[var(--color-muted)]">
+                    {lang === 'en'
+                      ? 'This country tunes nearby services, dial code and suggested currency, with only a light local greeting touch — it never changes your interface language or imposes a dialect.'
+                      : 'الدولة دي بتظبط الخدمات القريبة وكود الجوال والعملة المقترحة، ولمسة ترحيب محلية خفيفة بس — مش بتغيّر لغة الواجهة ولا بتفرض لهجة على حد.'}
+                  </p>
+                  {(settingsCountry !== state.country || settingsCity !== resolveCityRegionId(state.country, state.city) || settingsCurrency !== state.currency) && (
+                    <p role="status" data-testid="settings-location-unsaved-note" className="mt-1 text-[11px] font-extrabold leading-5 text-amber-700 dark:text-amber-300">
+                      {lang === 'en'
+                        ? 'You changed the location or currency — it applies only after you save below.'
+                        : 'غيّرتوا الموقع أو العملة، والتغيير مش هيتطبق غير لما تحفظوا من تحت.'}
+                    </p>
+                  )}
                 </div>
 
                 <div>

@@ -42,6 +42,7 @@ import {
 } from '../services/OnboardingFlowController';
 import { ThreeDChildAvatar } from './ThreeDVisuals';
 import {
+  NekbaarAgentDuo,
   NekbaarAgentMoment,
   useNekbaarAgentProfile,
   useNekbaarDialogFocus,
@@ -676,7 +677,9 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
   );
   const [newChildName, setNewChildName] = useState<string>('');
   const [newChildGender, setNewChildGender] = useState<'boy' | 'girl'>('boy');
-  const [newChildBirth, setNewChildBirth] = useState<string>('2022-05-14');
+  // تاريخ الميلاد ما يبقاش جاهز من عندنا: أم مشغولة ممكن تعدّيه بالغلط
+  // فيتسجل عمر مش عمر طفلها. هي تختاره بنفسها.
+  const [newChildBirth, setNewChildBirth] = useState<string>('');
 
   // Step 3: Optional Co-Parent Linking
   const [coParentName, setCoParentName] = useState<string>(
@@ -739,12 +742,25 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       setPhoneVerifiedState(false);
       setAuthSyncedToDb(false);
       setErrorMsg(null);
+      setInvalidField(null);
       setDbSyncWarning(null);
       setCurrentStep(1);
     }
     wasOpenRef.current = isOpen;
   }, [isOpen]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // الحقل اللي محتاج تصليح بعينه: التركيز يروح له والخطأ يبقى مربوط بيه،
+  // بدل رسالة عامة فوق وأم مشغولة تدوّر على الغلطة فين.
+  const [invalidField, setInvalidField] = useState<
+    'fullName' | 'email' | 'password' | 'phone' | 'childName' | 'childBirth' | 'coParentEmail' | null
+  >(null);
+  const flagInvalidField = (field: NonNullable<typeof invalidField>, inputId: string, message: string) => {
+    setInvalidField(field);
+    setErrorMsg(message);
+    if (typeof document !== 'undefined') {
+      window.requestAnimationFrame(() => document.getElementById(inputId)?.focus({ preventScroll: false }));
+    }
+  };
   const [dbSyncWarning, setDbSyncWarning] = useState<string | null>(null);
   const [authSyncedToDb, setAuthSyncedToDb] = useState<boolean>(false);
 
@@ -1274,23 +1290,32 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     const cleanPassword = password;
     const resolvedCity = resolvedSelectedCityId;
 
-    if (!cleanEmail || !cleanPassword || (authMode === 'signup' && (!cleanFullName || !cleanPhone || !country))) {
+    const missingField =
+      authMode === 'signup' && !cleanFullName
+        ? { field: 'fullName' as const, id: 'auth-full-name-input', en: 'Just your name first, then we continue.', ar: 'اسمكم بس الأول، وبعدين نكمّل على مهلنا.' }
+        : !cleanEmail
+        ? { field: 'email' as const, id: 'auth-email-input', en: 'We still need your email to continue.', ar: 'لسه محتاجين البريد الإلكتروني عشان نكمّل.' }
+        : !cleanPassword
+        ? { field: 'password' as const, id: 'auth-password-input', en: 'We still need a password to continue.', ar: 'لسه محتاجين كلمة المرور عشان نكمّل.' }
+        : authMode === 'signup' && !cleanPhone
+        ? { field: 'phone' as const, id: 'auth-phone-input', en: 'We still need your phone number to continue.', ar: 'لسه محتاجين رقم الجوال عشان نكمّل.' }
+        : null;
+    if (missingField) {
       releaseAsyncBusy(busyToken);
-      setErrorMsg(isEn
-        ? 'Enter a valid email and password; sign-up also requires your name and phone.'
-        : 'اكتبوا البريد الإلكتروني وكلمة المرور، ولو حساب جديد ضيفوا الاسم ورقم الجوال كمان.');
+      flagInvalidField(missingField.field, missingField.id, isEn ? missingField.en : missingField.ar);
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       releaseAsyncBusy(busyToken);
-      setErrorMsg(isEn ? 'Enter a valid email address.' : 'اكتبوا بريد إلكتروني صح.');
+      flagInvalidField('email', 'auth-email-input', isEn ? 'That email looks incomplete — check it and try again.' : 'البريد شكله ناقص حاجة، راجعوه وحاولوا تاني بهدوء.');
       return;
     }
     if (cleanPassword.length < 8) {
       releaseAsyncBusy(busyToken);
-      setErrorMsg(isEn ? 'Password must be at least 8 characters.' : 'كلمة المرور لازم تكون 8 حروف على الأقل.');
+      flagInvalidField('password', 'auth-password-input', isEn ? 'Password needs at least 8 characters.' : 'كلمة المرور محتاجة 8 حروف على الأقل.');
       return;
     }
+    setInvalidField(null);
 
     // Keep a recoverable draft during sign-up only; authentication and cloud persistence remain authoritative.
     if (authMode === 'signup') {
@@ -1447,61 +1472,74 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
     }
   };
 
-  const handleAddChild = () => {
-    setErrorMsg(null);
+  // بناء قائمة الأطفال مع الطفل اللي لسه مكتوب في النموذج، من غير ما
+  // نطلب من أم مشغولة تضغط «إضافة» وبعدين «متابعة» لنفس الطفل.
+  const buildChildrenWithPending = (): OnboardingChildDraft[] | null => {
     const trimmed = newChildName.trim();
     if (!trimmed) {
-      setErrorMsg(isEn ? 'Enter child name first.' : 'اكتبوا اسم الطفل الأول.');
-      return;
+      flagInvalidField('childName', 'onboarding-child-name-input', isEn ? 'Enter your child’s name first.' : 'اكتبوا اسم طفلكم الأول، على مهلكم.');
+      return null;
     }
-    const validation = validateChildInput({
-      name: trimmed,
-      birth: newChildBirth,
-    });
+    if (!newChildBirth) {
+      flagInvalidField(
+        'childBirth',
+        'onboarding-child-birth-input',
+        isEn
+          ? 'Choose their birth date so Nekbaar can match their age — nothing is pre-filled for you.'
+          : 'اختاروا تاريخ ميلاده عشان نكبر يناسب عمره، إحنا ما مليناش تاريخ جاهز مكانه.'
+      );
+      return null;
+    }
+    const validation = validateChildInput({ name: trimmed, birth: newChildBirth });
     if (!validation.valid) {
       setErrorMsg(
         isEn
-          ? 'Please check the child details and try again.'
-          : validation.error || 'راجعوا بيانات الطفل وحاولوا تاني.'
+          ? 'Please check the birth date — it cannot be in the future.'
+          : validation.error || 'راجعوا تاريخ الميلاد وحاولوا تاني بهدوء.'
       );
-      return;
+      return null;
     }
-
-    setChildrenList((prev) => {
-      const currentSanitized = OnboardingFlowController.sanitizeChildrenList(prev, true);
-      const duplicateIdx = currentSanitized.findIndex(
-        (c) =>
-          c.name.trim().toLowerCase() === trimmed.toLowerCase() &&
-          c.birth.trim() === newChildBirth.trim()
-      );
-      if (duplicateIdx >= 0) {
-        const updated = [...currentSanitized];
-        updated[duplicateIdx] = {
-          ...updated[duplicateIdx],
-          name: trimmed,
-          gender: newChildGender,
-          birth: newChildBirth,
-          interests: newChildGender === 'girl' ? 'الرسم والقصص' : 'السباحة والتركيب',
-          avatarTheme: newChildGender === 'girl' ? 'artist' : 'astronaut',
-        };
-        return updated;
-      }
-
-      const nextId =
-        currentSanitized.reduce((maxId, c) => Math.max(maxId, Number(c.id) || 0), 0) + 1;
-
-      const newItem: OnboardingChildDraft = {
+    const currentSanitized = OnboardingFlowController.sanitizeChildrenList(safeChildrenList, true);
+    const duplicateIdx = currentSanitized.findIndex(
+      (c) =>
+        c.name.trim().toLowerCase() === trimmed.toLowerCase() &&
+        c.birth.trim() === newChildBirth.trim()
+    );
+    if (duplicateIdx >= 0) {
+      const updated = [...currentSanitized];
+      // تصحيح نفس الطفل ما يمسحش اهتماماته أو صورته اللي اخترتوها قبل كده.
+      updated[duplicateIdx] = {
+        ...updated[duplicateIdx],
+        name: trimmed,
+        gender: newChildGender,
+        birth: newChildBirth,
+      };
+      return updated;
+    }
+    const nextId =
+      currentSanitized.reduce((maxId, c) => Math.max(maxId, Number(c.id) || 0), 0) + 1;
+    return [
+      ...currentSanitized,
+      {
         id: nextId,
         name: trimmed,
         gender: newChildGender,
         ageStagePreset: 'custom',
         birth: newChildBirth,
-        interests: newChildGender === 'girl' ? 'الرسم والقصص' : 'السباحة والتركيب',
+        // الاهتمامات اختيار الأسرة بعدين، مش حاجة بنفترضها من ولد/بنت.
+        interests: '',
         avatarTheme: newChildGender === 'girl' ? 'artist' : 'astronaut',
-      };
-      return [...currentSanitized, newItem];
-    });
+      },
+    ];
+  };
+
+  const handleAddChild = () => {
+    setErrorMsg(null);
+    const nextList = buildChildrenWithPending();
+    if (!nextList) return;
+    setChildrenList(nextList);
     setNewChildName('');
+    setNewChildBirth('');
   };
 
   const handleRemoveChild = (id: number | string) => {
@@ -1511,11 +1549,21 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
 
   const handleProceedFromChildrenStep = () => {
     setErrorMsg(null);
+    // كتبتوا اسم طفل ولسه ما ضفتوهوش؟ «متابعة» تضيفه وتكمّل في ضغطة واحدة.
+    if (newChildName.trim()) {
+      const nextList = buildChildrenWithPending();
+      if (!nextList) return;
+      setChildrenList(nextList);
+      setNewChildName('');
+      setNewChildBirth('');
+      setActiveView('PARTNER');
+      return;
+    }
     if (safeChildrenList.length === 0) {
       setErrorMsg(
         isEn
-          ? 'Please add at least one child profile before continuing.'
-          : 'ضيفوا ملف طفل واحد على الأقل عشان نكمّل.'
+          ? 'Add one child to continue — just a name and birth date for now.'
+          : 'ضيفوا طفل واحد عشان نكمّل، اسم وتاريخ ميلاد بس دلوقتي.'
       );
       return;
     }
@@ -1559,7 +1607,7 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
       !familyInvitationAccepted &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanPartnerEmail)
     ) {
-      setErrorMsg(isEn
+      flagInvalidField('coParentEmail', 'onboarding-coparent-email-input', isEn
         ? 'Enter the co-parent’s email so we can prepare and link the invitation.'
         : 'اكتبوا بريد ولي الأمر التاني صح عشان نجهّز الدعوة ونربطها بالأسرة.');
       releaseFinalize();
@@ -1797,6 +1845,52 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
             </div>
           </div>
 
+          {/* تقدم واضح لأم مشغولة: إحنا فين، وفاضل إيه، من غير مفاجآت */}
+          <div
+            data-testid="onboarding-progress"
+            role="progressbar"
+            aria-valuemin={1}
+            aria-valuemax={3}
+            aria-valuenow={currentStep}
+            aria-valuetext={
+              isEn
+                ? `Step ${currentStep} of 3: ${currentStep === 1 ? 'Your account' : currentStep === 2 ? 'Your children' : 'Optional invite'}`
+                : `الخطوة ${currentStep} من 3: ${currentStep === 1 ? 'حسابكم' : currentStep === 2 ? 'أطفالكم' : 'دعوة اختيارية'}`
+            }
+            aria-label={
+              isEn
+                ? `Step ${currentStep} of 3`
+                : `الخطوة ${currentStep} من 3`
+            }
+            className="space-y-1"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
+              <span className={currentStep === 1 ? 'text-[#0f766e] dark:text-[#2DD4BF]' : ''}>
+                {isEn ? 'Your account' : 'حسابكم'}
+              </span>
+              <span className={currentStep === 2 ? 'text-[#0f766e] dark:text-[#2DD4BF]' : ''}>
+                {isEn ? 'Your children' : 'أطفالكم'}
+              </span>
+              <span className={currentStep === 3 ? 'text-[#0f766e] dark:text-[#2DD4BF]' : ''}>
+                {isEn ? 'Optional invite' : 'دعوة اختيارية'}
+              </span>
+            </div>
+            <div className="flex gap-1" aria-hidden="true">
+              {[1, 2, 3].map((step) => (
+                <span
+                  key={step}
+                  className={`h-1.5 flex-1 rounded-full transition-colors motion-reduce:transition-none ${
+                    step <= currentStep
+                      ? parentRole === 'mom'
+                        ? 'bg-rose-400'
+                        : 'bg-[#0d9488]'
+                      : 'bg-slate-200 dark:bg-[#1E3646]'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
           {/* جرعة حضور واحدة بس بتتبدّل حسب الحالة: ترحيب/خطوة، تحميل، نجاح، أو خطأ بلطف */}
           {errorMsg ? (
             <NekbaarAgentMoment
@@ -1833,6 +1927,35 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   : 'دعوة الأسرة اتقبلت، وحسابكم بقى مربوط بمساحة الأسرة.'
               }
             />
+          ) : activeView === 'AUTH' && !isSubmitting ? (
+            /* أول انطباع: الشخصيتين معًا (الأم المرجانية والأب التيل) من غير
+               افتراض مين اللي بيسجّل، وقيمة واضحة في سطرين قبل أي بيانات. */
+            <div
+              data-testid="onboarding-value-prop"
+              className="flex items-center gap-3 rounded-2xl border border-teal-500/25 bg-gradient-to-l from-rose-50 via-white to-teal-50 dark:from-[#2a1a22] dark:via-[#101D26] dark:to-[#0f2a2e] px-3 py-2"
+            >
+              <NekbaarAgentDuo size={54} mood="welcome" lively data-testid="onboarding-welcome-duo" />
+              <div className="min-w-0 text-start">
+                <p className="text-[13px] font-black leading-5 text-slate-900 dark:text-white">
+                  {authMode === 'signup'
+                    ? isEn
+                      ? 'Welcome to Nekbaar — your family, growing together.'
+                      : 'أهلًا بيكم في نكبر، مساحة أسرتكم تكبر معاكم.'
+                    : isEn
+                      ? 'Welcome back to Nekbaar.'
+                      : 'نورتوا نكبر من جديد.'}
+                </p>
+                <p className="text-[11px] font-bold leading-5 text-slate-600 dark:text-slate-300">
+                  {authMode === 'signup'
+                    ? isEn
+                      ? 'Routine, age-fit content and family services in one calm place. Basics first — the rest at your pace.'
+                      : 'روتين أطفالكم ومحتوى يناسب عمرهم وخدمات أسرتكم في مكان واحد هادي. الأساسيات الأول، والباقي على مهلكم.'
+                    : isEn
+                      ? 'Continue where you left off, at your pace.'
+                      : 'كمّلوا من مكان ما وقفتوا، على مهلكم خالص.'}
+                </p>
+              </div>
+            </div>
           ) : (
             <NekbaarAgentMoment
               kind={isSubmitting ? 'loading' : 'welcome'}
@@ -2005,7 +2128,8 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     value={fullName}
                     disabled={isSubmitting}
                     maxLength={120}
-                    onChange={(e) => { invalidateVerifiedAuth(false); setFullName(e.target.value); }}
+                    aria-invalid={invalidField === 'fullName' || undefined}
+                    onChange={(e) => { invalidateVerifiedAuth(false); if (invalidField === 'fullName') setInvalidField(null); setFullName(e.target.value); }}
                     placeholder={isEn ? 'Full Name' : 'الاسم الكامل'}
                     aria-label={isEn ? 'Full Name' : 'الاسم الكامل'}
                     className="w-full min-h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors"
@@ -2024,7 +2148,8 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   value={email}
                   disabled={isSubmitting}
                   maxLength={254}
-                  onChange={(e) => { invalidateVerifiedAuth(true); setEmail(e.target.value); }}
+                  aria-invalid={invalidField === 'email' || undefined}
+                  onChange={(e) => { invalidateVerifiedAuth(true); if (invalidField === 'email') setInvalidField(null); setEmail(e.target.value); }}
                   placeholder={isEn ? 'Email Address' : 'البريد الإلكتروني'}
                   aria-label={isEn ? 'Email Address' : 'البريد الإلكتروني'}
                   className="w-full min-h-11 px-3 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors text-start"
@@ -2038,8 +2163,9 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   value={password}
                   disabled={isSubmitting}
                   maxLength={128}
-                  onChange={(e) => { invalidateVerifiedAuth(true); setPassword(e.target.value); }}
-                  placeholder={isEn ? 'Password' : 'كلمة المرور'}
+                  aria-invalid={invalidField === 'password' || undefined}
+                  onChange={(e) => { invalidateVerifiedAuth(true); if (invalidField === 'password') setInvalidField(null); setPassword(e.target.value); }}
+                  placeholder={authMode === 'signup' ? (isEn ? 'Password (8+ characters)' : 'كلمة المرور (8 حروف أو أكتر)') : (isEn ? 'Password' : 'كلمة المرور')}
                   aria-label={isEn ? 'Password' : 'كلمة المرور'}
                   className="w-full min-h-11 px-3 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors text-start"
                 />
@@ -2134,13 +2260,31 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                       value={phone}
                       disabled={isSubmitting}
                       maxLength={32}
-                      onChange={(e) => { invalidateVerifiedAuth(false); setPhone(e.target.value); }}
-                      placeholder={isEn ? 'Phone Number' : 'رقم الهاتف'}
+                      aria-invalid={invalidField === 'phone' || undefined}
+                      onChange={(e) => { invalidateVerifiedAuth(false); if (invalidField === 'phone') setInvalidField(null); setPhone(e.target.value); }}
+                      placeholder={isEn ? `Phone, e.g. ${activeCountryObj.phonePlaceholder}` : `رقم الجوال، مثال ${activeCountryObj.phonePlaceholder}`}
                       aria-label={isEn ? 'Phone Number' : 'رقم الهاتف'}
                       className="w-full min-h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 transition-colors"
                     />
                   </div>
                 </>
+              )}
+
+              {authMode === 'signup' && (
+                <p data-testid="onboarding-location-hint" className="text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400 text-center">
+                  {isEn
+                    ? 'Please check the country and city are yours — they set the dial code, currency and nearby services.'
+                    : 'اتأكدوا إن الدولة والمدينة بتوعكم فعلًا، عشان بيظبطوا كود الجوال والعملة والخدمات القريبة.'}
+                </p>
+              )}
+
+              {/* موافقة صادقة قبل الإرسال: إيه بيُستخدم وليه، ومن غير وعود زيادة */}
+              {authMode === 'signup' && (
+                <p data-testid="onboarding-consent-note" className="rounded-xl bg-slate-50 dark:bg-[#142430] border border-slate-200/70 dark:border-[#1E3646] px-3 py-2 text-[11px] font-bold leading-5 text-slate-600 dark:text-slate-300 text-center">
+                  {isEn
+                    ? 'By continuing, we use your name, email, phone and city to create your family space and secure sign-in. Precise location is never required — GPS runs only if you tap it, and only the city is kept.'
+                    : 'بالمتابعة، هنستخدم الاسم والبريد والجوال والمدينة لإنشاء مساحة أسرتكم وتأمين الدخول. الموقع الدقيق مش مطلوب أبدًا؛ GPS بيشتغل بس لو ضغطتوا عليه، واللي بيتحفظ هو المدينة بس.'}
+                </p>
               )}
 
               {/* 7. Primary Action Button ("متابعة" / "Next") */}
@@ -2171,8 +2315,13 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   className="w-full min-h-11 rounded-xl bg-gradient-to-r from-[#0d9488] to-[#269db4] text-white text-[11px] font-black shadow-2xs hover:brightness-105 active:scale-[0.98] motion-reduce:active:scale-100 transition-all motion-reduce:transition-none flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <span aria-hidden="true">👀</span>
-                  <span>{isEn ? 'Review the App' : 'مراجعة التطبيق'}</span>
+                  <span>{isEn ? 'Try a preview with sample data' : 'جرّبوا معاينة ببيانات تجريبية'}</span>
                 </button>
+                <p data-testid="auth-preview-note" className="mt-1 text-center text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400">
+                  {isEn
+                    ? 'No account needed. Preview changes are not saved to a real family account.'
+                    : 'من غير حساب، وتغييرات المعاينة مش هتتحفظ على حساب أسرة حقيقي.'}
+                </p>
               </div>
 
               {/* 9. Compact Social Logins Row: Gmail, iCloud, Facebook, Outlook */}
@@ -2304,6 +2453,11 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                 <h2 className="text-base font-black text-slate-800 dark:text-slate-100">
                   {isEn ? 'Children’s Profiles' : 'ملفات أطفالكم'}
                 </h2>
+                <p className="mt-1 text-[12px] font-bold leading-relaxed text-slate-500 dark:text-slate-400">
+                  {isEn
+                    ? 'Just a name and birth date for now, so routine and content fit their age. Everything else can come later, at your pace.'
+                    : 'اسم وتاريخ ميلاد بس دلوقتي، عشان الروتين والمحتوى يناسبوا عمرهم. والباقي بعدين على مهلكم.'}
+                </p>
               </div>
 
               {/* Existing Children Pills */}
@@ -2353,7 +2507,14 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   type="text"
                   value={newChildName}
                   maxLength={80}
-                  onChange={(e) => setNewChildName(e.target.value)}
+                  aria-invalid={invalidField === 'childName' || undefined}
+                  onChange={(e) => { if (invalidField === 'childName') setInvalidField(null); setNewChildName(e.target.value); }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddChild();
+                    }
+                  }}
                   placeholder={isEn ? 'Child Name' : 'اسم الطفل'}
                   aria-label={isEn ? 'Child Name' : 'اسم الطفل'}
                   className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1"
@@ -2387,13 +2548,19 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                     </button>
                   </div>
 
-                  <input
+                  <label className="block">
+                    <span className="sr-only">{isEn ? 'Birth date' : 'تاريخ الميلاد'}</span>
+                    <input
+                    id="onboarding-child-birth-input"
+                    data-testid="onboarding-child-birth-input"
                     type="date"
                     value={newChildBirth}
-                    onChange={(e) => setNewChildBirth(e.target.value)}
+                    aria-invalid={invalidField === 'childBirth' || undefined}
+                    onChange={(e) => { if (invalidField === 'childBirth') setInvalidField(null); setNewChildBirth(e.target.value); }}
                     aria-label={isEn ? 'Birth Date' : 'تاريخ الميلاد'}
                     className="w-full min-h-[48px] px-3 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1"
-                  />
+                    />
+                  </label>
                 </div>
 
                 <button
@@ -2437,6 +2604,11 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                 <h2 className="text-base font-black text-slate-800 dark:text-slate-100">
                   {isEn ? 'Invite a Co-Parent' : 'دعوة ولي الأمر الآخر'}
                 </h2>
+                <p className="mt-1 text-[12px] font-bold leading-relaxed text-slate-500 dark:text-slate-400">
+                  {isEn
+                    ? 'Only if you want to. Skipping now changes nothing — you can decide later.'
+                    : 'بس لو حابين. تخطيها دلوقتي مش هيغيّر حاجة، وتقدروا تقرروا بعدين.'}
+                </p>
               </div>
 
               {!familyInvitationAccepted && <div className="space-y-3">
@@ -2451,12 +2623,15 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1"
                 />
                 <input
+                  id="onboarding-coparent-email-input"
+                  data-testid="onboarding-coparent-email-input"
                   type="email"
                   dir="ltr"
                   value={coParentEmail}
                   maxLength={254}
                   disabled={isSubmitting}
-                  onChange={(e) => setCoParentEmail(e.target.value)}
+                  aria-invalid={invalidField === 'coParentEmail' || undefined}
+                  onChange={(e) => { if (invalidField === 'coParentEmail') setInvalidField(null); setCoParentEmail(e.target.value); }}
                   placeholder={isEn ? 'Co-Parent Email' : 'بريد ولي الأمر الآخر'}
                   aria-label={isEn ? 'Co-Parent Email' : 'بريد ولي الأمر الآخر'}
                   className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 text-start"
@@ -2472,6 +2647,11 @@ export const OnboardingFlowModal: React.FC<OnboardingFlowModalProps> = ({
                   aria-label={isEn ? 'Co-Parent Phone' : 'رقم جوال ولي الأمر الآخر'}
                   className="w-full min-h-[48px] px-5 rounded-full border border-slate-200 dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0d9488] focus-visible:ring-2 focus-visible:ring-[#0d9488]/60 focus-visible:ring-offset-1 text-start"
                 />
+                <p data-testid="onboarding-coparent-consent-note" className="text-[11px] font-bold leading-5 text-slate-500 dark:text-slate-400 text-center">
+                  {isEn
+                    ? 'We only prepare an invitation for this email. No one joins your family space until they sign in with that exact email and confirm it.'
+                    : 'إحنا بنجهّز دعوة على البريد ده بس، ومحدش هينضم لمساحة الأسرة غير لما يسجّل بنفس البريد ويأكّده بنفسه.'}
+                </p>
               </div>}
 
               <div className="space-y-2 pt-2">

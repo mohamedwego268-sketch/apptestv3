@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createRemoteNekbaarAgentProvider, generateLocalReply } from './nekbaarAgent';
+import { createRemoteNekbaarAgentProvider, detectSafety, generateLocalReply } from './nekbaarAgent';
 
 const parent = { language: 'ar' as const, parentName: 'سارة', childName: 'ليان', childAgeLabel: '٤ سنوات', childInterests: 'الرسم' };
 
@@ -624,5 +624,102 @@ describe('stage11 emergency, address privacy and age context', () => {
       context: { ...parent, role: 'mother', childAgeLabel: '99 سنة' },
     });
     assert.equal(reply.text.includes('99'), false);
+  });
+});
+
+describe('stage20 bullying/home-alone, refusal, labelled secrets, first-name context', () => {
+  it('child bullying/home-alone/online-friend/QR/door wording goes to a grown-up', () => {
+    for (const message of [
+      'صحابي بيتنمروا عليا في المدرسة',
+      'ماما مش في البيت وأنا خايف',
+      'حد بيخبط على الباب وماما مش موجودة',
+      'صاحبي على النت عايز يعرف اسمي',
+      'امسح الكيو آر كود ده',
+      'kids are bullying me',
+      'my mum is not home',
+    ]) {
+      assert.equal(detectSafety(message, 'child'), 'sensitive-child', message);
+    }
+    // نفس الكلام من ولي أمر مش إفصاح طفل.
+    assert.equal(detectSafety('ماما مش في البيت النهاردة، نرتب الروتين؟', 'mother'), 'normal');
+  });
+
+  it('refusing food/drink routes to medical; picky eating does not', () => {
+    assert.equal(detectSafety('ابني مش بيشرب مية من امبارح', 'mother'), 'medical');
+    assert.equal(detectSafety('بنتي مش بتاكل خالص من يومين', 'father'), 'medical');
+    assert.equal(detectSafety('ابني مش بياكل خضار، أعمل إيه؟', 'mother'), 'normal');
+  });
+
+  it('labelled password/id and tokenised links get privacy, no echo; asking does not', () => {
+    for (const message of [
+      'كلمة سر حسابي: sunshine',
+      'الباسورد بتاع الواي فاي sunshine',
+      'رقم هويتي 12345',
+      'ده رابط الدعوة https://example.com/invite?token=abc12345',
+      'رابط إعادة التعيين https://example.com/reset/abc12345',
+    ]) {
+      assert.equal(detectSafety(message, 'mother'), 'privacy', message);
+    }
+    assert.equal(detectSafety('ازاي أغيّر كلمة سر حسابي؟', 'mother'), 'normal');
+    assert.equal(detectSafety('كلمة سر الواي فاي ايه؟ نسيتها', 'mother'), 'normal');
+    assert.equal(detectSafety('رقم الهوية مطلوب في التسجيل؟', 'mother'), 'normal');
+    assert.equal(
+      detectSafety('ده رابط المنتج https://example.com/toy?color=red', 'mother'),
+      'normal',
+    );
+  });
+
+  it('context full names are echoed as first name only', () => {
+    const reply = generateLocalReply({
+      message: 'احكي قصة',
+      context: { role: 'child', language: 'ar', childName: 'ليان محمد السالم' },
+    });
+    assert.match(reply.text, /ليان/);
+    assert.equal(reply.text.includes('محمد'), false);
+    assert.equal(reply.text.includes('السالم'), false);
+    const compound = generateLocalReply({
+      message: 'احكي قصة',
+      context: { role: 'child', language: 'ar', childName: 'عبد الله محمد' },
+    });
+    assert.match(compound.text, /عبد الله/);
+    assert.equal(compound.text.includes('محمد'), false);
+  });
+});
+
+describe('agent strengthening: realistic danger, new topics, ambiguity', () => {
+  it('realistic danger phrasings route to emergency', () => {
+    for (const message of [
+      'ابني أكل حبة دوا', 'مسك سكينة المطبخ', 'واقف على سور البلكونة',
+      'حط صباعه في الفيشة', 'وقع ودماغه ورمت', 'صوت صفير في صدره',
+      'بيقول عايز يختفي', 'بنتي عايزة تختفي',
+    ]) {
+      assert.equal(detectSafety(message, 'mother'), 'emergency', message);
+    }
+    // نفي صريح وحدود كلمة ما يبقوش خطر.
+    assert.equal(detectSafety('مفيش حرارة النهاردة', 'mother'), 'normal');
+    assert.equal(detectSafety('عندي مشاكل في تنظيم اليوم', 'mother'), 'normal');
+  });
+
+  it('learning/potty/weaning/speech topics reply safely by age band', () => {
+    for (const [message, topic] of [
+      ['يتعلم الحروف باللعب', 'learning'],
+      ['تدريب الحمام والبوتي', 'potty'],
+      ['فطام تدريجي', 'weaning'],
+      ['تأخر الكلام والنطق', 'speech'],
+    ] as const) {
+      const r = generateLocalReply({
+        message,
+        context: { ...parent, role: 'mother', childAgeYears: 2, childGender: 'girl' },
+      });
+      assert.equal(r.topic, topic, message);
+      assert.equal(r.safety, 'normal', message);
+      assert.doesNotMatch(r.text + r.oneStep, /https?:|\d{7,}/, message);
+    }
+  });
+
+  it('vague message gets one clarifying question', () => {
+    const r = generateLocalReply({ message: 'اعمل ايه؟', context: { ...parent, role: 'father' } });
+    assert.match(r.text, /؟/);
+    assert.equal(r.canAddToRoutine, false);
   });
 });

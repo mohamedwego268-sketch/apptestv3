@@ -1292,3 +1292,51 @@ audio[controls]:focus-visible {
   video[controls]:focus-visible,
   audio[controls]:focus-visible { outline-color: Highlight; }
 }
+
+/* Stage 20 audit (Maryam) — identity hues, fonts and layout unchanged.
+   1) Placeholder contrast floor: placeholder:text-slate-400 utilities
+      (2.56:1 on white) sat under AA; placeholders now use the existing
+      --color-muted token at full opacity (Firefox otherwise fades
+      them further). Dark mode keeps its own higher-specificity rule.
+   2) Coarse-pointer input size: fields under 16px make iOS Safari
+      zoom the page on focus, losing the family's place. Text-entry
+      controls now floor at 16px on touch pointers only; resting
+      desktop layout is untouched.
+   3) Forced-colors focus: NEKBAAR_FOCUS_RING uses outline-none plus
+      a box-shadow ring, and shadows are stripped in forced-colors —
+      earlier rules only recoloured the (style-less) outline. The
+      outline itself is restored here in Highlight.
+   4) prefers-contrast: more strengthens muted text and borders with
+      existing slate steps; no new hue enters the identity. */
+:root :where(input, textarea)::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .mobile-app-shell :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea),
+  [role="dialog"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea),
+  [role="alertdialog"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea),
+  .admin-app :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), select, textarea) {
+    font-size: max(16px, 1em);
+  }
+}
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea, [role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --color-muted: #334155;
+    --color-border: #94A3B8;
+  }
+  :root[data-color-mode="dark"], html.dark {
+    --color-muted: #E2E8F0;
+    --color-border: #3D5A6E;
+  }
+  :where(button, a, input, select, textarea, [role="button"], [role="tab"]):focus-visible {
+    outline: 3px solid var(--color-focus, #0f766e);
+    outline-offset: 3px;
+  }
+}

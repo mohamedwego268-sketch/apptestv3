@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   NekbaarAgentAvatar,
   useNekbaarAgentProfile,
@@ -778,6 +778,126 @@ export const GentleTiltCard: React.FC<{ children: React.ReactNode; className?: s
       style={tilt.style}
     >
       {children}
+    </div>
+  );
+};
+
+/**
+ * نص لحظة مشاركة آمن: عدد الخطوات بس — من غير اسم طفل ولا صورة
+ * ولا صحة ولا مكان. أي قيمة غريبة بتتظبط، ومفيش مشاركة من غير خطوات.
+ */
+export const buildSafeFamilyShareText = (done: number, total: number, isEn: boolean): string | null => {
+  const safeTotal = nourSafeCount(total);
+  const safeDone = Math.min(nourSafeCount(done), safeTotal);
+  if (safeDone <= 0) return null;
+  return isEn
+    ? `Today we finished ${safeDone} of ${safeTotal} small steps together on Nekbaar 💛 One small step at a time.`
+    : `النهاردة خلّصنا ${safeDone} من ${safeTotal} خطوات صغيرة مع بعض في نكبر 💛 خطوة صغيرة كل مرة.`;
+};
+
+/**
+ * نور — لحظة مشاركة آمنة من الرئيسية، بموافقة ولي الأمر كل مرة:
+ * معاينة النص بالظبط الأول، ثم تأكيد صريح، ثم مشاركة/نسخ بضغطة ولي
+ * الأمر بس. مفيش إرسال تلقائي، والموافقة بتتصفّر بعد المشاركة أو الإلغاء.
+ */
+export const SafeFamilyShareMoment: React.FC<{
+  isEn: boolean;
+  done: number;
+  total: number;
+  onShowToast?: (msg: string) => void;
+}> = ({ isEn, done, total, onShowToast }) => {
+  const [open, setOpen] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const shareText = buildSafeFamilyShareText(done, total, isEn);
+  if (!shareText) return null;
+
+  const close = () => { setOpen(false); setConsent(false); };
+  const share = async () => {
+    if (!consent || busy) return;
+    setBusy(true);
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ text: shareText });
+        onShowToast?.(isEn ? 'Shared 💛' : 'اتشاركت 💛');
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareText);
+        onShowToast?.(isEn ? 'Copied — paste it wherever you like 💛' : 'اتنسخت — الصقوها في المكان اللي تحبوه 💛');
+      } else {
+        onShowToast?.(isEn ? 'Sharing is not available on this device.' : 'المشاركة مش متاحة على الجهاز ده.');
+        return;
+      }
+      close();
+    } catch {
+      // إلغاء ولي الأمر من نافذة المشاركة مش خطأ — الموافقة تفضل لحد ما يقرر.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div data-testid="home-safe-share-moment" className="rounded-2xl border border-white/15 bg-white/[0.08] p-3.5">
+      {!open ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <NourAgentMoment
+            isEn={isEn}
+            dark
+            size={40}
+            mood="celebrate"
+            className="min-w-0 flex-1 basis-56"
+            textAr="لحظة حلوة تستاهل تتحكي؟ شاركوها بأمان، من غير اسم ولا صورة"
+            textEn="A sweet moment worth telling? Share it safely — no name, no photo"
+          />
+          <button
+            type="button"
+            data-testid="home-safe-share-open-btn"
+            onClick={() => setOpen(true)}
+            className="min-h-11 shrink-0 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none hover:bg-white/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            {isEn ? 'Share today’s moment' : 'شاركوا لحظة النهاردة'}
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs font-black text-white">{isEn ? 'This exact text only:' : 'النص ده بالظبط بس:'}</p>
+          <p data-testid="home-safe-share-preview" className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm font-bold leading-relaxed text-white">{shareText}</p>
+          <p className="text-[11px] font-semibold leading-relaxed text-white/80">
+            {isEn
+              ? 'No child name, photo, health or location is included. Nothing is sent until you tap share.'
+              : 'من غير اسم طفل ولا صورة ولا صحة ولا مكان. ومفيش حاجة بتتبعت غير لما تضغطوا مشاركة.'}
+          </p>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-extrabold leading-snug text-white">
+            <input
+              type="checkbox"
+              data-testid="home-safe-share-consent"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="h-5 w-5 shrink-0 accent-[#0d9488]"
+            />
+            {isEn ? 'I am the parent/guardian and I agree to share this text only.' : 'أنا ولي الأمر وموافق على مشاركة النص ده بس.'}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="home-safe-share-btn"
+              aria-disabled={!consent || busy || undefined}
+              aria-busy={busy}
+              onClick={() => void share()}
+              className={`min-h-11 rounded-xl px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${consent && !busy ? 'bg-[#0f766e] hover:bg-[#115e59] cursor-pointer' : 'bg-white/20 cursor-not-allowed opacity-70'}`}
+            >
+              {busy ? (isEn ? 'One moment…' : 'لحظة…') : isEn ? 'Share / copy' : 'مشاركة / نسخ'}
+            </button>
+            <button
+              type="button"
+              data-testid="home-safe-share-cancel-btn"
+              onClick={close}
+              className="min-h-11 rounded-xl border border-white/25 bg-transparent px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none hover:bg-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              {isEn ? 'Not now' : 'مش دلوقتي'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

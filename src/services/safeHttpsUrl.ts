@@ -41,18 +41,20 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     if (host === '::1' || host === '::' || /^fe[89ab]/.test(host) || /^f[cd]/.test(host)) {
       return true;
     }
-    // IPv4-mapped (::ffff:7f00:1 بعد تطبيع الـparser) = عنوان IPv4 متنكّر؛
-    // فكّ آخر 32 بت وطبّق نفس قواعد الخصوصية.
-    const mapped = host.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (mapped) {
-      const hi = parseInt(mapped[1], 16);
-      return isPrivateIpv4(hi >> 8, hi & 0xff);
-    }
-    // NAT64 (64:ff9b::/96) بيضمّن IPv4 في آخر 32 بت — نفس الفحص.
-    if (host.startsWith('64:ff9b:')) {
-      const parts = host.split(':').filter(Boolean);
-      const hi = parseInt(parts[parts.length - 2], 16);
-      if (!Number.isNaN(hi)) return isPrivateIpv4(hi >> 8, hi & 0xff);
+    // IPv4-mapped/translated (::ffff:0:0/96 و::ffff:0:0:0/96) وNAT64
+    // (64:ff9b::/96 و64:ff9b:1::/48) مش مضيفات محتوى عامة أصلًا،
+    // حتى لو الـIPv4 المضمّن عام — مترجم/متنكّر، مش وجهة شرعية.
+    if (host.startsWith('::ffff:') || host.startsWith('64:ff9b:')) return true;
+    // نطاقات خدمة IPv6 خاصة: AMT (2001:3::/32)، AS112
+    // (2001:4:112::/48)، PCP anycast (2001:1::1-2)، وتفويض مباشر
+    // (2620:4f:8000::/48).
+    if (
+      host.startsWith('2001:3:') ||
+      host.startsWith('2001:4:112:') ||
+      host === '2001:1::1' ||
+      host === '2001:1::2' ||
+      host.startsWith('2620:4f:8000:')
+    ) {
       return true;
     }
     // توثيق (2001:db8::/32) وdiscard (100::/64) مش وجهات عامة.
@@ -123,7 +125,14 @@ export function safeHttpsUrl(url?: string | null): string | undefined {
     if (authority.includes('@') || authority.includes('%')) return undefined;
     // اسم مضيف سليم الشكل: لا _ ولا label فاضية ولا شرطة في الطرف،
     // وحدود طول DNS — روابط المحتوى الحقيقية ما بتتكسرش بكده.
-    const host = parsed.hostname.replace(/\.$/, '');
+    const host = parsed.hostname;
+    // نقطة أخيرة (example.com.) نفس المضيف بشكل تاني — بتلخبط أي
+    // قائمة مضيفين/كوكيز مستقبلية، والمحتوى الحقيقي ما بيستخدمهاش.
+    if (host.endsWith('.')) return undefined;
+    // مضيف رقمي ملتبس (123.456 بيطبّعه الـparser لـ123.0.1.200 قبل
+    // ما يوصلنا): الفحص على السلطة الخام، والرقمي المقبول هو
+    // dotted-quad صريح بس.
+    if (/^[\d.]+$/.test(authority) && !/^\d+\.\d+\.\d+\.\d+$/.test(authority)) return undefined;
     if (!host.includes(':') && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
       if (host.length > 253) return undefined;
       for (const label of host.split('.')) {
@@ -136,4 +145,40 @@ export function safeHttpsUrl(url?: string | null): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * safeShareHttpsUrl — رابط يصلح للمشاركة برّه نكبر (نسخ/إرسال لحد تاني).
+ * فوق بوابة safeHttpsUrl: بيشيل الـfragment وبارامترات التتبع والأسرار
+ * (token/توقيع/جلسة/دعوة…) عشان المشاركة ما تسرّبش صلاحية ولا تتبّع،
+ * وبيرفض روابط الدعوة/إعادة التعيين/المصادقة من أصلها لأن مسارها نفسه
+ * سر. روابط المحتوى العادية (منتج/قصة/مصدر) بتعدي زي ما هي تقريبًا.
+ * ملحوظة: روابط الوسائط الموقعة للعرض الداخلي مكانها safeHttpsUrl،
+ * مش دي — التوقيع بيتمسح هنا عن قصد.
+ */
+const SHARE_DROP_PARAMS = new Set([
+  'token', 'access_token', 'refresh_token', 'id_token', 'auth', 'auth_token',
+  'signature', 'sig', 'key', 'api_key', 'apikey', 'password', 'passwd',
+  'otp', 'code', 'invite', 'invitation', 'session', 'session_id', 'sid',
+  'secret', 'credential', 'credentials', 'jwt', 'bearer',
+  'fbclid', 'gclid', 'dclid', 'msclkid', 'ttclid', 'twclid', 'igshid',
+  'mc_cid', 'mc_eid', 'yclid', 'ref_src', 'spm',
+]);
+
+export function safeShareHttpsUrl(url?: string | null): string | undefined {
+  const safe = safeHttpsUrl(url);
+  if (!safe) return undefined;
+  const parsed = new URL(safe);
+  // مسار دعوة/تعيين/مصادقة: الجزء اللي بعد الكلمة سر بذاته.
+  if (/\/(invite|invitation|reset|password-reset|auth|oauth|magic-link|verify|confirm)(\/|$)/i.test(parsed.pathname)) {
+    return undefined;
+  }
+  parsed.hash = '';
+  for (const name of [...parsed.searchParams.keys()]) {
+    const lower = name.toLowerCase();
+    if (SHARE_DROP_PARAMS.has(lower) || lower.startsWith('utm_')) {
+      parsed.searchParams.delete(name);
+    }
+  }
+  return parsed.href;
 }

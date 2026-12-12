@@ -94,6 +94,7 @@ import { FamilyAppProvider, PageId } from './context/FamilyAppContext';
 import { HomeDashboardSection } from './features/HomeDashboardSection';
 import { nourDateKeyForTimeZoneDisplay } from './features/NourDailyDelight';
 import type { AiModelId } from './components/AiAssistantSection';
+import type { StoreNeedsChildInput } from './components/NekbaarMarketplaceExperience';
 import { OnboardingFlowModal } from './components/OnboardingFlowModal';
 import {
   OnboardingFlowController,
@@ -107,6 +108,7 @@ import {
 } from './components/ThreeDVisuals';
 import {
   NekbaarAgentAvatar,
+  NekbaarAgentDuo,
   NekbaarAgentProfileProvider,
   readNekbaarMotionEnabled,
 } from './components/NekbaarAgentAvatar';
@@ -151,6 +153,28 @@ try {
 }
 
 const PREVIEW_ACCESS_BYPASS = false; // Production and shared-preview builds must use the real authentication flow.
+
+// عمر المتجر بشهور كاملة من تاريخ الميلاد بس: تاريخ ناقص/غير صالح/في
+// المستقبل يرجع null، فالمتجر ما يخمّنش مرحلة ولا يفرض احتياجات.
+const completedAgeMonthsFromBirth = (birth: string, today = new Date()): number | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth.trim());
+  if (!match) return null;
+  const birthYear = Number(match[1]);
+  const birthMonth = Number(match[2]);
+  const birthDay = Number(match[3]);
+  const birthDate = new Date(birthYear, birthMonth - 1, birthDay);
+  if (
+    birthDate.getFullYear() !== birthYear ||
+    birthDate.getMonth() !== birthMonth - 1 ||
+    birthDate.getDate() !== birthDay
+  ) {
+    return null;
+  }
+  let months =
+    (today.getFullYear() - birthYear) * 12 + (today.getMonth() - (birthMonth - 1));
+  if (today.getDate() < birthDay) months -= 1;
+  return months >= 0 ? months : null;
+};
 
 // رسائل هادية ثابتة للمستخدم — أخطاء الخدمات الخام (إنجليزية/تقنية/فيها
 // تفاصيل داخلية) ما بتتعرضش أبدًا في توست أو بانر؛ بنقول اللي حصل بلطف
@@ -2783,9 +2807,40 @@ export default function App() {
   };
 
   const isDashboardUnlocked = PREVIEW_ACCESS_BYPASS || isPreviewMode || hasVerifiedFamilyAccess(recognizedProfile);
+  // بلد العرض «المعروف» بس هو اللي يوصل للمكونات اللي بتلمس اللهجة:
+  // حساب أسرة موثّق وبرّه المعاينة. بذرة المعاينة/الضيف دولتها افتراضية،
+  // فبنمرّر undefined والترحيب يفضل فصحى مبسطة من غير فرض لهجة على حد.
+  const knownDisplayCountry =
+    !isPreviewMode && (recognizedProfile || state.verifiedFamilyId)
+      ? activeParentCountry
+      : undefined;
   // هوية صريحة لنطاق الأسرة/الحساب: أقسام الميديا والمجتمع تصفّر محليّها
   // عند تبديل أسرة حتى لو الدور والاسم والمدينة زي ما هم.
   const familyScopeKey = `${activeFamilyStorageScope ?? (isPreviewMode ? 'preview' : 'guest')}:${recognizedProfile?.userId ?? ''}`;
+  // احتياجات المتجر تاخد الحد الأدنى بس: نطاق أسرة ثابت، معرّف طفل ثابت،
+  // اسم للعرض، وعمر بشهور كاملة من الميلاد أو null. لا صحة ولا صور ولا
+  // تاريخ ميلاد نفسه بيعدّي للمتجر. المعاينة نطاقها «preview» لوحده،
+  // فقرارات العيّنة ما تختلطش بأسرة حقيقية ولا تفرض لهجة على حد.
+  const storeNeedsHouseholdId = isPreviewMode
+    ? 'preview'
+    : isValidUuid(activeFamilyStorageScope)
+      ? activeFamilyStorageScope.trim()
+      : isValidUuid(state.verifiedFamilyId)
+        ? state.verifiedFamilyId.trim()
+        : isValidUuid(recognizedProfile?.verifiedFamilyId)
+          ? recognizedProfile.verifiedFamilyId.trim()
+          : 'guest';
+  const storeNeedsTodayKey = dateLocalISO();
+  const storeNeedsChildren = useMemo<StoreNeedsChildInput[]>(
+    () =>
+      state.kids.map((kid) => ({
+        householdId: storeNeedsHouseholdId,
+        childId: isValidUuid(kid.remoteId) ? kid.remoteId.trim() : `local-${kid.id}`,
+        name: sanitizeUserText(locText(kid.name, lang), 60),
+        ageMonths: completedAgeMonthsFromBirth(kid.birth),
+      })),
+    [state.kids, storeNeedsHouseholdId, lang, storeNeedsTodayKey]
+  );
 
   return (
     // سياق حضور الشخصيتين لكل الأقسام: الأم مرجانية، الأب تيل، وغيرهم محايد.
@@ -3065,8 +3120,11 @@ export default function App() {
                 <div className="flex items-center gap-2.5 min-w-0">
                   {supabaseErrorMsg ? (
                     <span aria-hidden="true" className="h-10 w-10 shrink-0" />
-                  ) : (
+                  ) : recognizedProfile ? (
                     <NekbaarAgentAvatar size={40} mood="welcome" lively />
+                  ) : (
+                    /* أول انطباع قبل التعرف على الحساب: الشخصيتين معًا */
+                    <NekbaarAgentDuo size={40} mood="welcome" lively data-testid="app-welcome-duo" />
                   )}
                   <div className="min-w-0">
                     <div className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC] truncate">
@@ -3146,6 +3204,7 @@ export default function App() {
             {activePage === 'home' && (
               <HomeDashboardSection
                 state={activeParentViewState}
+                displayCountry={knownDisplayCountry}
                 lang={lang}
                 parentProfileSpec={parentProfileSpec}
                 cartItemCount={cartItemCount}
@@ -3579,6 +3638,7 @@ export default function App() {
                   initialCategoryId={storeInitialCategoryId}
                   initialOpenCheckout={storeInitialOpenCheckout}
                   allowDemoData={isMarketplacePreview}
+                  storeNeedsChildren={storeNeedsChildren}
                   pendingServiceBooking={pendingServiceBooking}
                   onConsumePendingServiceBooking={clearPendingServiceBooking}
                   onAddProductToWishes={(item) =>
@@ -3828,6 +3888,9 @@ export default function App() {
             {activePage === 'settings' && (
               <React.Suspense fallback={<SectionSkeletonLoader section="ProfileSettingsSection" language={state.language} />}><ProfileSettingsSection
                 state={state}
+                displayCountry={activeParentCountry}
+                displayCity={activeParentCity}
+                displayCurrency={activeParentCurrency}
                 parentProfileSpec={parentProfileSpec}
                 unreadNotifCount={unreadNotifCount}
                 showInnerSettings={showInnerSettings}
@@ -3884,6 +3947,7 @@ export default function App() {
             {(activePage === 'privacy' || activePage === 'terms' || activePage === 'contact') && (
               <React.Suspense fallback={<SectionSkeletonLoader section="LegalAndContactSection" language={state.language} />}><LegalAndContactSection
                 pageType={activePage}
+                country={knownDisplayCountry}
                 language={state.language}
                 parentName={state.parentName}
                 darkMode={Boolean(state.darkMode)}

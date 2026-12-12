@@ -7,7 +7,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/domain/familySpaceCore.test.ts src/domain/contentRecommendationEngine.test.ts src/domain/familyWellbeingEngine.test.ts src/services/nekbaarAgent.test.ts src/services/safeHttpsUrl.test.ts src/services/privacyStage3.test.ts src/features/NourDailyDelight.test.ts",
+    "test": "tsx --test src/domain/familySpaceCore.test.ts src/domain/storeNeeds.test.ts src/domain/contentRecommendationEngine.test.ts src/domain/familyWellbeingEngine.test.ts src/services/nekbaarAgent.test.ts src/services/safeHttpsUrl.test.ts src/services/privacyStage3.test.ts src/features/NourDailyDelight.test.ts",
     "test:integration": "tsx --test src/domain/postgresRlsIntegration.test.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

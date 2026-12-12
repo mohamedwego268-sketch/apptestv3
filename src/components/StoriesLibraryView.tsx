@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Film } from 'lucide-react';
 import { NekbaarAgentMoment, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
-import { calculateChildAge, ChildProfile, LanguageCode, locText } from '../domain/familySpaceCore';
+import { calculateChildAge, ChildProfile, CountryCode, LanguageCode, locText } from '../domain/familySpaceCore';
+import { getLocalizedWelcome } from '../domain/i18n';
 import {
   BedtimeStoryRecord,
   useMasterController,
@@ -13,6 +14,8 @@ export interface StoriesLibraryViewProps {
   onScheduleStoryTask?: (taskName: string, timeStr: string, kidId: number | null) => void;
   onOpenChildren?: () => void;
   kids: ChildProfile[];
+  /** بلد العرض إن عُرف؛ بدونه يبقى النص فصيحًا مبسطًا من غير فرض لهجة. */
+  country?: CountryCode;
 }
 
 function buildFifteenLineStory(topic: string, moral: string, english: boolean, childName: string): string[] {
@@ -38,41 +41,42 @@ function buildFifteenLineStory(topic: string, moral: string, english: boolean, c
       '15. The day ended with a calm smile and a promise of another story.',
     ];
   }
+  // صياغة محايدة لا تفترض جنس الطفل، فيصلح النص لأي اسم.
   return [
-    `١. حين هدأ اليوم، لاحظ ${safeName} ضوءًا صغيرًا يلمع قرب النافذة.`,
-    `٢. بدا الضوء كأنه يدعو ${safeName} إلى مغامرة لطيفة عنوانها: «${safeTopic}».`,
-    `٣. توقف ${safeName} قليلًا، وتأمل المكان بفضول قبل أن يبدأ الرحلة.`,
+    `١. حين هدأ اليوم، لمع ضوء صغير قرب نافذة ${safeName}.`,
+    `٢. بدا الضوء كأنه يدعو إلى مغامرة لطيفة عنوانها: «${safeTopic}».`,
+    '٣. بدأت الرحلة بخطوات هادئة وعينين مليئتين بالفضول.',
     '٤. في الطريق، ظهر عصفور صغير يبحث عن مكان آمن ليستريح فيه.',
-    `٥. فكر ${safeName} كيف يمكن المساعدة من غير إخافة العصفور.`,
-    '٦. وتذكر أن الهدوء وترك مساحة للآخرين قد يكونان أفضل بداية.',
-    `٧. سار ${safeName} في الطريق حتى وجد شجرة لها غصن مريح.`,
+    '٥. جاء سؤال لطيف: كيف يمكن المساعدة من غير إخافة العصفور؟',
+    '٦. وكانت الإجابة أن الهدوء وترك مساحة للآخرين قد يكونان أفضل بداية.',
+    '٧. قاد الطريق الهادئ إلى شجرة لها غصن مريح.',
     '٨. اقترب العصفور بهدوء عندما شعر أن المكان آمن.',
-    '٩. حرك النسيم أوراق الشجرة كأنها تحيي الزائر الصغير.',
-    `١٠. اكتشف ${safeName} أن الاستماع والملاحظة مهمان مثل المبادرة والمساعدة.`,
+    '٩. حرّك النسيم أوراق الشجرة كأنها تحيي الزائر الصغير.',
+    '١٠. ظهر درس جميل: الاستماع والملاحظة مهمان مثل المبادرة والمساعدة.',
     '١١. وبعد لحظات، وجد العصفور مكانًا مناسبًا ليستريح فيه.',
     '١٢. أضاء النور الصغير مرة أخرى، وكأنه يحتفل بالتصرف اللطيف.',
     `١٣. حملت المغامرة معنى بسيطًا: ${safeMoral}.`,
-    `١٤. عاد ${safeName} إلى البيت وحكى أجمل لحظة في الرحلة.`,
+    '١٤. وفي البيت، كانت أجمل لحظة في الرحلة أول ما حُكي.',
     '١٥. انتهى اليوم بابتسامة هادئة ووعد بمغامرة جديدة.',
   ];
 }
 
 const MORAL_OPTIONS: Array<{ ar: string; en: string }> = [
   {
-    ar: 'الأمان العاطفي والهدوء الحسي',
-    en: 'Emotional Security & Sensory Calm',
+    ar: 'الهدوء والطمأنينة',
+    en: 'Calm & Reassurance',
   },
   {
-    ar: 'المشاركة اللطيفة والخيال الإبداعي',
-    en: 'Kind Sharing & Creative Imagination',
+    ar: 'المشاركة والخيال',
+    en: 'Sharing & Imagination',
   },
   {
-    ar: 'المسؤولية والثقة بالنفس والامتنان المسائي',
-    en: 'Responsibility, Confidence & Evening Gratitude',
+    ar: 'المسؤولية والامتنان',
+    en: 'Responsibility & Gratitude',
   },
   {
     ar: 'التعاون والمحبة بين الإخوة',
-    en: 'Sibling Harmony & Kindness',
+    en: 'Cooperation & Kindness Between Siblings',
   },
 ];
 
@@ -82,12 +86,14 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
   onScheduleStoryTask,
   onOpenChildren,
   kids: rawKids,
+  country,
 }) => {
   const kids = useMemo(() => {
     const seen = new Set<number>();
     return rawKids.slice(0, 50).filter((kid) => !seen.has(kid.id) && seen.add(kid.id));
   }, [rawKids]);
   const isEn = lang === 'en';
+  const localWelcome = getLocalizedWelcome(lang, country);
   // آخر دفعة «عرض المزيد» بتشيل الزرار نفسه: التركيز يروح لأول عنصر
   // جديد ظهر (أو اللي بعده) بدل ما يقع على body.
   const focusAfterShowMore = (event: React.MouseEvent<HTMLButtonElement>, remaining: number, increment: number) => {
@@ -213,7 +219,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
 
   const handleReadStory = () => {
     if (!featuredStory || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-      onShowToast?.(isEn ? 'Read-aloud is not available on this device.' : 'القراءة الصوتية مش متاحة على الجهاز ده.');
+      onShowToast?.(isEn ? 'Read-aloud is not available on this device.' : 'القراءة الصوتية غير متاحة على هذا الجهاز.');
       return;
     }
     if (isReadingStory) {
@@ -232,14 +238,14 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
     window.speechSynthesis.cancel();
     const text = (isEn ? featuredStory.storyBodyEn : featuredStory.storyBodyAr).slice(0, 8000);
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = isEn ? 'en-US' : 'ar-EG';
+    utterance.lang = isEn ? 'en' : 'ar';
     utterance.rate = 0.88;
     utterance.onend = () => { if (generation === speechGenerationRef.current) setIsReadingStory(false); };
     utterance.onerror = () => {
       if (generation !== speechGenerationRef.current) return;
       setIsReadingStory(false);
       if (!speechCancelIntentionalRef.current) {
-        onShowToast?.(isEn ? 'Read-aloud stopped — the device voice is not available right now.' : 'القراءة الصوتية وقفت، صوت الجهاز مش متاح دلوقتي.');
+        onShowToast?.(isEn ? 'Read-aloud stopped — the device voice is not available right now.' : 'توقفت القراءة الصوتية؛ صوت الجهاز غير متاح الآن.');
       }
     };
     speechCancelIntentionalRef.current = false;
@@ -248,7 +254,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
     const startWatchdog = window.setTimeout(() => {
       if (generation === speechGenerationRef.current && !speechCancelIntentionalRef.current && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
         setIsReadingStory(false);
-        onShowToast?.(isEn ? 'Read-aloud did not start — the device voice is not available right now.' : 'القراءة الصوتية ما بدأتش، صوت الجهاز مش متاح دلوقتي.');
+        onShowToast?.(isEn ? 'Read-aloud did not start — the device voice is not available right now.' : 'لم تبدأ القراءة الصوتية؛ صوت الجهاز غير متاح الآن.');
       }
     }, 1800);
     speechWatchdogRef.current = startWatchdog;
@@ -311,7 +317,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
     try {
       const childMeta = kids.find((kid) => kid.id === effectiveGeneratorChildId);
       if (!childMeta) {
-        onShowToast?.(isEn ? 'Add a child profile first to make a story with their name.' : 'ضيفوا ملف طفل الأول عشان نعمل حدوتة باسمه.');
+        onShowToast?.(isEn ? 'Add a child profile first to make a story with their name.' : 'أضيفوا ملف طفل أولًا لنصنع قصة باسمه.');
         return;
       }
       const childName = locText(childMeta.name, lang);
@@ -351,11 +357,11 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       onShowToast?.(
         isEn
           ? `✨ Saved a new bedtime story for ${childName}!`
-          : `✨ اتعملت واتحفظت حدوتة جديدة لـ ${childName}!`
+          : `✨ حُفظت قصة جديدة لـ ${childName}!`
       );
     } catch {
       if (activeGeneratingTokenRef.current === generatingToken) {
-        onShowToast?.(isEn ? 'We could not save the story. Please try again.' : 'معرفناش نحفظ الحدوتة. جرّبوا مرة تانية.');
+        onShowToast?.(isEn ? 'We could not save the story. Please try again.' : 'لم نتمكن من حفظ القصة. حاولوا مرة أخرى.');
       }
     } finally {
       if (activeGeneratingTokenRef.current === generatingToken) {
@@ -383,19 +389,20 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
             <span className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
               {isEn
                 ? 'Bedtime Stories Library'
-                : 'مكتبة حواديت قبل النوم'}
+                : 'مكتبة قصص قبل النوم'}
             </span>
           </div>
           <h3 className="text-sm sm:text-base font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
             {isEn
               ? 'A Story with Your Child’s Name and Your Chosen Theme'
-              : 'حدوتة باسم طفلك وفكرة من اختياركم'}
+              : 'قصة باسم طفلكم وفكرة من اختياركم'}
           </h3>
+          <p className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">{localWelcome.greeting}</p>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-2xl bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-black">
-            📚 {familyStories.length} {isEn ? 'Saved Stories' : 'حواديت محفوظة'}
+            📚 {familyStories.length} {isEn ? 'Saved Stories' : 'قصص محفوظة'}
           </span>
         </div>
       </div>
@@ -415,16 +422,16 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap items-center gap-2">
               <h3 id="story-visual-video-heading" className="text-sm font-black sm:text-base">
-                {isEn ? 'A visual story idea' : 'فكرة حدوتة بصرية'}
+                {isEn ? 'A visual story idea' : 'فكرة قصة مرئية'}
               </h3>
               <span className="rounded-full border border-amber-200/40 bg-amber-300/20 px-2.5 py-1 text-[11px] font-black text-amber-100">
-                {isEn ? 'Not available yet' : 'لسه مش متاحة'}
+                {isEn ? 'Not available yet' : 'غير متاحة بعد'}
               </span>
             </div>
             <p className="max-w-xl text-xs leading-6 text-white/80">
               {isEn
-                ? 'A preview of an idea: your child as the hero of an animated story with their name and photo.'
-                : 'دي معاينة لفكرة: طفلك بطل فيديو قصصي باسمه وصورته.'}
+                ? 'An idea being explored: a short visual story with your child’s name. Not available yet, and it needs no photo of your child.'
+                : 'فكرة قيد الدراسة لقصة مرئية قصيرة باسم طفلكم. غير متاحة حاليًا، ولا تحتاج إلى صورة للطفل.'}
             </p>
           </div>
         </div>
@@ -441,8 +448,8 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
             announce={false}
             profile={parentProfile}
             language={isEn ? 'en' : 'ar'}
-            message={isEn ? 'Add a child profile so each story is saved with the right child.' : 'ضيفوا ملف طفل عشان كل حدوتة تتحفظ مع الطفل الصح.'}
-            actionLabel={onOpenChildren ? (isEn ? 'Open child profiles' : 'افتحوا ملفات الأطفال') : undefined}
+            message={isEn ? 'Add a child profile so each story is saved with the right child.' : 'أضيفوا ملف طفل لتُحفظ كل قصة مع الطفل الصحيح.'}
+            actionLabel={onOpenChildren ? (isEn ? 'Open child profiles' : 'فتح ملفات الأطفال') : undefined}
             onAction={onOpenChildren}
           />
         ) : (
@@ -490,7 +497,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-5 space-y-1">
             <label htmlFor="stories-library-theme-input" className="block text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-              {isEn ? 'Story Idea or Theme:' : 'فكرة الحدوتة أو بطل القصة:'}
+              {isEn ? 'Story Idea or Theme:' : 'فكرة القصة أو بطلها:'}
             </label>
             <input
               type="text"
@@ -502,18 +509,14 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing && kids.length > 0 && !effectiveIsGenerating) void handleGenerateStory();
               }}
-              placeholder={
-                isEn
-                  ? 'e.g. A friendly star visiting our home in Dammam...'
-                  : 'مثال: نجمة المساء التي زارت غرفة أطفالنا...'
-              }
+              placeholder={localWelcome.example}
               className="w-full min-h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
             />
           </div>
 
           <div className="lg:col-span-4 space-y-1">
             <label htmlFor="stories-library-moral-select" className="block text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-              {isEn ? 'Moral & Educational Preference:' : 'القيمة التربوية المفضلة:'}
+              {isEn ? 'Moral & Educational Preference:' : 'القيمة التي تفضلونها في القصة:'}
             </label>
             <select
               id="stories-library-moral-select"
@@ -543,12 +546,12 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               {effectiveIsGenerating
                 ? isEn
                   ? 'Making your story...'
-                  : 'بنعمل الحدوتة...'
+                  : 'جارٍ صنع القصة...'
                 : kids.length === 0
-                ? isEn ? 'Add a child profile first' : 'ضيفوا ملف طفل الأول'
+                ? isEn ? 'Add a child profile first' : 'أضيفوا ملف طفل أولًا'
                 : isEn
                 ? '✨ Make a bedtime story'
-                : '✨ اعملوا حدوتة جديدة'}
+                : '✨ اصنعوا قصة جديدة'}
             </button>
           </div>
         </div>
@@ -557,7 +560,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       {/* Filter Tabs per Child + Story Cards Grid */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label={isEn ? 'Filter stories by child' : 'تصفية الحواديت حسب الطفل'}>
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label={isEn ? 'Filter stories by child' : 'تصفية القصص حسب الطفل'}>
             <button
               type="button"
               data-testid="stories-filter-all"
@@ -604,8 +607,8 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               profile={parentProfile}
               language={isEn ? 'en' : 'ar'}
               className="lg:col-span-3"
-              message={isEn ? 'No saved stories for this family yet.' : 'لسه مفيش حواديت محفوظة للأسرة.'}
-              detail={isEn ? 'Create the first story above.' : 'ابدأوا بأول حدوتة من الجزء اللي فوق.'}
+              message={isEn ? 'No saved stories for this family yet.' : 'لا توجد قصص محفوظة للأسرة بعد.'}
+              detail={isEn ? 'Create the first story above.' : 'ابدأوا بأول قصة من الجزء أعلاه.'}
             />
           ) : visibleStories.slice(0, visibleStoryCount).map((story) => {
             const storyChild = kids.find((kid) => kid.id === story.childId);
@@ -659,7 +662,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
 
         {visibleStories.length > visibleStoryCount && (
           <button type="button" onClick={(event) => { focusAfterShowMore(event, visibleStories.length - visibleStoryCount, 30); setVisibleStoryCount((count) => count + 30); }} className="min-h-11 w-full rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs font-extrabold text-amber-900 dark:border-[#1E3646] dark:bg-[#142430] dark:text-amber-200 cursor-pointer">
-            {isEn ? `Show more stories (${visibleStories.length - visibleStoryCount} left)` : `شوفوا حواديت أكتر (${visibleStories.length - visibleStoryCount} باقي)`}
+            {isEn ? `Show more stories (${visibleStories.length - visibleStoryCount} left)` : `عرض قصص أخرى (${visibleStories.length - visibleStoryCount} متبقية)`}
           </button>
         )}
 
@@ -695,14 +698,14 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                       setScheduledStoryIds((prev) => [...prev, featuredStory.id]);
                     } catch {
                       scheduledRef.current.delete(featuredStory.id);
-                      onShowToast?.(isEn ? 'We could not add this story to the evening routine. Please try again.' : 'معرفناش نضيف الحدوتة لروتين المساء، جرّبوا مرة تانية.');
+                      onShowToast?.(isEn ? 'We could not add this story to the evening routine. Please try again.' : 'لم نتمكن من إضافة القصة إلى روتين المساء. حاولوا مرة أخرى.');
                     }
                   }}
                   className="min-h-11 px-3 py-1 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-[11px] font-extrabold cursor-pointer"
                 >
                   {effectiveScheduledStoryIds.includes(featuredStory.id)
-                    ? (isEn ? '✓ Added to evening routine' : '✓ اتجدولت في روتين المساء')
-                    : `+ ${isEn ? 'Add to Evening Routine' : 'جدولة في روتين المساء'}`}
+                    ? (isEn ? '✓ Added to evening routine' : '✓ أُضيفت إلى روتين المساء')
+                    : `+ ${isEn ? 'Add to Evening Routine' : 'إضافة إلى روتين المساء'}`}
                 </button>
               )}
             </div>
@@ -722,19 +725,19 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                   announce={false}
                   profile="child"
                   language={isEn ? 'en' : 'ar'}
-                  message={isEn ? '🎲 Play inside the story together' : '🎲 العبوا جوه الحدوتة سوا'}
-                  detail={isEn ? 'I am with you in the story — let us choose together.' : 'أنا معاكم في الحدوتة، يلا نختار سوا.'}
+                  message={isEn ? '🎲 Play inside the story together' : '🎲 العبوا داخل القصة معًا'}
+                  detail={isEn ? 'I am with you in the story — let us choose together.' : 'أنا معكم في القصة، هيا نختار معًا.'}
                 />
               )}
 
               <div className="space-y-1.5">
                 <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
-                  {isEn ? 'Which path should we take?' : 'نمشي من أنهي طريق؟'}
+                  {isEn ? 'Which path should we take?' : 'من أي طريق نمشي؟'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {([
-                    { id: 'garden' as const, ar: '🌳 طريق الشجرة والحديقة', en: '🌳 The tree & garden path', lineAr: 'مشينا بهدوء تحت الشجرة، وسمعنا صوت الورق بيهمس لينا.', lineEn: 'We walked gently under the tree and heard the leaves whisper.' },
-                    { id: 'stars' as const, ar: '⭐ طريق النجوم', en: '⭐ The starry path', lineAr: 'بصّينا للسما، وكل نجمة نوّرت خطوة صغيرة قدامنا.', lineEn: 'We looked up, and each star lit a small step ahead.' },
+                    { id: 'garden' as const, ar: '🌳 طريق الشجرة والحديقة', en: '🌳 The tree & garden path', lineAr: 'مشينا بهدوء تحت الشجرة، وسمعنا أوراقها تهمس لنا.', lineEn: 'We walked gently under the tree and heard the leaves whisper.' },
+                    { id: 'stars' as const, ar: '⭐ طريق النجوم', en: '⭐ The starry path', lineAr: 'نظرنا إلى السماء، فأنارت كل نجمة خطوة صغيرة أمامنا.', lineEn: 'We looked up, and each star lit a small step ahead.' },
                   ]).map((opt) => (
                     <button key={opt.id} type="button" aria-pressed={effectivePathChoice === opt.id}
                       onClick={() => setPathChoice(opt.id)}
@@ -746,24 +749,24 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                 {effectivePathChoice && (
                   <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
                     {effectivePathChoice === 'garden'
-                      ? (isEn ? 'We walked gently under the tree and heard the leaves whisper.' : 'مشينا بهدوء تحت الشجرة، وسمعنا صوت الورق بيهمس لينا.')
-                      : (isEn ? 'We looked up, and each star lit a small step ahead.' : 'بصّينا للسما، وكل نجمة نوّرت خطوة صغيرة قدامنا.')}
+                      ? (isEn ? 'We walked gently under the tree and heard the leaves whisper.' : 'مشينا بهدوء تحت الشجرة، وسمعنا أوراقها تهمس لنا.')
+                      : (isEn ? 'We looked up, and each star lit a small step ahead.' : 'نظرنا إلى السماء، فأنارت كل نجمة خطوة صغيرة أمامنا.')}
                   </p>
                 )}
               </div>
 
               <div className="space-y-1.5">
                 <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
-                  {isEn ? 'Tap a character to say hello:' : 'دوسوا على شخصية عشان نسلّم عليها:'}
+                  {isEn ? 'Tap a character to say hello:' : 'المسوا شخصية لنلقي عليها التحية:'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {([
-                    { emoji: '🐦', ar: 'العصفور', en: 'the bird', lineAr: 'العصفور قال: شكرًا إنكم اديتوني مساحتي بهدوء.', lineEn: 'The bird says: thank you for giving me calm space.' },
-                    { emoji: '🌙', ar: 'القمر', en: 'the moon', lineAr: 'القمر ابتسم وقال: وقت الحكاية قرب يخلص، والنوم جاي بهدوء.', lineEn: 'The moon smiles: story time is ending, and sleep is coming gently.' },
-                    { emoji: '🧒', ar: 'بطل الحدوتة', en: 'the story hero', lineAr: 'بطل الحدوتة قال: أنا مبسوط إني ساعدت وحكيت اللي حصل.', lineEn: 'The hero says: I am happy I helped and shared what happened.' },
+                    { emoji: '🐦', ar: 'العصفور', en: 'the bird', lineAr: 'قال العصفور: شكرًا لأنكم منحتموني مساحتي بهدوء.', lineEn: 'The bird says: thank you for giving me calm space.' },
+                    { emoji: '🌙', ar: 'القمر', en: 'the moon', lineAr: 'ابتسم القمر وقال: اقترب وقت الحكاية من الانتهاء، والنوم قادم بهدوء.', lineEn: 'The moon smiles: story time is ending, and sleep is coming gently.' },
+                    { emoji: '🧒', ar: 'بطل القصة', en: 'the story hero', lineAr: 'قال بطل القصة: سعيد لأنني ساعدت وحكيت ما حدث.', lineEn: 'The hero says: I am happy I helped and shared what happened.' },
                   ]).map((ch) => (
                     <button key={ch.emoji} type="button"
-                      aria-label={isEn ? `Tap ${ch.en}` : `دوسوا على ${ch.ar}`}
+                      aria-label={isEn ? `Tap ${ch.en}` : `المسوا ${ch.ar}`}
                       onClick={() => setCharacterLine(isEn ? ch.lineEn : ch.lineAr)}
                       className="min-h-[52px] min-w-[52px] px-3 py-2 rounded-2xl border border-amber-500/35 bg-amber-50 dark:bg-[#142430] text-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] motion-safe:active:scale-95 transition-transform motion-reduce:transition-none">
                       <span aria-hidden="true">{ch.emoji}</span>
@@ -775,7 +778,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
 
               <div className="space-y-1.5">
                 <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
-                  {isEn ? `Tap the stars to light them (${effectiveTappedStars.length}/5):` : `دوسوا على النجوم عشان تنوّر (${effectiveTappedStars.length}/٥):`}
+                  {isEn ? `Tap the stars to light them (${effectiveTappedStars.length}/5):` : `المسوا النجوم لتضيء (${effectiveTappedStars.length}/٥):`}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {[0, 1, 2, 3, 4].map((i) => {
@@ -794,23 +797,23 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
 
               <div className="space-y-1.5">
                 <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
-                  {isEn ? 'Choose how the story ends tonight:' : 'اختاروا نهاية الحدوتة الليلة دي:'}
+                  {isEn ? 'Choose how the story ends tonight:' : 'اختاروا نهاية قصة الليلة:'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" aria-pressed={effectiveEndingChoice === 'hug'} onClick={() => setEndingChoice('hug')}
                     className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${effectiveEndingChoice === 'hug' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
-                    {isEn ? '🤗 A warm hug ending' : '🤗 نهاية بحضن دافي'}
+                    {isEn ? '🤗 A warm hug ending' : '🤗 نهاية بحضن دافئ'}
                   </button>
                   <button type="button" aria-pressed={effectiveEndingChoice === 'song'} onClick={() => setEndingChoice('song')}
                     className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${effectiveEndingChoice === 'song' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
-                    {isEn ? '🎵 A quiet song ending' : '🎵 نهاية بأغنية هادية'}
+                    {isEn ? '🎵 A quiet song ending' : '🎵 نهاية بأغنية هادئة'}
                   </button>
                 </div>
                 {effectiveEndingChoice && (
                   <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
                     {effectiveEndingChoice === 'hug'
-                      ? (isEn ? 'The story ends with a warm hug and a calm goodnight. 🌙' : 'خلصت الحدوتة بحضن دافي و«تصبحوا على خير» بهدوء. 🌙')
-                      : (isEn ? 'The story ends with a quiet song you sing together, then sleep. 🌙' : 'خلصت الحدوتة بأغنية هادية تغنوها سوا، وبعدها النوم. 🌙')}
+                      ? (isEn ? 'The story ends with a warm hug and a calm goodnight. 🌙' : 'انتهت القصة بحضن دافئ و«تصبحون على خير» بهدوء. 🌙')
+                      : (isEn ? 'The story ends with a quiet song you sing together, then sleep. 🌙' : 'انتهت القصة بأغنية هادئة تغنونها معًا، ثم جاء النوم. 🌙')}
                   </p>
                 )}
               </div>
@@ -820,7 +823,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                   kind="success"
                   profile="child"
                   language={isEn ? 'en' : 'ar'}
-                  message={isEn ? 'Lovely! You finished the story together.' : 'برافو! كمّلتم الحدوتة سوا بهدوء.'}
+                  message={isEn ? 'Lovely! You finished the story together.' : 'أحسنتم! أكملتم القصة معًا بهدوء.'}
                 />
               )}
             </div>

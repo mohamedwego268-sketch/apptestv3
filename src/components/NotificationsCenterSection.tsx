@@ -28,7 +28,6 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
   language,
   onUpdateNotificationPrefs,
   onToggleReadNotification,
-  onMarkAllRead,
   onShowToast,
 }) => {
   const isEn = language === 'en';
@@ -61,6 +60,10 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
   const { motionEnabled } = useNekbaarAgentProfile();
   const emptyNotifCopy = getEmptyStateCopy('notifications', language);
   const familyAlertsHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const routineSlotsEnabled = prefs.morningEnabled || prefs.middayEnabled || prefs.eveningEnabled;
+  const quietHoursAmbiguous =
+    safeTime(prefs.quietHoursStart) !== '' &&
+    safeTime(prefs.quietHoursStart) === safeTime(prefs.quietHoursEnd);
 
   return (
     <div className={`space-y-5 ${motionEnabled ? '' : 'nk-section-still'}`}>
@@ -86,6 +89,19 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
               ? `Today's Notifications — ${locText(parentProfile.fullName, language).slice(0, 60)}`
               : `إشعارات اليوم — ${locText(parentProfile.fullName, language).slice(0, 60)}`}
           </h2>
+          <p className="text-xs font-bold leading-relaxed text-[var(--color-muted)]" role="status">
+            {unreadCount === 0
+              ? isEn
+                ? 'All caught up — nothing needs you right now 💚'
+                : 'كله تمام، مفيش حاجة مستنياكم دلوقتي 💚'
+              : routineUnreadCount > 0
+                ? isEn
+                  ? `${unreadCount} unread — start with the family alerts below, support messages can wait.`
+                  : `${unreadCount} لسه ما اتقروش — ابدأوا بتنبيهات الأسرة تحت، ورسائل الدعم تستنى على مهلها.`
+                : isEn
+                  ? `${unreadCount} support messages unread — read them whenever you like.`
+                  : `${unreadCount} رسائل دعم لسه ما اتقروش — اقروها وقت ما تحبوا.`}
+          </p>
         </div>
       </div>
 
@@ -97,15 +113,15 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-start gap-2.5 min-w-0">
               {/* الشخصية بتتبع الحساب النشط فعلًا: مرجانية للأم وتيل للأب. */}
-              <NekbaarAgentAvatar size={44} profile={activeParent} mood="welcome" />
+              <NekbaarAgentAvatar size={44} profile={activeParent} mood="welcome" lively motionEnabled={motionEnabled} />
               <div className="min-w-0">
               <h3 id="parent-support-notifications-heading" className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
                 💚 {isEn ? 'A little support for you, Mom & Dad' : 'رسائل دعم لطيفة للأب والأم'}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">
                 {isEn
-                  ? 'These stay here even if daily reminders are hidden or paused.'
-                  : 'بتفضل ظاهرة هنا حتى لو خفيتوا التذكيرات اليومية أو وقفتوها.'}
+                  ? 'For your current account only. These stay here even if daily reminders are hidden or paused, and marking family alerts as read never marks them.'
+                  : 'خاصة بحسابكم الحالي بس، وبتفضل ظاهرة حتى لو خفيتوا التذكيرات اليومية أو وقفتوها. وتحديد تنبيهات الأسرة كمقروءة مش بيعلّم عليها.'}
               </p>
               </div>
             </div>
@@ -193,17 +209,36 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                   ? '🙈 Hide daily reminders'
                   : '🙈 إخفاء التذكيرات اليومية'}
               </button>
-              {notifications.length > 0 && unreadCount > 0 && (
+              {routineUnreadCount > 0 && (
                 <PrimaryCtaButton
                   variant="orange"
                   size="sm"
-                  onClick={() => { onMarkAllRead(); window.requestAnimationFrame(() => familyAlertsHeadingRef.current?.focus({ preventScroll: true })); }}
+                  onClick={() => {
+                    // تنبيهات الأسرة بس: رسائل الدعم فوق ما تتعلّمش كمقروءة بالغلط.
+                    routineNotifications.filter((n) => !n.read).forEach((n) => onToggleReadNotification(n.id));
+                    onShowToast?.(isEn
+                      ? 'Family alerts marked as read — support messages are untouched'
+                      : 'اتعلّم على تنبيهات الأسرة كمقروءة، ورسائل الدعم زي ما هي');
+                    window.requestAnimationFrame(() => familyAlertsHeadingRef.current?.focus({ preventScroll: true }));
+                  }}
                 >
-                  ✓ {isEn ? 'Mark all today as read' : 'تحديد إشعارات اليوم كلها كمقروءة'}
+                  ✓ {isEn ? 'Mark family alerts as read' : 'تحديد تنبيهات الأسرة كمقروءة'}
                 </PrimaryCtaButton>
               )}
             </div>
           </div>
+
+          {(!prefs.enabled || !routineSlotsEnabled) && (
+            <p role="status" data-testid="notifications-routine-paused-note" className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/80 dark:bg-amber-950/25 px-3.5 py-2.5 text-[12px] font-bold leading-relaxed text-[var(--color-text)]">
+              {!prefs.enabled
+                ? (isEn
+                  ? 'Daily reminders are paused for your account. Support messages above stay available — turn reminders back on from Notification Schedule.'
+                  : 'التذكيرات اليومية موقوفة لحسابكم، ورسائل الدعم فوق لسه موجودة. شغّلوها تاني من «مواعيد الإشعارات» لما تحبوا.')
+                : (isEn
+                  ? 'All daily reminder times are off for your account. Pick Morning, Midday or Evening in Notification Schedule to bring them back.'
+                  : 'كل مواعيد التذكيرات اليومية مقفولة لحسابكم. اختاروا الصباح أو الظهيرة أو المساء من «مواعيد الإشعارات» عشان ترجع.')}
+            </p>
+          )}
 
           {routineNotifications.length === 0 && supportNotifications.length > 0 ? (
             // شخصية الدعم ظاهرة فوق أصلًا: الفراغ هنا نص هادي، مش حضور تاني.
@@ -292,8 +327,8 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
           </h3>
           <p className="text-[12px] leading-relaxed text-[var(--color-muted)]">
             {isEn
-              ? 'These times are for reminders inside Nekbaar — they are not phone notifications outside the app.'
-              : 'المواعيد دي لظهور التذكيرات جوه نكبر، ومش إشعارات موبايل بره التطبيق.'}
+              ? 'These times are for reminders inside Nekbaar — they are not phone notifications outside the app. Your choices save right away and belong to your account only. Clearing a time keeps the last saved one.'
+              : 'المواعيد دي لظهور التذكيرات جوه نكبر، ومش إشعارات موبايل بره التطبيق. اختياراتكم بتتحفظ على طول وبتخص حسابكم بس، ومسح وقت بيخلّي آخر وقت محفوظ زي ما هو.'}
           </p>
 
           <label className="flex min-h-11 items-center gap-2.5 p-3 rounded-2xl bg-amber-50/70 dark:bg-[#142430] border border-amber-200/80 dark:border-[#1E3646] cursor-pointer">
@@ -394,6 +429,13 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                 ? 'Quiet hours are saved as your preference. Reminders still appear here when you open Nekbaar — nothing is sent to your phone.'
                 : 'ساعات الهدوء بتتحفظ كتفضيل ليكم، والتذكيرات بتفضل باينة هنا لما تفتحوا نكبر — ومفيش حاجة بتتبعت للموبايل.'}
             </p>
+            {quietHoursAmbiguous && (
+              <p role="status" data-testid="notifications-quiet-hours-ambiguous" className="text-[12px] font-extrabold leading-relaxed text-amber-700 dark:text-amber-300">
+                {isEn
+                  ? 'Start and end are the same time, so there is no clear quiet period yet — choose a different end time.'
+                  : 'وقت البداية والنهاية زي بعض، فلسه مفيش فترة هدوء واضحة — اختاروا وقت نهاية مختلف.'}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="min-w-0">
                 <label htmlFor="quiet-hours-start" className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">

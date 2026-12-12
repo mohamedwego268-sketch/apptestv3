@@ -30,6 +30,32 @@ import {
 } from '../NekbaarAgentAvatar';
 import { AiModelId } from '../AiAssistantSection';
 import { safeHttpsUrl } from '../../services/safeHttpsUrl';
+import { getNeedByKey, isNeedRelevantAtAge } from '../../domain/storeNeeds';
+
+// Completed months from a real YYYY-MM-DD birth date; anything else (or a
+// future date) is unknown age, never a guessed stage.
+const ageMonthsFromBirth = (birth: string, todayISO: string): number | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((birth || '').trim());
+  const today = /^(\d{4})-(\d{2})-(\d{2})$/.exec((todayISO || '').trim());
+  if (!match || !today) return null;
+  const [by, bm, bd] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const [ty, tm, td] = [Number(today[1]), Number(today[2]), Number(today[3])];
+  const birthDate = new Date(Date.UTC(by, bm - 1, bd));
+  if (birthDate.getUTCFullYear() !== by || birthDate.getUTCMonth() !== bm - 1 || birthDate.getUTCDate() !== bd) return null;
+  let months = (ty - by) * 12 + (tm - bm);
+  if (td < bd) months -= 1;
+  return months >= 0 && months <= 18 * 12 ? months : null;
+};
+
+// Short, honest product title: only the listing's own words, trimmed at a
+// word boundary — no added benefit, rating, discount or urgency claim.
+const shortHonestTitle = (value: string, maxLength = 64): string => {
+  const clean = (value || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const cut = clean.slice(0, maxLength + 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace >= 30 ? cut.slice(0, lastSpace) : clean.slice(0, maxLength)).trim()}…`;
+};
 
 export interface FamilyAppModalsProps {
   state: FamilySpaceState;
@@ -191,6 +217,12 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
   // user prefers reduced motion.
   const [productPhotoTilt, setProductPhotoTilt] = useState<{ x: number; y: number } | null>(null);
   const [productJustAdded, setProductJustAdded] = useState(false);
+  // Safe share card: approval is asked fresh for every product/opening and
+  // is never remembered; copying is the only action, nothing auto-posts.
+  const [productShareOpen, setProductShareOpen] = useState(false);
+  const [parentApprovedShare, setParentApprovedShare] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
+  const [sizeConfirmedKey, setSizeConfirmedKey] = useState('');
   const productAddedTimerRef = useRef<number | null>(null);
   const tiltFrameRef = useRef<number | null>(null);
   const drawerSearchRef = useRef<HTMLInputElement | null>(null);
@@ -215,6 +247,9 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
     setActiveCommercialPhotoIndex(0);
     setProductPhotoTilt(null);
     setProductJustAdded(false);
+    setProductShareOpen(false);
+    setParentApprovedShare(false);
+    setShareFeedback('');
   }, [activeCommercialModal?.id]);
   useEffect(() => () => {
     if (productAddedTimerRef.current !== null) window.clearTimeout(productAddedTimerRef.current);
@@ -438,6 +473,43 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
     : activeCommercialModal?.isDemoData
       ? getProductUnsplashImageUrl(activeCommercialModal.category, activeCommercialModal.id)
       : '';
+  const commercialFullTitle = activeCommercialModal
+    ? (lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name)
+    : '';
+  const commercialDisplayTitle = shortHonestTitle(commercialFullTitle);
+  // Stage-need linkage: only an explicit needKeys declaration on the catalog
+  // row counts. No declaration = no claimed match, whatever the title says.
+  const commercialNeedKeys = (() => {
+    const raw = (activeCommercialModal as (CommercialCatalogItem & { needKeys?: unknown }) | null)?.needKeys;
+    return Array.isArray(raw)
+      ? [...new Set(raw.filter((key): key is string => typeof key === 'string' && key.trim().length > 0).map((key) => key.trim().toLowerCase()))].slice(0, 12)
+      : [];
+  })();
+  const commercialNeeds = commercialNeedKeys
+    .map((key) => getNeedByKey(key))
+    .filter((need): need is NonNullable<typeof need> => Boolean(need));
+  const commercialNeedRelevantNow = commercialNeeds.some((need) =>
+    state.kids.some((kid) => isNeedRelevantAtAge(need, ageMonthsFromBirth(kid.birth, todayISO))));
+  const commercialNeedsSizeConfirm = activeCommercialModal?.kind !== 'service'
+    && commercialNeeds.some((need) => need.requiresSizeConfirmation);
+  const commercialSizeConfirmKey = activeCommercialModal
+    ? `${activeCommercialModal.id}:${selectedModalVariant}` : '';
+  const commercialSizeConfirmed = sizeConfirmedKey === commercialSizeConfirmKey && commercialSizeConfirmKey !== '';
+  // Safe share text: short title + a plain family line only. Deliberately
+  // no price, discount, rating, seller claim, child data or order detail.
+  const productShareText = lang === 'en'
+    ? `A little Nekbaar moment ♥\n${commercialDisplayTitle}\nA family pick we wanted to share with you.`
+    : `لحظة صغيرة من نكبر ♥\n${commercialDisplayTitle}\nاختيار عائلي حبّينا نشاركه معاكم.`;
+  const copyProductShareText = async () => {
+    if (!parentApprovedShare) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(productShareText);
+      setShareFeedback(lang === 'en' ? 'Copied ✓ Paste it wherever you like — nothing was posted for you.' : 'اتنسخ ✓ الصقه في المكان اللي يعجبك، ومفيش حاجة اتنشرت لوحدها.');
+    } catch {
+      setShareFeedback(lang === 'en' ? 'Copy did not work here — select the text above and copy it yourself.' : 'النسخ ما اشتغلش هنا، حدّد النص اللي فوق وانسخه بنفسك.');
+    }
+  };
 
   return (
     <>
@@ -2538,16 +2610,22 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
             data-family-app-modal="commercial" aria-hidden={topModalKey !== 'commercial'} inert={topModalKey !== 'commercial'}
             tabIndex={-1}
             aria-labelledby="commercialModalTitle"
-            className="w-full max-w-4xl max-h-[calc(100dvh-20px)] sm:max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl dark:border-[#1E3646] dark:bg-[#101D26]"
+            className={`w-full max-w-4xl max-h-[calc(100dvh-20px)] sm:max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl dark:border-[#1E3646] dark:bg-[#101D26] ${motionEnabled ? '' : 'nekbaar-motion-off'}`}
           >
             <style>{`
               @keyframes nekbaar-add-pop { 0% { transform: scale(1); } 45% { transform: scale(1.035); } 100% { transform: scale(1); } }
               @keyframes nekbaar-add-rise { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1); } }
               .nekbaar-add-pop { animation: nekbaar-add-pop .45s ease-out; }
               .nekbaar-add-rise { animation: nekbaar-add-rise .6s ease-out forwards; }
+              .nekbaar-share-card { transition: transform .25s ease-out, box-shadow .25s ease-out; transform-style: preserve-3d; }
+              @media (hover: hover) and (pointer: fine) {
+                .nekbaar-share-card:hover { transform: perspective(700px) rotateX(1.5deg) rotateY(-1.5deg) translateY(-2px); }
+              }
+              .nekbaar-motion-off .nekbaar-share-card { transition: none !important; }
+              .nekbaar-motion-off .nekbaar-share-card:hover { transform: none !important; }
               @media (prefers-reduced-motion: reduce) {
                 .nekbaar-add-pop, .nekbaar-add-rise { animation: none !important; }
-                .nekbaar-product-photo { transform: none !important; transition: none !important; }
+                .nekbaar-product-photo, .nekbaar-share-card { transform: none !important; transition: none !important; }
               }
             `}</style>
             <div className="grid lg:grid-cols-[1.04fr_.96fr]">
@@ -2589,7 +2667,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <div className="flex min-w-0 flex-col p-4 sm:p-6">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 id="commercialModalTitle" className="text-xl font-black leading-snug text-[var(--color-text)] break-words sm:text-2xl">{lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name}</h2>
+                    <h2 id="commercialModalTitle" title={commercialDisplayTitle !== commercialFullTitle ? commercialFullTitle : undefined} className="text-xl font-black leading-snug text-[var(--color-text)] break-words sm:text-2xl">{commercialDisplayTitle}</h2>
+                    {commercialDisplayTitle !== commercialFullTitle && <p className="mt-1 break-words text-xs font-semibold leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'Full name: ' : 'الاسم الكامل: '}{commercialFullTitle}</p>}
                     {(activeCommercialModal.isDemoData || activeCommercialModal.isSponsored) && <span className="mt-2 inline-flex max-w-full break-words rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold leading-4 text-amber-900 dark:bg-[#3A2A17] dark:text-amber-200">{activeCommercialModal.isDemoData
                       ? (lang === 'en'
                         ? `Demo listing · illustrative price & photos${activeCommercialModal.isSponsored ? ' · example paid ad' : ''}`
@@ -2625,6 +2704,39 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   </div>
                 )}
 
+                  {commercialNeeds.length > 0 && activeCommercialModal.kind !== 'service' && (
+                    <div className="mt-4 space-y-2 rounded-2xl border border-teal-100 bg-teal-50/60 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
+                      <p className="text-xs font-extrabold leading-5 text-teal-950 dark:text-teal-50">
+                        {isEn ? 'Linked to a stage need' : 'مرتبط باحتياج مرحلة'}
+                        {commercialNeedRelevantNow ? (isEn ? ' for your child’s current stage' : ' مناسب لمرحلة طفلكم الحالية') : ''}
+                        {': '}{commercialNeeds.map((need) => isEn ? need.titleEn : need.titleAr).join(isEn ? ', ' : '، ')}
+                      </p>
+                      {commercialNeedsSizeConfirm && (
+                        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-extrabold leading-5 text-[var(--color-text)]">
+                          <input
+                            type="checkbox"
+                            checked={commercialSizeConfirmed}
+                            onChange={(event) => setSizeConfirmedKey(event.target.checked ? commercialSizeConfirmKey : '')}
+                            className="h-5 w-5 shrink-0 accent-[#0f766e]"
+                          />
+                          {isEn
+                            ? 'I confirmed the current size / age range before adding to the cart'
+                            : 'أكدت المقاس الحالي أو الفئة العمرية قبل الإضافة للسلة'}
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  {activeCommercialModal.kind !== 'service' && (
+                    <p role="status" className="mt-3 rounded-xl bg-teal-500/[0.07] px-3 py-2 text-xs font-bold leading-5 text-teal-900 dark:text-teal-100">
+                      {selectedModalVariant
+                        ? (lang === 'en'
+                          ? `Your pick: ${locText(selectedModalVariant, lang)} — it will sit on its own cart line.`
+                          : `اختيارك: ${locText(selectedModalVariant, lang)} — هيبقى في سطر لوحده في السلة.`)
+                        : activeCommercialModal.variants && activeCommercialModal.variants.length > 0
+                          ? (lang === 'en' ? 'No size/option picked yet — check the choices above before adding.' : 'لسه مخترتش مقاس أو اختيار، بص على الاختيارات اللي فوق قبل الإضافة.')
+                          : (lang === 'en' ? 'Ready to add — you can change the quantity in your cart.' : 'جاهز للإضافة، وتقدر تغيّر العدد من السلة.')}
+                    </p>
+                  )}
                   <div className="mt-4 space-y-2">
                     {productJustAdded && activeCommercialModal.kind !== 'service' && (
                       <NekbaarAgentMoment
@@ -2642,9 +2754,10 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     ) : (
                       <button
                         type="button"
-                        aria-disabled={productJustAdded}
+                        aria-disabled={productJustAdded || (commercialNeedsSizeConfirm && !commercialSizeConfirmed)}
                         onClick={() => {
-                          if (productJustAdded || !onceBriefly('add-cart', 1500)) return;
+                          if (productJustAdded || (commercialNeedsSizeConfirm && !commercialSizeConfirmed)) return;
+                          if (!onceBriefly('add-cart', 1500)) return;
                           // The chosen size travels with the item, so the cart
                           // keeps each size on its own line.
                           onAddToCart(activeCommercialModal, selectedModalVariant);
@@ -2682,7 +2795,35 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           : (lang === 'en' ? 'Add to cart & continue' : 'أضف للسلة وكمّل')}
                       </button>
                     )}
+                    {activeCommercialModal.kind !== 'service' && (
+                      <p className="text-center text-[11px] font-bold leading-5 text-[var(--color-muted)]">
+                        {commercialNeedsSizeConfirm && !commercialSizeConfirmed
+                          ? (isEn ? 'Confirm the size above first — adding to the cart is not a purchase.' : 'أكدوا المقاس اللي فوق الأول، والإضافة للسلة مش شراء.')
+                          : (isEn ? 'Adding to the cart is not a purchase — review and finish whenever you are ready.' : 'الإضافة للسلة مش شراء، راجعوا وكمّلوا وقت ما تحبوا.')}
+                      </p>
+                    )}
                     <button type="button" onClick={() => { if (productJustAdded || !onceBriefly('quick-wish', 1500)) return; onQuickAddWish(activeCommercialModal.name, activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, activeCommercialModal.emoji); onCloseCommercialModal(); }} className="min-h-11 w-full rounded-xl px-4 py-2 text-xs font-bold text-[var(--color-muted)] transition hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? '♡ Save' : '♡ أضف للأمنيات'}</button>
+                    <button type="button" aria-expanded={productShareOpen} onClick={() => { setProductShareOpen((open) => !open); setParentApprovedShare(false); setShareFeedback(''); }} className="min-h-11 w-full rounded-xl px-4 py-2 text-xs font-bold text-[var(--color-muted)] transition hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"><span aria-hidden="true">↗</span> {lang === 'en' ? 'Share safely' : 'شارك بأمان'}</button>
+                    {productShareOpen && (
+                      <div className="space-y-2.5 pt-1">
+                        <div className="nekbaar-share-card rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-center shadow-sm dark:border-teal-900/60 dark:bg-teal-950/20">
+                          <p className="text-[11px] font-black text-teal-800 dark:text-teal-200">{lang === 'en' ? 'A little Nekbaar moment' : 'لحظة صغيرة من نكبر'} <span aria-hidden="true" className="text-[#e86a3d]">♥</span></p>
+                          <p className="mt-1 break-words text-sm font-extrabold leading-6 text-[var(--color-text)]">{commercialDisplayTitle}</p>
+                          <p className="mt-1 text-xs font-semibold leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'A family pick we wanted to share with you.' : 'اختيار عائلي حبّينا نشاركه معاكم.'}</p>
+                        </div>
+                        <p className="text-[11px] font-semibold leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'No price, rating or child details on this card. Nothing is posted automatically.' : 'البطاقة من غير سعر ولا تقييم ولا بيانات طفل، ومفيش نشر تلقائي.'}</p>
+                        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-extrabold leading-5 text-[var(--color-text)]">
+                          <input type="checkbox" checked={parentApprovedShare} onChange={(event) => setParentApprovedShare(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#0f766e]" />
+                          {lang === 'en' ? 'I am the parent and I approve copying this text' : 'أنا ولي الأمر وموافق على نسخ النص ده'}
+                        </label>
+                        <label className="block text-[11px] font-bold text-[var(--color-muted)]">
+                          {lang === 'en' ? 'Card text' : 'نص البطاقة'}
+                          <textarea readOnly rows={3} value={productShareText} className="mt-1 w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-2 text-xs font-semibold leading-5 text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]" />
+                        </label>
+                        <button type="button" disabled={!parentApprovedShare} onClick={copyProductShareText} className="min-h-11 w-full rounded-xl bg-[#0f766e] px-3 text-xs font-extrabold text-white transition hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? 'Copy card text' : 'انسخ نص البطاقة'}</button>
+                        {shareFeedback && <p role="status" aria-live="polite" className="text-[11px] font-bold leading-5 text-teal-800 dark:text-teal-200">{shareFeedback}</p>}
+                      </div>
+                    )}
                   </div>
                 <details className="group mt-2 border-t border-[var(--color-border)]">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 text-xs font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] [&::-webkit-details-marker]:hidden">

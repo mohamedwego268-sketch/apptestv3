@@ -14,7 +14,13 @@
   --color-muted: #475569;
   --color-border: #E2E8F0;
   --color-accent: #0d9488;
-  --color-accent-contrast: #ffffff;
+  /* Stage 20 (Maryam) contrast: white on the identity accents was
+     3.74:1 (teal) / 3.20:1 (mom coral) / 2.29:1 (dark coral) /
+     2.49:1 (dark teal) — under WCAG AA for the small bold button
+     text that uses this pair. Accent hues are untouched; the
+     text-on-accent token now uses the existing identity ink
+     #0B131A instead (5.00 / 5.85 / 8.18 / 7.52 : 1). */
+  --color-accent-contrast: #0B131A;
   --color-accent-soft: #f0fdfa;
   --color-rose: #fff3ed;
   --color-rose-text: #c2410c;
@@ -36,7 +42,8 @@
   --color-art-start: #f0fdfa;
   --color-art-end: #fff4ef;
   --color-task-accent: #0f766e;
-  --color-focus: #0d9488;
+  /* Focus deepened within the same teal family: 3.74 -> 5.47:1. */
+  --color-focus: #0f766e;
   --color-nav-bg: rgba(255, 255, 255, 0.96);
   --color-role-soft: #f0fdfa;
   --color-role-text: #0f766e;
@@ -65,7 +72,10 @@
 
 :root[data-theme="mom"] {
   --color-accent: #e86a3d;
-  --color-accent-contrast: #ffffff;
+  --color-accent-contrast: #0B131A;
+  /* Mom focus follows her coral identity (existing rose-text
+     #c2410c, 5.18:1 on white) instead of dad teal. */
+  --color-focus: #c2410c;
   --color-accent-soft: #fff1f2;
   --color-hero-start: #fff5f2;
   --color-hero-mid: #fff1f2;
@@ -84,7 +94,7 @@
 
 :root[data-theme="dad"] {
   --color-accent: #0d9488;
-  --color-accent-contrast: #ffffff;
+  --color-accent-contrast: #0B131A;
   --color-accent-soft: #e0f2fe;
   --color-hero-start: #f0fdfa;
   --color-hero-mid: #e0f2fe;
@@ -134,7 +144,7 @@ html.dark {
   --color-muted: #CBD5E1;
   --color-border: #1E3646;
   --color-accent: #FF8C61;
-  --color-accent-contrast: #FFFFFF;
+  --color-accent-contrast: #0B131A;
   --color-accent-soft: #142430;
   --color-rose: #142430;
   --color-rose-text: #FECDD3;
@@ -167,7 +177,7 @@ html.dark {
 :root[data-color-mode="dark"][data-theme="dad"],
 html.dark[data-theme="dad"] {
   --color-accent: #14B8A6;
-  --color-accent-contrast: #FFFFFF;
+  --color-accent-contrast: #0B131A;
   --color-accent-soft: #142430;
   --color-hero-start: #0E212D;
   --color-hero-mid: #112635;

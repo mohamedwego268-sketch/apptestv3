@@ -117,6 +117,8 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
   const visibleTasks = sortedFilteredTasks.slice(0, taskWindow.shown);
   // نور: لحظة احتفال صغيرة عند إكمال مهمة فعليًا
   const [celebration, setCelebration] = useState<{ taskId: number; key: number } | null>(null);
+  // حذف بضغطتين: ضغطة بالغلط من أم شايلة طفل ما تمسحش مهمة على طول.
+  const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<number | null>(null);
   useEffect(() => {
     if (!celebration) return;
     const timer = window.setTimeout(() => setCelebration(null), 1600);
@@ -181,6 +183,10 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 : isEn
                 ? `Next: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`
                 : `الخطوة الجاية: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`}
+              {todayTasks.length > 0 &&
+                (isEn
+                  ? ` · Done today: ${doneTodayCount} of ${todayTasks.length}`
+                  : ` · خلصتوا النهاردة ${doneTodayCount} من ${todayTasks.length}`)}
             </p>
           </div>
           {state.tasks.length > 0 && (
@@ -528,18 +534,39 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                       <button
                         type="button"
                         aria-label={`${isEn ? 'Edit task' : 'تعديل المهمة'} ${locText(task.name, lang)}`}
-                        onClick={() => onOpenEditTask(task)}
+                        onClick={() => { setConfirmDeleteTaskId(null); onOpenEditTask(task); }}
                         className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all motion-reduce:transition-none duration-200 ease-in-out motion-safe:active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                       >
                         {isEn ? 'Edit' : 'تعديل'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => { onDeleteTask(task.id); focusTasksRegion(); }}
-                        aria-label={`${isEn ? 'Delete task' : 'حذف المهمة'} ${locText(task.name, lang)}`}
-                        className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-sm font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all motion-reduce:transition-none duration-200 ease-in-out motion-safe:active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
+                        onClick={() => {
+                          if (confirmDeleteTaskId !== task.id) {
+                            setConfirmDeleteTaskId(task.id);
+                            return;
+                          }
+                          setConfirmDeleteTaskId(null);
+                          onDeleteTask(task.id);
+                          focusTasksRegion();
+                        }}
+                        onBlur={() => {
+                          if (confirmDeleteTaskId === task.id) setConfirmDeleteTaskId(null);
+                        }}
+                        aria-label={
+                          confirmDeleteTaskId === task.id
+                            ? isEn
+                              ? `Tap again to delete ${locText(task.name, lang)}`
+                              : `اضغطوا تاني لحذف ${locText(task.name, lang)}`
+                            : `${isEn ? 'Delete task' : 'حذف المهمة'} ${locText(task.name, lang)}`
+                        }
+                        className={`min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-sm font-bold border transition-all motion-reduce:transition-none duration-200 ease-in-out motion-safe:active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d] ${
+                          confirmDeleteTaskId === task.id
+                            ? 'border-red-600 bg-red-600 text-white'
+                            : 'border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400'
+                        }`}
                       >
-                        ×
+                        {confirmDeleteTaskId === task.id ? (isEn ? 'Delete?' : 'حذف؟') : '×'}
                       </button>
                     </div>
                   }

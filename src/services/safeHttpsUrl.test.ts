@@ -102,3 +102,42 @@ describe('safeHttpsUrl', () => {
     assert.ok(safeHttpsUrl('https://images.unsplash.com/photo-1'));
   });
 });
+
+describe('safeHttpsUrl stage20 + safeShareHttpsUrl', () => {
+  it('rejects trailing-dot, ambiguous numeric and translator/service hosts', async () => {
+    const { safeHttpsUrl: safe } = await import('./safeHttpsUrl');
+    for (const url of [
+      'https://example.com./x',
+      'https://123.456/x',
+      'https://[::ffff:0:7f00:1]/x',
+      'https://[::ffff:8.8.8.8]/x',
+      'https://[64:ff9b::8.8.8.8]/x',
+      'https://[64:ff9b:1::8.8.8.8]/x',
+      'https://[2001:3::1]/x',
+      'https://[2001:4:112::1]/x',
+      'https://[2620:4f:8000::1]/x',
+    ]) {
+      assert.equal(safe(url), undefined, url);
+    }
+    assert.ok(safe('https://images.unsplash.com/photo-1'));
+    assert.ok(safe('https://project.supabase.co/storage/v1/object/sign/a.png?token=abc'));
+  });
+
+  it('share URL drops tracking/secret params and fragment, keeps content params', async () => {
+    const { safeShareHttpsUrl } = await import('./safeHttpsUrl');
+    assert.equal(
+      safeShareHttpsUrl('https://www.nekbaar.com/store/toy?utm_source=wa&fbclid=x&color=red#reviews'),
+      'https://www.nekbaar.com/store/toy?color=red',
+    );
+    assert.equal(
+      safeShareHttpsUrl('https://example.com/story?id=7&token=secret&sig=abc'),
+      'https://example.com/story?id=7',
+    );
+    // روابط الدعوة/التعيين سر في مسارها — ما تتشاركش أصلًا.
+    assert.equal(safeShareHttpsUrl('https://example.com/invite/abc123'), undefined);
+    assert.equal(safeShareHttpsUrl('https://example.com/reset/abc123'), undefined);
+    assert.equal(safeShareHttpsUrl('https://example.com/auth/callback?code=x'), undefined);
+    assert.equal(safeShareHttpsUrl('http://example.com/story'), undefined);
+    assert.equal(safeShareHttpsUrl('https://127.0.0.1/story'), undefined);
+  });
+});
