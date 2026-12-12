@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChildProfile,
   FamilySpaceState,
@@ -6,7 +6,10 @@ import {
   RoutineTask,
   TaskCadence,
   TaskReminderInfo,
+  dateLocalISO,
   getRoutineTaskReminder,
+  isTaskCompletedOnDate,
+  isTaskScheduledForDate,
   locText,
 } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
@@ -20,7 +23,13 @@ import {
   CelebrationBurst,
   GentleTiltCard,
   GrowthTree,
+  NourAgentMoment,
+  NOUR_LIST_PAGE_SIZE,
   NourDelightStyles,
+  nourCompareTaskTimes,
+  nourFocusSoon,
+  nourListWindow,
+  nourSafeDayOfMonth,
 } from './NourDailyDelight';
 
 export interface DailyRoutineSectionProps {
@@ -54,7 +63,6 @@ export interface DailyRoutineSectionProps {
 export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
   state,
   lang,
-  completedTasksCount,
   routineReminderFilter,
   setRoutineReminderFilter,
   routineApproachingWindow,
@@ -79,11 +87,34 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
   onDeleteTask,
 }) => {
   const isEn = lang === 'en';
-  const nextOpenTask = state.tasks
-    .filter((task) => !task.done)
-    .slice()
-    .sort((a, b) => (a.time || '').localeCompare(b.time || ''))[0];
-  const allTasksDone = state.tasks.length > 0 && !nextOpenTask;
+  // «الخطوة الجاية» وشجرة اليوم من مهام النهاردة فعلًا،
+  // مش مهمة شهرية لسه ما جاش يومها.
+  const todayISO = dateLocalISO(new Date());
+  // فرز وتصفية مرة واحدة لما المهام/اليوم يتغيروا، مش مع كل رسم.
+  const { todayTasks, nextOpenTask, doneTodayCount } = useMemo(() => {
+    const scheduled = state.tasks.filter((task) => isTaskScheduledForDate(task, todayISO));
+    return {
+      todayTasks: scheduled,
+      nextOpenTask: scheduled
+        .filter((task) => !isTaskCompletedOnDate(task, todayISO))
+        .slice()
+        .sort((a, b) => nourCompareTaskTimes(a.time, b.time))[0],
+      doneTodayCount: scheduled.filter((task) => isTaskCompletedOnDate(task, todayISO)).length,
+    };
+  }, [state.tasks, todayISO]);
+  const allTasksDone = todayTasks.length > 0 && !nextOpenTask;
+  // ترتيب ثابت بالوقت الحقيقي، واللي من غير وقت في الآخر.
+  const sortedFilteredTasks = useMemo(
+    () => filteredTasks.slice().sort((a, b) => nourCompareTaskTimes(a.time, b.time)),
+    [filteredTasks],
+  );
+  // حد عرض آمن: أول دفعة بس، والباقي بعدد مخفي صريح وزر «المزيد».
+  const [visibleTaskCount, setVisibleTaskCount] = useState(NOUR_LIST_PAGE_SIZE);
+  useEffect(() => {
+    setVisibleTaskCount(NOUR_LIST_PAGE_SIZE);
+  }, [routineReminderFilter, routineCadenceFilter, routineKidFilter, routineStatusFilter, routineApproachingWindow, routineRefTimePreset]);
+  const taskWindow = nourListWindow(sortedFilteredTasks.length, visibleTaskCount);
+  const visibleTasks = sortedFilteredTasks.slice(0, taskWindow.shown);
   // نور: لحظة احتفال صغيرة عند إكمال مهمة فعليًا
   const [celebration, setCelebration] = useState<{ taskId: number; key: number } | null>(null);
   useEffect(() => {
@@ -91,8 +122,34 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
     const timer = window.setTimeout(() => setCelebration(null), 1600);
     return () => window.clearTimeout(timer);
   }, [celebration]);
+  // فلتر طفل اتحذف ما يسيبش القائمة فاضية وقائمة الاختيار من غير قيمة.
+  useEffect(() => {
+    if (
+      routineKidFilter !== 'all' &&
+      !state.kids.some((kid) => String(kid.id) === routineKidFilter)
+    ) {
+      setRoutineKidFilter('all');
+    }
+  }, [routineKidFilter, state.kids, setRoutineKidFilter]);
+
+  // إنجاز/حذف/«المزيد» الأخير ممكن يخفي البطاقة اللي عليها التركيز (فلتر حالة):
+  // نرجّع التركيز لقائمة المهام بدل ما يقع على أول الصفحة.
+  const tasksRegionRef = useRef<HTMLDivElement | null>(null);
+  const focusTasksRegion = () => nourFocusSoon(() => tasksRegionRef.current);
+
   const handleToggleTask = (task: RoutineTask, done: boolean) => {
-    if (done && !task.done) setCelebration({ taskId: task.id, key: Date.now() });
+    if (
+      (routineStatusFilter === 'open' && done) ||
+      (routineStatusFilter === 'done' && !done)
+    ) {
+      focusTasksRegion();
+    }
+    if (done && !isTaskCompletedOnDate(task, todayISO)) {
+      setCelebration({ taskId: task.id, key: Date.now() });
+    } else if (!done) {
+      // التراجع عن الإنجاز يلغي الاحتفال فورًا، مش يفضل «برافو» على مهمة رجعت مفتوحة.
+      setCelebration((previous) => (previous?.taskId === task.id ? null : previous));
+    }
     onToggleTask(task.id, done);
   };
 
@@ -117,13 +174,13 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 ? isEn
                   ? 'No tasks here yet'
                   : 'لسه مفيش مهام هنا'
-                : allTasksDone
+                : !nextOpenTask
                 ? isEn
-                  ? 'Well done — everything here is done 💚'
-                  : 'برافو عليكم، خلصتوا كل المهام اللي هنا 💚'
+                  ? 'No steps left here today 💚'
+                  : 'مفيش خطوات باقية هنا النهاردة 💚'
                 : isEn
-                ? `Done ${completedTasksCount} of ${state.tasks.length} · Next: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`
-                : `خلصتوا ${completedTasksCount} من ${state.tasks.length} · الخطوة الجاية: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`}
+                ? `Next: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`
+                : `الخطوة الجاية: ${locText(nextOpenTask.name, lang)}${nextOpenTask.time ? ` · ${locText(nextOpenTask.time, lang)}` : ''}`}
             </p>
           </div>
           {state.tasks.length > 0 && (
@@ -140,7 +197,36 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
           {celebration && !filteredTasks.some((t) => t.id === celebration.taskId) && (
             <CelebrationBurst burstKey={celebration.key} />
           )}
-          <GrowthTree done={completedTasksCount} total={state.tasks.length} isEn={isEn} />
+          {/* لحظة واحدة فوق الشجرة: احتفال عند الإكمال، وتشجيع هادي غير كده */}
+          <NourAgentMoment
+            key={celebration ? celebration.key : 'routine-moment'}
+            testId="routine-agent-moment"
+            className={state.tasks.length > 0 ? 'mb-2.5' : ''}
+            size={celebration || allTasksDone ? 44 : 40}
+            isEn={isEn}
+            mood={celebration || allTasksDone ? 'celebrate' : state.tasks.length === 0 ? 'welcome' : 'idle'}
+            textAr={
+              celebration
+                ? 'برافو! خطوة خلصت'
+                : allTasksDone
+                  ? 'كل خطوات النهاردة خلصت، برافو عليكم'
+                  : state.tasks.length === 0
+                    ? 'لسه فاضي هنا، نبدأ بخطوة صغيرة؟'
+                    : 'خطوة خطوة، والشجرة بتكبر معاكم'
+            }
+            textEn={
+              celebration
+                ? 'Well done! A step is done'
+                : allTasksDone
+                  ? 'Every step today is done — well done'
+                  : state.tasks.length === 0
+                    ? 'Nothing here yet — start with one small step?'
+                    : 'Step by step, your tree grows with you'
+            }
+          />
+          {todayTasks.length > 0 && (
+            <GrowthTree done={doneTodayCount} total={todayTasks.length} isEn={isEn} />
+          )}
         </div>
       </div>
 
@@ -176,7 +262,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 type="button"
                 onClick={() => setRoutineReminderFilter('all')}
                 aria-pressed={routineReminderFilter === 'all'}
-                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all motion-reduce:transition-none duration-300 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
                   routineReminderFilter === 'all'
                     ? 'bg-[var(--color-accent)] text-[var(--color-accent-contrast)] border-transparent'
                     : 'border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)]'
@@ -188,7 +274,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 type="button"
                 onClick={() => setRoutineReminderFilter('overdue')}
                 aria-pressed={routineReminderFilter === 'overdue'}
-                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all motion-reduce:transition-none duration-300 ease-in-out tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
                   routineReminderFilter === 'overdue'
                     ? 'bg-red-700 text-white border-red-700'
                     : 'bg-red-50 dark:bg-[#142430] text-red-800 dark:text-rose-300 border-red-200 dark:border-[#1E3646] hover:bg-red-100'
@@ -202,7 +288,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 type="button"
                 onClick={() => setRoutineReminderFilter('approaching')}
                 aria-pressed={routineReminderFilter === 'approaching'}
-                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all duration-300 ease-in-out tabular-nums cursor-pointer ${
+                className={`min-h-[44px] px-3 py-1 rounded-xl text-xs font-extrabold border transition-all motion-reduce:transition-none duration-300 ease-in-out tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
                   routineReminderFilter === 'approaching'
                     ? 'bg-amber-600 text-white border-amber-600'
                     : 'bg-amber-50 dark:bg-[#142430] text-amber-900 dark:text-amber-300 border-amber-300 dark:border-[#1E3646] hover:bg-amber-100'
@@ -219,9 +305,9 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <select
                 id="routineLeadWindow"
                 aria-label={isEn ? 'Reminder lead time' : 'التنبيه قبل الموعد بقد إيه'}
-                value={routineApproachingWindow}
+                value={[30, 60, 90, 120].includes(routineApproachingWindow) ? routineApproachingWindow : 60}
                 onChange={(e) => setRoutineApproachingWindow(Number(e.target.value))}
-                className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
               >
                 <option value={30}>{isEn ? 'Alert 30m before' : 'تنبيه قبل 30 دقيقة'}</option>
                 <option value={60}>{isEn ? 'Alert 60m before' : 'تنبيه قبل 60 دقيقة'}</option>
@@ -231,9 +317,9 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               <select
                 id="routineRefTime"
                 aria-label={isEn ? 'Reference time' : 'احسبوا المواعيد على أساس أنهي وقت'}
-                value={routineRefTimePreset}
+                value={['live', '07:15', '15:45', '18:20', '20:30'].includes(routineRefTimePreset) ? routineRefTimePreset : 'live'}
                 onChange={(e) => setRoutineRefTimePreset(e.target.value)}
-                className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
               >
                 <option value="live">{isEn ? 'Current time' : 'الوقت الحالي'}</option>
                 <option value="07:15">{isEn ? 'Morning (07:15 AM)' : 'صباحًا (07:15 ص)'}</option>
@@ -262,7 +348,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                   type="button"
                   onClick={() => setRoutineCadenceFilter(tab.id as 'all' | TaskCadence)}
                   aria-pressed={routineCadenceFilter === tab.id}
-                  className={`min-h-[44px] px-3 py-1.5 text-xs font-extrabold rounded-xl transition-all duration-300 ease-in-out cursor-pointer ${
+                  className={`min-h-[44px] px-3 py-1.5 text-xs font-extrabold rounded-xl transition-all motion-reduce:transition-none duration-300 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
                     routineCadenceFilter === tab.id
                       ? 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] shadow-xs'
                       : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -279,7 +365,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 aria-label={isEn ? 'Filter by child' : 'اختاروا طفل أو كل الأسرة'}
                 value={routineKidFilter}
                 onChange={(e) => setRoutineKidFilter(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
               >
                 <option value="all">{isEn ? 'Everyone in the family' : 'كل الأسرة'}</option>
                 {state.kids.map((k) => (
@@ -293,7 +379,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 aria-label={isEn ? 'Task status' : 'حالة المهمة'}
                 value={routineStatusFilter}
                 onChange={(e) => setRoutineStatusFilter(e.target.value as 'all' | 'open' | 'done')}
-                className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)]"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3 py-2 text-xs font-bold text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
               >
                 <option value="all">{isEn ? 'All' : 'الكل'}</option>
                 <option value="open">{isEn ? 'Not done yet' : 'لسه ما خلصتش'}</option>
@@ -305,11 +391,12 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
       </SectionToolsDrawer>
       )}
 
-      <div className="rounded-2xl sm:rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 soft-card-surface space-y-3.5">
+      <div ref={tasksRegionRef} tabIndex={-1} aria-label={isEn ? 'Tasks list' : 'قائمة المهام'} className="rounded-2xl sm:rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 soft-card-surface space-y-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]">
 
         {/* Tasks Grid Cards with Standardized SoftFilledIcon & Visual Reminder Badges */}
         {filteredTasks.length === 0 ? (
           <FriendlyEmptyState
+            presence="none"
             id="empty-routine-state"
             iconId="routine"
             tone="teal"
@@ -325,8 +412,8 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
             subtitle={
               state.tasks.length === 0
                 ? isEn
-                  ? 'Start with one small task, and the rest can come later.'
-                  : 'ابدأوا بمهمة واحدة صغيرة، والباقي ييجي بعدين على مهلكم.'
+                  ? 'One small task is enough — the rest can come later.'
+                  : 'مهمة واحدة صغيرة تكفي، والباقي ييجي بعدين على مهلكم.'
                 : isEn
                 ? 'Your tasks are still here — see them all again with one tap.'
                 : 'مهامكم لسه موجودة، شوفوها كلها تاني بضغطة واحدة.'
@@ -348,12 +435,14 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                     setRoutineCadenceFilter('all');
                     setRoutineKidFilter('all');
                     setRoutineStatusFilter('all');
+                    focusTasksRegion();
                   }
             }
           />
         ) : (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredTasks.map((task) => {
+            {visibleTasks.map((task) => {
               const assignedKid = task.kidId ? kidMap[String(task.kidId)] : null;
               const reminder = getRoutineTaskReminder(
                 task,
@@ -361,12 +450,18 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                 routineApproachingWindow,
                 state.language
               );
+              // حالة البطاقة بإنجاز النهاردة الحقيقي، مش done قديم من يوم فات.
+              const doneToday = isTaskCompletedOnDate(task, todayISO);
+              // الحضور ليومه بس: مهمة أسبوعية/شهرية مش ميعادها النهاردة
+              // ما تتعلمش «خلصت النهاردة» من هنا (التراجع عن إنجاز قائم متاح).
+              const scheduledToday = isTaskScheduledForDate(task, todayISO);
+              const toggleLocked = !scheduledToday && !doneToday;
               const taskTone =
                 reminder.status === 'overdue'
                   ? 'rose'
                   : reminder.status === 'approaching'
                   ? 'amber'
-                  : task.done
+                  : doneToday
                   ? 'emerald'
                   : 'teal';
 
@@ -380,7 +475,6 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                   categoryKey="routine"
                   itemIdOrIndex={task.id}
                   darkMode={state.darkMode}
-                  onThumbnailClick={() => handleToggleTask(task, !task.done)}
                   topLeftBadge={locText(task.category, lang)}
                   topRightBadge={
                     <span>
@@ -388,31 +482,37 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                     </span>
                   }
                   titlePrefixSlot={
-                    <label className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] -m-2 cursor-pointer">
+                    /* حضور واحد صريح من مربع الإنجاز بس: ضغطة صورة البطاقة ما تبدّلش الحالة بالغلط، والمربع نفسه لازم يستقبل اللمس رغم pointer-events-none حوالين العنوان. */
+                    <label className="pointer-events-auto inline-flex items-center justify-center min-w-[44px] min-h-[44px] -m-2 cursor-pointer rounded-xl focus-within:outline-none focus-within:ring-2 focus-within:ring-[#0d9488]">
                       <input
                         type="checkbox"
-                        checked={task.done}
-                        aria-label={locText(task.name, lang)}
+                        checked={doneToday}
+                        disabled={toggleLocked}
+                        aria-label={isEn ? `${locText(task.name, lang)} — ${toggleLocked ? 'not scheduled today' : doneToday ? 'done today' : 'not done yet today'}` : `${locText(task.name, lang)} — ${toggleLocked ? 'مش ميعادها النهاردة' : doneToday ? 'خلصت النهاردة' : 'لسه ما خلصتش النهاردة'}`}
                         onChange={(e) => {
                           e.stopPropagation();
                           handleToggleTask(task, e.target.checked);
                         }}
-                        className="w-6 h-6 accent-[var(--color-task-accent)] shrink-0 cursor-pointer"
+                        className="w-6 h-6 accent-[var(--color-task-accent)] shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
                       />
                     </label>
                   }
                   title={
-                    <span className={task.done ? 'line-through opacity-75' : ''}>
+                    <span className={doneToday ? 'line-through opacity-75' : ''}>
                       {locText(task.name, lang)}
                     </span>
                   }
                   metaLeft={
-                    <span>
-                      👶 {assignedKid ? locText(assignedKid.name, lang) : locText('الأسرة', lang)} ·{' '}
+                    <span className="break-words">
+                      👶 {assignedKid ? locText(assignedKid.name, lang) : task.kidId ? (isEn ? 'Child not in the list' : 'طفل مش في القائمة') : locText('الأسرة', lang)} ·{' '}
                       {task.cadence === 'monthly'
-                        ? isEn
-                          ? `Monthly (Day ${task.dayOfMonth || 1})`
-                          : `شهري (يوم ${task.dayOfMonth || 1})`
+                        ? nourSafeDayOfMonth(task.dayOfMonth) !== null
+                          ? isEn
+                            ? `Monthly (Day ${nourSafeDayOfMonth(task.dayOfMonth)})`
+                            : `شهري (يوم ${nourSafeDayOfMonth(task.dayOfMonth)})`
+                          : isEn
+                            ? 'Monthly'
+                            : 'شهري'
                         : task.cadence === 'weekly'
                         ? isEn
                           ? 'Weekly'
@@ -424,19 +524,20 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                   }
                   metaRightAction={renderReminderBadge(reminder)}
                   footerRight={
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
+                        aria-label={`${isEn ? 'Edit task' : 'تعديل المهمة'} ${locText(task.name, lang)}`}
                         onClick={() => onOpenEditTask(task)}
-                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-200 ease-in-out active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all motion-reduce:transition-none duration-200 ease-in-out motion-safe:active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                       >
                         {isEn ? 'Edit' : 'تعديل'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteTask(task.id)}
+                        onClick={() => { onDeleteTask(task.id); focusTasksRegion(); }}
                         aria-label={`${isEn ? 'Delete task' : 'حذف المهمة'} ${locText(task.name, lang)}`}
-                        className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-sm font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-200 ease-in-out active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
+                        className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl text-sm font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all motion-reduce:transition-none duration-200 ease-in-out motion-safe:active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
                       >
                         ×
                       </button>
@@ -447,6 +548,16 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               );
             })}
           </div>
+          {taskWindow.hidden > 0 && (
+            <button
+              type="button"
+              onClick={() => { setVisibleTaskCount(taskWindow.nextVisible); if (taskWindow.nextVisible >= sortedFilteredTasks.length) focusTasksRegion(); }}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] px-3 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+            >
+              {isEn ? `Show more tasks (${taskWindow.hidden} hidden)` : `عرض مهام أكتر (${taskWindow.hidden} مخفية)`}
+            </button>
+          )}
+          </>
         )}
       </div>
     </section>

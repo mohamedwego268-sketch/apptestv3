@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { LanguageCode } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec, getProductUnsplashImageUrl } from '../domain/cardBackgrounds';
 import { AiRobotHeadIcon, ThreeDIcon, ThreeDIconId } from './ThreeDVisuals';
-import { NEKBAAR_AGENT_IMAGE } from '../assets/nekbaarAgentImage';
+import { NekbaarAgentAvatar } from './NekbaarAgentAvatar';
 
 export { AiRobotHeadIcon };
 
@@ -62,6 +62,12 @@ export const NEKBAAR_FOCUS_RING =
  * remounting (e.g. changing `key`). All of these stop under
  * `prefers-reduced-motion: reduce` via the global rule in the CSS layer.
  */
+/** Motion-off contract: localStorage `nekbaar-motion-off-v1` === '1'
+ *  <=> `data-nk-motion="off"` on <html> (applied from first load and by
+ *  the Profile settings toggle, which writes both). A `.nk-motion-off`
+ *  class calms one subtree. The CSS layer honors both signals. */
+export const NEKBAAR_MOTION_OFF_STORAGE_KEY = 'nekbaar-motion-off-v1';
+
 export const NEKBAAR_MOTION_CLASSES = {
   float: 'nk-motion-float',
   celebrate: 'nk-motion-celebrate',
@@ -72,6 +78,25 @@ export const NEKBAAR_MOTION_CLASSES = {
   revealDelay2: 'nk-motion-reveal-delay-2',
   revealDelay3: 'nk-motion-reveal-delay-3',
   press: 'nk-motion-press',
+  /** Manual stop for a subtree; app-wide via data-nk-motion="off" on <html>. */
+  motionOff: 'nk-motion-off',
+} as const;
+
+/**
+ * Character-presence utilities (defined in nekbaar-visual-quality.css).
+ * Dosage contract: one presence per screen region, max 2 sparkles around
+ * it, never inside list rows. Prefer <NekbaarCharacterPresence> over
+ * hand-rolling halo/sparkle markup so the dose stays identical everywhere.
+ */
+export const NEKBAAR_PRESENCE_CLASSES = {
+  root: 'nk-presence',
+  art: 'nk-presence-art',
+  halo: 'nk-presence-halo',
+  sparkle: 'nk-presence-sparkle',
+  sparkleTeal: 'nk-presence-sparkle-teal',
+  sparkleBlue: 'nk-presence-sparkle-blue',
+  sparkleDelay1: 'nk-presence-sparkle-delay-1',
+  sparkleDelay2: 'nk-presence-sparkle-delay-2',
 } as const;
 
 /** Shared accessibility utilities (defined in nekbaar-visual-quality.css). */
@@ -172,7 +197,7 @@ export const UnifiedBadge: React.FC<UnifiedBadgeProps> = ({
   return (
     <span
       data-unified-badge="true"
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] leading-tight font-extrabold ${toneClasses.badge} shadow-2xs select-none whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] leading-tight font-extrabold ${toneClasses.badge} shadow-2xs select-none max-w-full break-words text-start ${className}`}
     >
       {iconId && <ThreeDIcon id={iconId} size={12} />}
       <span>{content}</span>
@@ -393,7 +418,24 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
 }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [focusPaused, setFocusPaused] = useState(false);
+  const [touchPaused, setTouchPaused] = useState(false);
+  const isPaused = hoverPaused || focusPaused || touchPaused;
+  const [userPaused, setUserPaused] = useState(false);
+  const [inView, setInView] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [manualMotionOff, setManualMotionOff] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReducedMotion(query.matches);
+    sync();
+    query.addEventListener?.('change', sync);
+    return () => query.removeEventListener?.('change', sync);
+  }, []);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  // سحبة لمس فوق زرار ما تتحولش لدوسة على الشريحة الجديدة بعدها.
+  const swipeClickSuppressRef = useRef(0);
   const [domDark, setDomDark] = useState<boolean>(() =>
     typeof document !== 'undefined'
       ? document.documentElement.getAttribute('data-color-mode') === 'dark' ||
@@ -408,24 +450,39 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
         document.documentElement.getAttribute('data-color-mode') === 'dark' ||
           document.documentElement.classList.contains('dark')
       );
+      setManualMotionOff(document.documentElement.dataset.nkMotion === 'off');
     };
     syncDomMode();
     const obs = new MutationObserver(syncDomMode);
     obs.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-color-mode', 'class'],
+      attributeFilter: ['data-color-mode', 'class', 'data-nk-motion'],
     });
     return () => obs.disconnect();
   }, []);
 
   useEffect(() => {
-    if (slides.length <= 1 || isPaused || autoPlayMs <= 0) return;
+    setActiveIdx((prev) => (slides.length ? Math.min(prev, slides.length - 1) : 0));
+  }, [slides.length]);
+
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.2 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (slides.length <= 1 || isPaused || userPaused || manualMotionOff || !inView || autoPlayMs <= 0) return;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => {
+      if (document.hidden || document.documentElement.dataset.nkMotion === 'off') return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       setActiveIdx((prev) => (prev + 1) % slides.length);
     }, autoPlayMs);
     return () => window.clearInterval(timer);
-  }, [slides.length, isPaused, autoPlayMs]);
+  }, [slides.length, isPaused, userPaused, manualMotionOff, inView, autoPlayMs, activeIdx]);
 
   if (!slides.length) return null;
   const current = slides[activeIdx % slides.length];
@@ -437,30 +494,34 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
 
   return (
     <div
+      ref={carouselRef}
       data-banner-carousel="true"
-      data-autoplay-enabled="true"
+      data-autoplay-enabled={slides.length > 1 && autoPlayMs > 0 && !userPaused && !reducedMotion && !manualMotionOff ? 'true' : 'false'}
       data-banner-variant={current.ctaVariant || 'orange'}
-      className="image-bg-card relative rounded-[22px] overflow-hidden select-none transition-all duration-300 ease-in-out shadow-sm"
+      className="image-bg-card relative rounded-[22px] overflow-hidden select-none transition-all duration-300 ease-in-out motion-reduce:transition-none shadow-sm"
       style={{
         backgroundImage: bgSpec.backgroundImageCss,
       }}
       role="region"
       aria-roledescription={isEn ? 'carousel' : 'عارض شرائح'}
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocus={() => setIsPaused(true)}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsPaused(false); }}
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onFocus={() => setFocusPaused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusPaused(false); }}
       onTouchStart={(e) => {
-        setIsPaused(true);
+        setTouchPaused(true);
         setTouchStartX(e.touches[0]?.clientX ?? null);
       }}
+      onTouchCancel={() => { setTouchPaused(false); setTouchStartX(null); }}
       onTouchEnd={(e) => {
-        setIsPaused(false);
+        setTouchPaused(false);
         if (touchStartX === null) return;
         const endX = e.changedTouches[0]?.clientX ?? touchStartX;
         const diff = touchStartX - endX;
         if (Math.abs(diff) > 35) {
-          if (diff > 0) {
+          swipeClickSuppressRef.current = Date.now();
+          // في العربي السحب لليمين هو «اللي بعده»، عكس الإنجليزي.
+          if ((language === 'en') === (diff > 0)) {
             setActiveIdx((prev) => (prev + 1) % slides.length);
           } else {
             setActiveIdx((prev) => (prev - 1 + slides.length) % slides.length);
@@ -468,27 +529,30 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
         }
         setTouchStartX(null);
       }}
+      onClickCapture={(e) => {
+        if (e.detail > 0 && Date.now() - swipeClickSuppressRef.current < 500) { e.preventDefault(); e.stopPropagation(); }
+      }}
       aria-label={ariaLabel || (isEn ? 'Nekbaar highlights' : 'لافتات نكبر')}
     >
-      <div className="p-4 sm:p-5 flex flex-row items-center justify-between gap-2.5 min-h-[88px] sm:min-h-[96px] text-start">
+      <div role="group" aria-roledescription={isEn ? 'slide' : 'شريحة'} aria-label={`${(activeIdx % slides.length) + 1} / ${slides.length}`} aria-live={userPaused || isPaused || reducedMotion || manualMotionOff ? 'polite' : 'off'} className="p-4 sm:p-5 flex flex-row items-center justify-between gap-2.5 min-h-[88px] sm:min-h-[96px] text-start">
         <div className="image-card-glass-panel rounded-[16px] p-3 sm:p-3.5 space-y-1 max-w-xl flex-1 flex flex-col items-start transition-all duration-300 ease-in-out min-w-0">
-          <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar max-w-full">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full">
             <span className="image-card-badge inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] leading-tight font-extrabold shrink-0">
               <ThreeDIcon id={current.iconId} size={11} />
               <span>{current.badge}</span>
             </span>
           </div>
-          <h2 className="image-card-title text-xs sm:text-sm font-extrabold leading-snug line-clamp-1">
+          <h2 className="image-card-title text-xs sm:text-sm font-extrabold leading-snug line-clamp-2 break-words">
             {current.title}
           </h2>
-          <div className="image-card-subtitle text-[11px] font-semibold leading-snug line-clamp-1">
+          <div className="image-card-subtitle text-[11px] font-semibold leading-snug line-clamp-2 break-words">
             {current.subtitle}
           </div>
           <div className="pt-0.5 flex items-center gap-1.5">
             <button
               type="button"
               onClick={current.onCtaClick}
-              className={`min-h-11 px-3.5 py-2 rounded-[14px] text-xs font-extrabold hover:scale-[1.02] active:scale-[0.97] transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING} ${btnTone}`}
+              className={`min-h-11 px-3.5 py-2 rounded-[14px] text-xs font-extrabold motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.97] transition-all duration-300 motion-reduce:transition-none ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING} ${btnTone}`}
             >
               {current.ctaLabel}
             </button>
@@ -507,8 +571,8 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
 
       {/* Pagination Dots & Prev/Next Controls */}
       {slides.length > 1 && (
-        <div className="px-3 sm:px-3.5 pb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1" role="group" aria-label={isEn ? 'Banner slides' : 'شرائح اللافتات'}>
+        <div className="px-3 sm:px-3.5 pb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={isEn ? 'Banner slides' : 'شرائح اللافتات'}>
             {slides.map((s, idx) => {
               const isCurrent = idx === activeIdx % slides.length;
               return (
@@ -516,7 +580,7 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
                   key={s.id}
                   type="button"
                   aria-current={isCurrent ? 'true' : undefined}
-                  aria-label={`${isEn ? 'Slide' : 'شريحة'} ${idx + 1}`}
+                  aria-label={`${isEn ? 'Slide' : 'شريحة'} ${idx + 1}: ${s.title}`}
                   onClick={() => setActiveIdx(idx)}
                   className={`inline-flex h-11 min-w-11 items-center justify-center rounded-[14px] cursor-pointer ${NEKBAAR_FOCUS_RING}`}
                 >
@@ -534,6 +598,17 @@ export const SwipeableBannerCarousel: React.FC<SwipeableBannerCarouselProps> = (
           </div>
 
           <div className="flex items-center gap-1">
+            {autoPlayMs > 0 && !reducedMotion && !manualMotionOff && (
+            <button
+              type="button"
+              aria-pressed={userPaused}
+              onClick={() => setUserPaused((prev) => !prev)}
+              aria-label={userPaused ? (isEn ? 'Resume automatic slides' : 'استئناف الشرائح التلقائية') : (isEn ? 'Pause automatic slides' : 'إيقاف الشرائح التلقائية')}
+              className={`w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/85 dark:bg-[#142430] hover:bg-white dark:hover:bg-[#182C3A] border border-transparent dark:border-[#1E3646] text-[var(--color-text)] font-extrabold text-xs flex items-center justify-center shadow-2xs cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+            >
+              <span aria-hidden="true">{userPaused ? '▶' : '⏸'}</span>
+            </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveIdx((prev) => (prev - 1 + slides.length) % slides.length)}
@@ -766,7 +841,9 @@ export interface FullScreenNavigationLoaderProps {
 const GeometricBackdropPattern: React.FC<{ idPrefix: string; darkMode?: boolean }> = ({
   idPrefix,
   darkMode = false,
-}) => (
+}) => {
+  const patternId = `${idPrefix}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-geo-grid`;
+  return (
   <svg
     aria-hidden="true"
     className="pointer-events-none absolute inset-0 w-full h-full opacity-55 dark:opacity-45"
@@ -774,7 +851,7 @@ const GeometricBackdropPattern: React.FC<{ idPrefix: string; darkMode?: boolean 
   >
     <defs>
       <pattern
-        id={`${idPrefix}-geo-grid`}
+        id={patternId}
         width="64"
         height="64"
         patternUnits="userSpaceOnUse"
@@ -818,9 +895,10 @@ const GeometricBackdropPattern: React.FC<{ idPrefix: string; darkMode?: boolean 
         />
       </pattern>
     </defs>
-    <rect width="100%" height="100%" fill={`url(#${idPrefix}-geo-grid)`} />
+    <rect width="100%" height="100%" fill={`url(#${patternId})`} />
   </svg>
-);
+  );
+};
 
 /**
  * Full-Screen Viewport Navigation Transition Loader.
@@ -849,7 +927,7 @@ export const FullScreenNavigationLoader: React.FC<FullScreenNavigationLoaderProp
       aria-busy={!fadingOut}
       className={`fixed inset-0 z-[80] flex min-h-dvh w-full items-center justify-center overflow-hidden px-6 py-10 transition-all duration-300 ease-out ${fadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
       style={{
-        background: 'linear-gradient(145deg, #F8FAFC 0%, #ECFDF5 52%, #EFF6FF 100%)',
+        background: 'linear-gradient(145deg, var(--color-surface) 0%, var(--color-control-muted) 52%, var(--color-surface) 100%)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
       }}
@@ -858,27 +936,27 @@ export const FullScreenNavigationLoader: React.FC<FullScreenNavigationLoaderProp
       <div aria-hidden="true" className="pointer-events-none absolute -top-28 -end-24 h-80 w-80 rounded-full bg-teal-300/25 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -start-24 h-80 w-80 rounded-full bg-sky-300/25 blur-3xl" />
 
-      <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-[22px] border border-white/80 bg-white/85 px-6 py-7 text-center shadow-[0_24px_80px_-28px_rgba(15,118,110,0.28)] backdrop-blur-xl sm:px-7 sm:py-8">
+      <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-6 py-7 text-center shadow-[0_24px_80px_-28px_rgba(15,118,110,0.28)] backdrop-blur-xl sm:px-7 sm:py-8">
         <div className="relative mb-5 flex h-24 w-24 items-center justify-center rounded-[22px] border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-sky-50 shadow-inner">
-          <span aria-hidden="true" className="absolute inset-1 rounded-[1.7rem] border border-teal-200/70 animate-pulse" />
+          <span aria-hidden="true" className="absolute inset-1 rounded-[1.7rem] border border-teal-200/70 animate-pulse motion-reduce:animate-none" />
           <PlayfulChildLoaderSvg size={68} />
         </div>
 
         <div className="mb-1.5 text-[11px] font-extrabold tracking-[0.22em] text-teal-700/75">
           NEKBAAR · نكبر
         </div>
-        <div className="text-lg font-black leading-relaxed tracking-tight text-slate-900 sm:text-xl">
+        <div className="text-lg font-black leading-relaxed tracking-tight text-[var(--color-text)] sm:text-xl">
           {displayLabel}
         </div>
-        <p className="mt-1.5 max-w-[270px] text-xs font-semibold leading-5 text-slate-500">
+        <p className="mt-1.5 max-w-[270px] text-xs font-semibold leading-5 text-[var(--color-muted)]">
           {isEn ? 'A little moment while we prepare your family space' : 'لحظة صغيرة وبنجهّز ليكم مساحة الأسرة'}
         </p>
 
         <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
           <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-teal-500 via-cyan-500 to-sky-500 animate-nav-progress" />
         </div>
-        <div className="mt-2.5 flex items-center gap-2 text-[11px] font-bold text-slate-600">
-          <span className="h-1.5 w-1.5 rounded-full bg-teal-500 animate-pulse" />
+        <div className="mt-2.5 flex items-center gap-2 text-[11px] font-bold text-[var(--color-muted)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-teal-500 animate-pulse motion-reduce:animate-none" />
           {isEn ? 'Getting things ready' : 'بنجهّزها ليكم'}
         </div>
       </div>
@@ -916,15 +994,16 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className="space-y-4 animate-page-enter"
+      aria-label={sectionLabel}
+      className="space-y-4 animate-page-enter motion-reduce:animate-none"
     >
       {/* Charming Animated Smiling Child SVG Loader Header */}
-      <div className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs soft-card-surface">
+      <div aria-hidden="true" className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs soft-card-surface">
         <div className="flex items-center gap-3 min-w-0">
           <PlayfulChildLoaderSvg size={44} />
           <div className="space-y-1.5 min-w-0">
             <div className="text-xs font-extrabold text-[var(--color-text)] flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-[var(--color-accent)] animate-ping shrink-0" />
+              <span className="inline-block w-2 h-2 rounded-full bg-[var(--color-accent)] animate-ping motion-reduce:animate-none shrink-0" />
               <span className="truncate">{sectionLabel}</span>
             </div>
             <div className="h-2.5 w-44 sm:w-56 rounded-full skeleton-shimmer" />
@@ -937,7 +1016,7 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
       </div>
 
       {/* Hero Carousel Shimmer Block */}
-      <div className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 space-y-4 shadow-2xs">
+      <div aria-hidden="true" className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 space-y-4 shadow-2xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-2.5 w-full max-w-lg">
             <div className="h-5 w-32 rounded-full skeleton-shimmer" />
@@ -963,7 +1042,7 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
       </div>
 
       {/* Filter Pills Bar Shimmer */}
-      <div className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+      <div aria-hidden="true" className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
         <div className="flex items-center gap-2">
           <div className="h-8 w-24 rounded-xl skeleton-shimmer" />
           <div className="h-8 w-20 rounded-xl skeleton-shimmer" />
@@ -974,6 +1053,7 @@ export const SectionSkeletonLoader: React.FC<SectionSkeletonLoaderProps> = ({
 
       {/* Cards Grid Shimmer */}
       <div
+        aria-hidden="true"
         className={
           section === 'community'
             ? 'grid grid-cols-1 md:grid-cols-2 gap-4'
@@ -1011,6 +1091,10 @@ interface FriendlyEmptyStateProps {
   id?: string;
   iconId?: ThreeDIconId;
   emoji?: string;
+  /** Character presence dose. Default 'none' (calm icon only) so several
+   *  empty cards on one screen never repeat the characters. Opt in with
+   *  'duo'/'agent' on the single primary empty state of a screen only. */
+  presence?: 'duo' | 'agent' | 'none';
   title: string;
   subtitle?: string;
   tone?: PastelTone;
@@ -1025,6 +1109,7 @@ interface FriendlyEmptyStateProps {
 export const FriendlyEmptyState: React.FC<FriendlyEmptyStateProps> = ({
   id,
   iconId = 'star',
+  presence = 'none',
   title,
   subtitle,
   tone = 'slate',
@@ -1043,16 +1128,28 @@ export const FriendlyEmptyState: React.FC<FriendlyEmptyStateProps> = ({
     <div
       id={id}
       data-testid="friendly-empty-state"
-      className={`soft-card-surface rounded-[22px] border border-dashed ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3.5 shadow-2xs animate-page-enter transition-all duration-300 ease-in-out`}
+      className={`soft-card-surface rounded-[22px] border border-dashed ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3.5 shadow-2xs animate-page-enter motion-reduce:animate-none transition-all duration-300 ease-in-out motion-reduce:transition-none`}
     >
-      <div className="relative flex items-center justify-center transition-transform duration-300 ease-in-out hover:scale-105">
-        <SoftFilledIcon id={iconId} boxSize="lg" />
-      </div>
+      {presence === 'none' ? (
+        <div className="relative flex items-center justify-center">
+          <SoftFilledIcon id={iconId} boxSize="lg" />
+        </div>
+      ) : (
+        <div className="relative flex items-center justify-center">
+          <NekbaarCharacterPresence variant={presence} size={72} mood="calm" sparkles={false} />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-1 -end-1 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xs dark:border-[#1E3646] dark:bg-[#142430]"
+          >
+            <ThreeDIcon id={iconId} size={16} />
+          </span>
+        </div>
+      )}
 
       <div className="space-y-1.5 max-w-md">
-        <h4 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] leading-snug">
+        <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] leading-snug">
           {title}
-        </h4>
+        </h3>
         {subtitle && (
           <p className="text-xs font-semibold text-[var(--color-muted)] leading-relaxed">
             {subtitle}
@@ -1071,7 +1168,7 @@ export const FriendlyEmptyState: React.FC<FriendlyEmptyStateProps> = ({
             <button
               type="button"
               onClick={onSecondaryCtaClick}
-              className={`min-h-11 px-4 py-2 rounded-[14px] text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] shadow-2xs hover:border-[var(--color-accent)] active:scale-95 transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+              className={`min-h-11 px-4 py-2 rounded-[14px] text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] shadow-2xs hover:border-[var(--color-accent)] cursor-pointer ${NEKBAAR_MOTION_CLASSES.press} ${NEKBAAR_ACCESSIBILITY_CLASSES.touchTarget} ${NEKBAAR_ACCESSIBILITY_CLASSES.focusRing}`}
             >
               {secondaryCtaLabel}
             </button>
@@ -1126,10 +1223,28 @@ export const CollapsibleSectionCard: React.FC<CollapsibleSectionCardProps> = ({
   cardTone,
 }) => {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const generatedContentId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const contentId = id ? `${id}-content` : `nk-collapsible-${generatedContentId}`;
   const isExpanded = controlledIsOpen !== undefined ? controlledIsOpen : internalOpen;
 
+  const toggleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const wasExpandedRef = useRef(isExpanded);
+  useEffect(() => {
+    const wasExpanded = wasExpandedRef.current;
+    wasExpandedRef.current = isExpanded;
+    // قفل من برّه والتركيز كان جوه المحتوى اللي اختفى: نرجع للعنوان.
+    // لو التركيز راح لمكان مقصود تاني، ما نسرقوش.
+    if (wasExpanded && !isExpanded && document.activeElement === document.body) {
+      toggleButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [isExpanded]);
   const handleToggle = () => {
     const next = !isExpanded;
+    // الطيّ والتركيز جوه المحتوى: نرجّعه لزرار العنوان بدل body.
+    if (!next && contentRef.current?.contains(document.activeElement)) {
+      window.requestAnimationFrame(() => toggleButtonRef.current?.focus({ preventScroll: true }));
+    }
     if (controlledIsOpen === undefined) {
       setInternalOpen(next);
     }
@@ -1150,75 +1265,43 @@ export const CollapsibleSectionCard: React.FC<CollapsibleSectionCardProps> = ({
       data-expanded={isExpanded ? 'true' : 'false'}
       className={`soft-card-surface rounded-[22px] border shadow-sm transition-all duration-300 ease-in-out overflow-hidden bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] ${cardToneClasses} ${className}`}
     >
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={isExpanded}
-        aria-label={typeof title === 'string' ? title : undefined}
-        aria-controls={id ? `${id}-content` : undefined}
-        onClick={handleToggle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleToggle();
-          }
-        }}
-        className={`w-full min-h-11 p-4 sm:p-5 flex items-center justify-between gap-2.5 cursor-pointer select-none hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-all duration-300 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0d9488] dark:focus-visible:ring-[#2DD4BF] ${headerClassName}`}
-      >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          {resolvedIcon && <div className="shrink-0">{resolvedIcon}</div>}
-          <div className="min-w-0 space-y-1 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] leading-snug break-words">
-                {title}
-              </h3>
-              {resolvedBadge && (
-                typeof resolvedBadge === 'string' ? (
-                  <UnifiedBadge tone={badgeTone}>{resolvedBadge}</UnifiedBadge>
-                ) : (
-                  resolvedBadge
-                )
-              )}
-            </div>
-            {subtitle && (
-              <p className="text-[11px] font-semibold text-[var(--color-muted)] leading-relaxed break-words">
-                {subtitle}
-              </p>
-            )}
-          </div>
-        </div>
-
+      <div className={`w-full min-h-11 p-4 sm:p-5 flex items-center justify-between gap-2.5 select-none hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors duration-300 ease-in-out motion-reduce:transition-none ${headerClassName}`}>
+        <h3 className="min-w-0 flex-1">
+          <button
+            ref={toggleButtonRef}
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={isExpanded ? contentId : undefined}
+            onClick={handleToggle}
+            className={`flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-[14px] text-start cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+          >
+            {resolvedIcon && <span className="shrink-0">{resolvedIcon}</span>}
+            <span className="min-w-0 flex-1 space-y-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] leading-snug break-words">{title}</span>
+                {resolvedBadge && (typeof resolvedBadge === 'string' ? <UnifiedBadge tone={badgeTone}>{resolvedBadge}</UnifiedBadge> : resolvedBadge)}
+              </span>
+              {subtitle && <span className="block text-[11px] font-semibold text-[var(--color-muted)] leading-relaxed break-words">{subtitle}</span>}
+            </span>
+          </button>
+        </h3>
         <div className="flex items-center gap-1.5 shrink-0">
-          {headerAction && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-            >
-              {headerAction}
-            </div>
-          )}
+          {headerAction}
           <span
             data-accordion-chevron="true"
             aria-hidden="true"
-            className={`w-8 h-8 rounded-[12px] bg-[var(--color-control-muted)] text-[var(--color-text)] border border-[var(--color-border)] flex items-center justify-center transition-transform duration-300 ease-in-out ${
-              isExpanded
-                ? 'rotate-180 bg-[var(--color-accent-soft)] text-[var(--color-role-text)] border-[var(--color-accent)]/30'
-                : 'rotate-0'
-            }`}
+            onClick={handleToggle}
+            className={`w-11 h-11 min-w-11 min-h-11 shrink-0 cursor-pointer rounded-[12px] bg-[var(--color-control-muted)] text-[var(--color-text)] border border-[var(--color-border)] flex items-center justify-center transition-transform duration-300 ease-in-out motion-reduce:transition-none ${isExpanded ? 'rotate-180 bg-[var(--color-accent-soft)] text-[var(--color-role-text)] border-[var(--color-accent)]/30' : 'rotate-0'}`}
           >
-            <svg
-              className="w-3.5 h-3.5 fill-none stroke-current stroke-[2.5]"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
+            <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-[2.5]" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
           </span>
         </div>
       </div>
 
       {isExpanded && (
         <div
-          id={id ? `${id}-content` : undefined}
+          ref={contentRef}
+          id={contentId}
           className={`p-4 sm:p-5 pt-0 border-t border-[var(--color-border)]/40 ${bodyClassName}`}
         >
           {children}
@@ -1239,33 +1322,53 @@ export const GlobalToastSnackbar: React.FC<GlobalToastSnackbarProps> = ({
   onClose,
   language,
 }) => {
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeFocusedRef = useRef(false);
+  useEffect(() => {
+    if (!message) return undefined;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && active !== closeButtonRef.current) returnFocusRef.current = active;
+    return () => {
+      // التنبيه اختفى والتركيز كان على زرار إغلاقه: نرجع لمكاننا.
+      if (closeFocusedRef.current && document.activeElement === document.body && returnFocusRef.current?.isConnected) {
+        closeFocusedRef.current = false;
+        returnFocusRef.current.focus({ preventScroll: true });
+      }
+    };
+  }, [message]);
   if (!message) return null;
   const isEn = language === 'en';
   const cleanMessage = message.replace(/^[✓✅]\s*/, '');
+  // علامة الصح للنجاح بس؛ الفشل يبان بتنبيه هادي مش باحتفال.
+  const looksLikeProblem = /(ما ات|مش قادر|تعذر|فشل|خطأ|غير صالح|not saved|not sent|not verified|could not|failed|error|invalid|too large|أكبر من)/i.test(cleanMessage);
 
   return (
     <div
       id="global-toast-snackbar"
       data-testid="global-toast-snackbar"
-      role="status"
-      aria-live="polite"
+      role={looksLikeProblem ? 'alert' : 'status'}
+      aria-live={looksLikeProblem ? 'assertive' : 'polite'}
       className="fixed bottom-20 lg:bottom-6 inset-x-4 mx-auto max-w-md z-50 animate-toast-snackbar"
     >
       <div className="rounded-[20px] bg-[var(--color-toast)]/95 backdrop-blur-md border border-white/15 text-white px-4 py-3 shadow-[0_16px_36px_-8px_rgba(15,23,42,0.45)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
             aria-hidden="true"
-            className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs"
+            className={`w-6 h-6 rounded-full ${looksLikeProblem ? 'bg-amber-500' : 'bg-emerald-500'} text-white flex items-center justify-center shrink-0 shadow-xs`}
           >
             <svg viewBox="0 0 16 16" className="w-3.5 h-3.5 fill-none stroke-current stroke-[2.5]">
-              <path d="M3.5 8.5L6.5 11.5L12.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
+              {looksLikeProblem ? <path d="M8 3.5v6M8 12.5v.1" strokeLinecap="round" strokeLinejoin="round" /> : <path d="M3.5 8.5L6.5 11.5L12.5 4.5" strokeLinecap="round" strokeLinejoin="round" />}
             </svg>
           </span>
-          <span className="text-xs font-extrabold leading-snug">{cleanMessage}</span>
+          <span className="min-w-0 break-words text-xs font-extrabold leading-snug">{cleanMessage}</span>
         </div>
 
         <button
+          ref={closeButtonRef}
           type="button"
+          onFocus={() => { closeFocusedRef.current = true; }}
+          onBlur={() => { closeFocusedRef.current = false; }}
           onClick={onClose}
           aria-label={isEn ? 'Dismiss notification' : 'إغلاق التنبيه'}
           className={`-my-2 -me-2 w-11 h-11 min-w-11 min-h-11 rounded-[14px] bg-white/15 hover:bg-white/25 text-white text-base font-bold flex items-center justify-center shrink-0 transition-all duration-300 ease-in-out cursor-pointer ${NEKBAAR_FOCUS_RING}`}
@@ -1358,9 +1461,11 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
   }, [darkMode]);
 
   const [showMetaDetails, setShowMetaDetails] = useState<boolean>(false);
+  const metaDetailsId = `nk-card-meta-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const isDark = darkMode !== undefined ? darkMode : domDark;
   const toneClasses = PASTEL_CARD_TONES[tone] || PASTEL_CARD_TONES.teal;
-  const resolvedStockUrl = customImageUrl || getProductUnsplashImageUrl(categoryKey, itemIdOrIndex);
+  const safeCustomImageUrl = customImageUrl && (/^https:\/\//i.test(customImageUrl) || /^\/(?!\/)/.test(customImageUrl)) ? customImageUrl : undefined;
+  const resolvedStockUrl = safeCustomImageUrl || getProductUnsplashImageUrl(categoryKey, itemIdOrIndex);
   const bgSpec = getCardBackgroundSpec(categoryKey, isDark, resolvedStockUrl);
 
   return (
@@ -1368,13 +1473,19 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
       id={id}
       data-testid={testId}
       data-master-card="true"
-      className={`rounded-[22px] border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md hover:scale-[1.005] active:scale-[0.99] transition-all group ${className}`}
+      className={`rounded-[22px] border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md motion-safe:hover:scale-[1.005] motion-safe:active:scale-[0.99] transition-all motion-reduce:transition-none group ${className}`}
     >
       <div className="space-y-1.5" data-card-layer="1-core">
         {/* Structured Top Image Thumbnail */}
         <div
           data-image-card="true"
-          style={{ backgroundImage: bgSpec.backgroundImageCss }}
+          /* Perf (stage 5): gradient only here. The photo itself is the
+             lazy <img> below; putting the same URL in backgroundImage too
+             fetched it eagerly (defeating loading="lazy" for off-screen
+             cards) plus the local fallback SVG. Identity unchanged: the
+             img + overlay div already paint the same photo/scrim, and
+             onError still swaps in the local SVG fallback. */
+          style={{ backgroundImage: bgSpec.overlayGradient }}
           className={`image-bg-card relative overflow-hidden rounded-[18px] p-2.5 min-h-[82px] sm:min-h-[90px] flex flex-col justify-between gap-1 shadow-2xs ${
             onThumbnailClick ? 'cursor-pointer' : ''
           } ${thumbnailClassName}`}
@@ -1386,11 +1497,13 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
             decoding="async"
             onError={(e) => {
               const target = e.currentTarget;
-              if (target.src !== bgSpec.imagePath) {
+              // مرة واحدة بس: لو البديل المحلي وقع هو كمان، ما نلفش في حلقة أخطاء.
+              if (!target.dataset.fallbackTried && bgSpec.imagePath) {
+                target.dataset.fallbackTried = '1';
                 target.src = bgSpec.imagePath;
               }
             }}
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-85 dark:opacity-80 group-hover:scale-105 transition-transform duration-500"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-85 dark:opacity-80 motion-safe:group-hover:scale-105 transition-transform duration-500 motion-reduce:transition-none"
           />
           <div
             aria-hidden="true"
@@ -1406,7 +1519,7 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
             <button
               type="button"
               onClick={onThumbnailClick}
-              aria-label={typeof title === 'string' && title ? title : 'فتح العنصر / Open item'}
+              aria-label={typeof title === 'string' && title ? `فتح ${title} / Open ${title}` : 'فتح العنصر / Open item'}
               className={`absolute inset-0 z-[5] rounded-[18px] cursor-pointer ${NEKBAAR_FOCUS_RING}`}
             />
           )}
@@ -1441,6 +1554,7 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
                   setShowMetaDetails((prev) => !prev);
                 }}
                 aria-expanded={showMetaDetails}
+                aria-controls={showMetaDetails ? metaDetailsId : undefined}
                 aria-label={showMetaDetails ? 'إخفاء التفاصيل / Hide details' : 'عرض التفاصيل / Show details'}
                 className={`pointer-events-auto -my-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-[14px] bg-black/15 dark:bg-white/10 text-xs font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC] hover:opacity-90 shrink-0 cursor-pointer ${NEKBAAR_FOCUS_RING}`}
               >
@@ -1453,6 +1567,7 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
         {/* Layer 3 (Metadata & Tags Carousel): Hidden by default, revealed only on explicit user trigger */}
         {showMetaDetails && (metaLeft || metaRightAction) && (
           <div
+            id={metaDetailsId}
             data-card-layer="3-metadata-carousel"
             className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--color-muted)] px-1 py-1 min-w-0 animate-fade-in"
           >
@@ -1534,14 +1649,13 @@ export const TaskFestivalCelebrationOverlay: React.FC<TaskFestivalCelebrationPro
       key={celebration.id}
       id="task-festival-celebration"
       data-testid="task-festival-celebration"
+      role="status"
       aria-live="polite"
       className="fixed inset-0 z-[85] pointer-events-none overflow-hidden flex flex-col items-center justify-start pt-18 sm:pt-20 px-4"
     >
       {/* Joyful Spring Pill Banner */}
       <div className="animate-festival-banner rounded-2xl border border-amber-300/90 dark:border-amber-400/50 bg-white/95 dark:bg-[#142430]/95 backdrop-blur-md px-4 py-2.5 shadow-[0_16px_36px_-8px_rgba(245,158,11,0.35)] flex items-center gap-2.5 max-w-md">
-        <span className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-base shrink-0">
-          🏆
-        </span>
+        <NekbaarCharacterPresence variant="duo" mood="celebrate" size={44} sparkles={false} className="shrink-0" />
         <div className="min-w-0 text-start">
           <div className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC] leading-snug break-words">
             {isEn ? celebration.titleEn : celebration.titleAr}
@@ -1600,8 +1714,8 @@ const FAMILY_MOOD_OPTIONS: Array<{
   {
     id: 'calm',
     emoji: '😊',
-    labelAr: 'هادئ ومتوازن (75%)',
-    labelEn: 'Calm & Balanced (75%)',
+    labelAr: 'هادئ ومتوازن (مثال 75%)',
+    labelEn: 'Calm & Balanced (example 75%)',
     vibeAr: 'مثال تجريبي: جو البيت هادي، والمهام متقسمة بهدوء',
     vibeEn: 'Trial example: a calm home with tasks shared gently',
     presetScores: {
@@ -1636,8 +1750,8 @@ const FAMILY_MOOD_OPTIONS: Array<{
   {
     id: 'cozy',
     emoji: '🧸',
-    labelAr: 'يحتاج دعم وهدوء (45%)',
-    labelEn: 'Needs Gentle Support (45%)',
+    labelAr: 'يحتاج دعم وهدوء (مثال 44%)',
+    labelEn: 'Needs Gentle Support (example 44%)',
     vibeAr: 'مثال تجريبي: الطاقة متوسطة، ووقت راحة صغير ممكن يساعد',
     vibeEn: 'Trial example: moderate energy; a short rest may help',
     presetScores: {
@@ -1654,8 +1768,8 @@ const FAMILY_MOOD_OPTIONS: Array<{
   {
     id: 'focused',
     emoji: '🪫',
-    labelAr: 'الطاقة قليلة (مثال 25%)',
-    labelEn: 'Low energy (example 25%)',
+    labelAr: 'الطاقة قليلة (مثال 19%)',
+    labelEn: 'Low energy (example 19%)',
     vibeAr: 'مثال تجريبي: الطاقة قليلة، فخلّينا نخفف مهام النهارده',
     vibeEn: 'Trial example: low energy, so let’s lighten today’s tasks',
     presetScores: {
@@ -1878,7 +1992,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
   const isEn = language === 'en';
   const [selectedMood, setSelectedMood] = useState<FamilyMoodId>(() => {
     try {
-      const saved = window.localStorage.getItem('nekbaar_family_mood_v1');
+      const saved = window.sessionStorage.getItem('nekbaar_family_mood_v1');
       if (saved === 'calm' || saved === 'excited' || saved === 'cozy' || saved === 'focused') {
         return saved;
       }
@@ -1890,19 +2004,21 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
 
   const [diagnosticScores, setDiagnosticScores] = useState<Record<DiagnosticQuestionId, 0 | 50 | 100>>(() => {
     try {
-      const raw = window.localStorage.getItem('nekbaar_family_pulse_scores_v1');
+      const raw = window.sessionStorage.getItem('nekbaar_family_pulse_scores_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
+          const validScore = (value: unknown, fallback: 0 | 50 | 100): 0 | 50 | 100 =>
+            value === 0 || value === 50 || value === 100 ? value : fallback;
           return {
-            hamza_sleep: parsed.hamza_sleep ?? 50,
-            hamza_mood: parsed.hamza_mood ?? 100,
-            laila_coop: parsed.laila_coop ?? 50,
-            laila_energy: parsed.laila_energy ?? 100,
-            youssef_school: parsed.youssef_school ?? 100,
-            youssef_mood: parsed.youssef_mood ?? 50,
-            parents_energy: parsed.parents_energy ?? 50,
-            parents_teamwork: parsed.parents_teamwork ?? 100,
+            hamza_sleep: validScore(parsed.hamza_sleep, 50),
+            hamza_mood: validScore(parsed.hamza_mood, 100),
+            laila_coop: validScore(parsed.laila_coop, 50),
+            laila_energy: validScore(parsed.laila_energy, 100),
+            youssef_school: validScore(parsed.youssef_school, 100),
+            youssef_mood: validScore(parsed.youssef_mood, 50),
+            parents_energy: validScore(parsed.parents_energy, 50),
+            parents_teamwork: validScore(parsed.parents_teamwork, 100),
           };
         }
       }
@@ -1922,6 +2038,11 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
   });
 
   const [activeMemberTab, setActiveMemberTab] = useState<DiagnosticMemberId>('hamza');
+  const [addedRescueKey, setAddedRescueKey] = useState<string | null>(null);
+  const addedRescueRef = useRef<Set<string>>(new Set());
+  const gaugeUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const gaugeGradientId = `nekbaarHalfCircleGaugeGrad-${gaugeUid}`;
+  const gaugeFilterId = `gaugeNeedleShadow-${gaugeUid}`;
 
   const handleAnswerQuestion = (
     qId: DiagnosticQuestionId,
@@ -1929,31 +2050,33 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
     memberName: string,
     optLabel: string
   ) => {
-    setDiagnosticScores((prev) => {
-      const next = { ...prev, [qId]: score };
-      try {
-        window.localStorage.setItem('nekbaar_family_pulse_scores_v1', JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      const totalVals = Object.values(next) as number[];
-      const avg = Math.round(totalVals.reduce((acc, v) => acc + v, 0) / totalVals.length);
-      onSelectMood?.(
-        avg >= 85 ? 'excited' : avg >= 65 ? 'calm' : avg >= 40 ? 'cozy' : 'focused',
-        isEn
-          ? `🔋 Updated the ${memberName} example (${optLabel}) · Example household energy: ${avg}%`
-          : `🔋 اتحدّث مثال ${memberName} (${optLabel}) · طاقة البيت في المثال: ${avg}%`
-      );
-      return next;
-    });
+    const next = { ...diagnosticScores, [qId]: score };
+    setDiagnosticScores(next);
+    try {
+      window.sessionStorage.setItem('nekbaar_family_pulse_scores_v1', JSON.stringify(next));
+    } catch {
+      // الاختيار يفضل شغال في الجلسة حتى لو الحفظ المحلي مش متاح.
+    }
+    const totalVals = Object.values(next) as number[];
+    const avg = Math.round(totalVals.reduce((acc, v) => acc + v, 0) / totalVals.length);
+    const derivedMood: FamilyMoodId = avg >= 85 ? 'excited' : avg >= 65 ? 'calm' : avg >= 40 ? 'cozy' : 'focused';
+    // الاختيار المُعلن يمشي مع النتيجة الفعلية، مش يفضل على مثال قديم.
+    setSelectedMood(derivedMood);
+    try { window.sessionStorage.setItem('nekbaar_family_mood_v1', derivedMood); } catch { /* جلسة بس */ }
+    onSelectMood?.(
+      derivedMood,
+      isEn
+        ? `🔋 Updated the ${memberName} example (${optLabel}) · Example household energy: ${avg}%`
+        : `🔋 اتحدّث مثال ${memberName} (${optLabel}) · طاقة البيت في المثال: ${avg}%`
+    );
   };
 
   const handleChooseMood = (opt: (typeof FAMILY_MOOD_OPTIONS)[number]) => {
     setSelectedMood(opt.id);
     setDiagnosticScores(opt.presetScores);
     try {
-      window.localStorage.setItem('nekbaar_family_mood_v1', opt.id);
-      window.localStorage.setItem('nekbaar_family_pulse_scores_v1', JSON.stringify(opt.presetScores));
+      window.sessionStorage.setItem('nekbaar_family_mood_v1', opt.id);
+      window.sessionStorage.setItem('nekbaar_family_pulse_scores_v1', JSON.stringify(opt.presetScores));
     } catch {
       // ignore storage errors
     }
@@ -2029,7 +2152,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
 
         {/* Quick Preset Buttons */}
         <div
-          role="radiogroup"
+          role="group"
           aria-label={isEn ? 'Choose an example mood' : 'اختاروا مثال لمود العيلة'}
           className="flex items-center gap-2 flex-wrap"
         >
@@ -2039,8 +2162,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
               <button
                 key={opt.id}
                 type="button"
-                role="radio"
-                aria-checked={isSelected}
+                aria-pressed={isSelected}
                 data-testid={`mood-option-${opt.id}`}
                 onClick={() => handleChooseMood(opt)}
                 className={`min-h-[44px] px-3.5 py-2 rounded-[14px] text-xs sm:text-sm font-extrabold border transition-all inline-flex items-center gap-1.5 whitespace-normal break-words leading-snug cursor-pointer ${NEKBAAR_FOCUS_RING} ${
@@ -2206,14 +2328,14 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                 }
               >
                 <defs>
-                  <linearGradient id="nekbaarHalfCircleGaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#10B981" />
-                    <stop offset="35%" stopColor="#34D399" />
+                  <linearGradient id={gaugeGradientId} x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#EF4444" />
+                    <stop offset="35%" stopColor="#FF8C61" />
                     <stop offset="62%" stopColor="#FBBF24" />
-                    <stop offset="84%" stopColor="#FF8C61" />
-                    <stop offset="100%" stopColor="#EF4444" />
+                    <stop offset="84%" stopColor="#34D399" />
+                    <stop offset="100%" stopColor="#10B981" />
                   </linearGradient>
-                  <filter id="gaugeNeedleShadow" x="-20%" y="-20%" width="140%" height="140%">
+                  <filter id={gaugeFilterId} x="-20%" y="-20%" width="140%" height="140%">
                     <feDropShadow dx="0" dy="2" stdDeviation="2" floodOpacity="0.28" />
                   </filter>
                 </defs>
@@ -2251,7 +2373,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                 <path
                   d="M 30 106 A 80 80 0 0 1 190 106"
                   fill="none"
-                  stroke="url(#nekbaarHalfCircleGaugeGrad)"
+                  stroke={`url(#${gaugeGradientId})`}
                   strokeWidth="16"
                   strokeLinecap="round"
                   strokeOpacity="0.25"
@@ -2260,13 +2382,11 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                 <path
                   d="M 30 106 A 80 80 0 0 1 190 106"
                   fill="none"
-                  stroke="url(#nekbaarHalfCircleGaugeGrad)"
+                  stroke={`url(#${gaugeGradientId})`}
                   strokeWidth="16"
                   strokeLinecap="round"
                   strokeDasharray={`${arcActiveLen} ${arcTotalLen}`}
-                  style={{
-                    transition: 'stroke-dasharray 600ms cubic-bezier(0.34, 1.56, 0.64, 1)',
-                  }}
+                  className="transition-[stroke-dasharray] duration-[600ms] ease-out motion-reduce:transition-none"
                 />
 
                 <text x="16" y="122" textAnchor="middle" className="text-[11px] font-black fill-emerald-600 dark:fill-emerald-400">
@@ -2281,11 +2401,11 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
 
                 <g
                   data-testid="half-circle-gauge-needle"
-                  filter="url(#gaugeNeedleShadow)"
+                  filter={`url(#${gaugeFilterId})`}
+                  className="transition-transform duration-[600ms] ease-out motion-reduce:transition-none"
                   style={{
                     transform: `rotate(${needleAngleDeg}deg)`,
                     transformOrigin: '110px 106px',
-                    transition: 'transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                   }}
                 >
                   <polygon
@@ -2307,14 +2427,14 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
               </svg>
 
               <div className="mt-1 flex items-center justify-between w-full px-1 text-[11px] font-extrabold">
-                <span className="text-emerald-700 dark:text-emerald-400"><span aria-hidden="true">🌿</span> 0%</span>
+                <span className="text-[#a83f1b] dark:text-[#FF8C61]"><span aria-hidden="true">🌿</span> 0%</span>
                 <span
                   data-testid="family-battery-aggregate-pct"
                   className="px-3 py-0.5 rounded-full bg-teal-500/15 text-[#0f766e] dark:text-[#2DD4BF] border border-teal-500/30 text-xs font-black tabular-nums"
                 >
                   🔋 {isEn ? `Example energy: ${energyGaugePercent}%` : `طاقة البيت في المثال: ${energyGaugePercent}%`}
                 </span>
-                <span className="text-[#a83f1b] dark:text-[#FF8C61]">🔥 100%</span>
+                <span className="text-emerald-700 dark:text-emerald-400">💚 100%</span>
               </div>
             </div>
 
@@ -2335,7 +2455,7 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                         : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] hover:border-[#0d9488]/60'
                     }`}
                   >
-                    <span className="text-xs font-black leading-snug truncate">
+                    <span className="min-w-0 flex-1 text-xs font-black leading-snug truncate">
                       <span aria-hidden="true">{m.emoji}</span> {isEn ? m.nameEn : m.nameAr}
                     </span>
                     <span
@@ -2383,18 +2503,23 @@ export const FamilyMoodBarometer: React.FC<FamilyMoodBarometerProps> = ({
                 <button
                   type="button"
                   data-testid="apply-rescue-plan-btn"
+                  aria-disabled={addedRescueKey === `${priorityRescueMember.id}:${energyGaugePercent}` || undefined}
                   onClick={() => {
+                    const rescueKey = `${priorityRescueMember.id}:${energyGaugePercent}`;
+                    if (addedRescueRef.current.has(rescueKey)) return;
+                    addedRescueRef.current.add(rescueKey);
+                    setAddedRescueKey(rescueKey);
                     onAddRescueTask(
                       isEn ? priorityRescueMember.rescueTaskEn : priorityRescueMember.rescueTaskAr,
                       priorityRescueMember.rescueTime,
-                      priorityRescueMember.kidId
+                      null
                     );
                   }}
-                  className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[14px] bg-[#0f766e] hover:bg-[#115e59] text-white text-xs sm:text-sm font-black shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 inline-flex items-center justify-center gap-2 ${NEKBAAR_FOCUS_RING}`}
+                  className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[14px] bg-[#0f766e] hover:bg-[#115e59] text-white text-xs sm:text-sm font-black shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 inline-flex items-center justify-center gap-2 disabled:opacity-70 ${NEKBAAR_FOCUS_RING}`}
                 >
                   <span aria-hidden="true">＋</span>
                   <span className="leading-snug">
-                    {isEn ? 'Add this idea to the routine' : 'ضيفوا الفكرة دي للروتين'}
+                    {addedRescueKey === `${priorityRescueMember.id}:${energyGaugePercent}` ? (isEn ? 'Added to the routine ✓' : 'اتضافت للروتين ✓') : (isEn ? 'Add this idea to the routine' : 'ضيفوا الفكرة دي للروتين')}
                   </span>
                 </button>
               </div>
@@ -2421,50 +2546,34 @@ export const StarOfTheDayCrownBadge: React.FC<StarOfTheDayCrownBadgeProps> = ({
   onClick,
 }) => {
   const isEn = language === 'en';
-  return (
-    <span
-      onClick={(e) => {
-        if (onClick) {
-          e.stopPropagation();
-          onClick();
-        }
-      }}
-      onKeyDown={(e) => {
-        if (onClick && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          e.stopPropagation();
-          onClick();
-        }
-      }}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      aria-label={
-        onClick
-          ? isEn
-            ? `Star of the Day, ${completedCount} completed`
-            : `نجم اليوم، ${completedCount} إنجاز مكتمل`
-          : undefined
-      }
-      data-testid="star-of-the-day-badge"
-      className={`animate-star-crown-badge inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] leading-tight font-black bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-slate-950 border border-amber-500/70 shadow-xs select-none whitespace-nowrap ${
-        onClick ? `min-h-11 cursor-pointer ${NEKBAAR_FOCUS_RING}` : ''
-      }`}
-      title={
-        isEn
-          ? `Star of the Day (${completedCount} milestone${completedCount === 1 ? '' : 's'} completed)`
-          : `نجم اليوم (${completedCount} إنجاز مكتمل اليوم)`
-      }
-    >
-      <span aria-hidden="true" className="text-xs leading-none">
-        👑
-      </span>
+  const safeCompletedCount = Number.isFinite(completedCount) ? Math.max(0, Math.floor(completedCount)) : 0;
+  const content = (
+    <>
+      <span aria-hidden="true" className="text-xs leading-none">👑</span>
       <span>{isEn ? 'Star of the Day' : 'نجم اليوم'}</span>
-      {completedCount > 0 && (
-        <span className="px-1.5 py-0.5 rounded-full bg-amber-950/15 text-[11px] leading-tight tabular-nums">
-          ★ {completedCount}
-        </span>
+      {safeCompletedCount > 0 && (
+        <span className="px-1.5 py-0.5 rounded-full bg-amber-950/15 text-[11px] leading-tight tabular-nums">★ {safeCompletedCount}</span>
       )}
-    </span>
+    </>
+  );
+  const className = `animate-star-crown-badge inline-flex max-w-full flex-wrap items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[11px] leading-tight font-black bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 text-slate-950 border border-amber-500/70 shadow-xs select-none text-center ${onClick ? `min-h-11 min-w-11 cursor-pointer ${NEKBAAR_FOCUS_RING}` : ''}`;
+  const title = isEn
+    ? `Star of the Day (${safeCompletedCount} milestone${safeCompletedCount === 1 ? '' : 's'} completed)`
+    : `نجم اليوم (${safeCompletedCount} إنجاز مكتمل اليوم)`;
+  if (!onClick) {
+    return <span data-testid="star-of-the-day-badge" className={className} title={title}>{content}</span>;
+  }
+  return (
+    <button
+      type="button"
+      data-testid="star-of-the-day-badge"
+      className={className}
+      title={title}
+      aria-label={isEn ? `Star of the Day, ${safeCompletedCount} completed` : `نجم اليوم، ${safeCompletedCount} إنجاز مكتمل`}
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+    >
+      {content}
+    </button>
   );
 };
 
@@ -2472,7 +2581,14 @@ export const StarOfTheDayCrownBadge: React.FC<StarOfTheDayCrownBadgeProps> = ({
  * Prominent, joyful animated SVG illustration of a Boy and a Girl (طفل وطفلة بشكل مكبر ومبهج)
  * used on the initial entry splash / login screen.
  */
-export const PlayfulBoyAndGirlSplashSvg: React.FC<{ size?: number }> = ({ size = 260 }) => (
+export const PlayfulBoyAndGirlSplashSvg: React.FC<{ size?: number }> = ({ size = 260 }) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const auraId = `splashAuraGrad-${uid}`;
+  const boyShirtId = `boyShirtGrad-${uid}`;
+  const girlDressId = `girlDressGrad-${uid}`;
+  const skinId = `skinWarmGrad-${uid}`;
+  const heartId = `heartCenterGrad-${uid}`;
+  return (
   <svg
     width={size}
     height={size}
@@ -2480,34 +2596,34 @@ export const PlayfulBoyAndGirlSplashSvg: React.FC<{ size?: number }> = ({ size =
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
-    className="animate-nav-loader-child overflow-visible drop-shadow-xl"
+    className="overflow-visible drop-shadow-xl"
   >
     <defs>
-      <radialGradient id="splashAuraGrad" cx="50%" cy="50%" r="50%">
+      <radialGradient id={auraId} cx="50%" cy="50%" r="50%">
         <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0.38" />
         <stop offset="55%" stopColor="#FF8C61" stopOpacity="0.22" />
         <stop offset="100%" stopColor="#FBBF24" stopOpacity="0" />
       </radialGradient>
-      <linearGradient id="boyShirtGrad" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id={boyShirtId} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stopColor="#0D9488" />
         <stop offset="100%" stopColor="#2DD4BF" />
       </linearGradient>
-      <linearGradient id="girlDressGrad" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id={girlDressId} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stopColor="#FF8C61" />
         <stop offset="100%" stopColor="#F43F5E" />
       </linearGradient>
-      <linearGradient id="skinWarmGrad" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={skinId} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor="#FFE4C4" />
         <stop offset="100%" stopColor="#F7C59F" />
       </linearGradient>
-      <linearGradient id="heartCenterGrad" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id={heartId} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stopColor="#FBBF24" />
         <stop offset="100%" stopColor="#FF8C61" />
       </linearGradient>
     </defs>
 
     {/* Soft Radiant Ambient Halo */}
-    <circle cx="130" cy="130" r="122" fill="url(#splashAuraGrad)" />
+    <circle cx="130" cy="130" r="122" fill={`url(#${auraId})`} />
 
     {/* Floating Joyful Stars & Sparkles */}
     <path
@@ -2531,23 +2647,23 @@ export const PlayfulBoyAndGirlSplashSvg: React.FC<{ size?: number }> = ({ size =
 
       <path
         d="M58 140 C58 126 108 126 108 140 L112 190 C112 195 54 195 54 190 Z"
-        fill="url(#boyShirtGrad)"
+        fill={`url(#${boyShirtId})`}
       />
       <path
         d="M60 142 C42 130 34 112 40 102"
-        stroke="url(#skinWarmGrad)"
+        stroke={`url(#${skinId})`}
         strokeWidth="12"
         strokeLinecap="round"
       />
-      <circle cx="40" cy="100" r="8" fill="url(#skinWarmGrad)" />
+      <circle cx="40" cy="100" r="8" fill={`url(#${skinId})`} />
       <path
         d="M104 146 C116 152 122 150 128 144"
-        stroke="url(#skinWarmGrad)"
+        stroke={`url(#${skinId})`}
         strokeWidth="11"
         strokeLinecap="round"
       />
 
-      <circle cx="83" cy="96" r="32" fill="url(#skinWarmGrad)" />
+      <circle cx="83" cy="96" r="32" fill={`url(#${skinId})`} />
       <path
         d="M52 92 C50 64 72 54 90 58 C108 58 118 74 114 92 C106 78 94 74 82 75 C68 75 58 82 52 92 Z"
         fill="#1E293B"
@@ -2573,8 +2689,8 @@ export const PlayfulBoyAndGirlSplashSvg: React.FC<{ size?: number }> = ({ size =
 
     {/* ================= RIGHT CHARACTER: JOYFUL GIRL ================= */}
     <g>
-      <rect x="162" y="186" width="11" height="28" rx="5.5" fill="url(#skinWarmGrad)" />
-      <rect x="181" y="186" width="11" height="28" rx="5.5" fill="url(#skinWarmGrad)" />
+      <rect x="162" y="186" width="11" height="28" rx="5.5" fill={`url(#${skinId})`} />
+      <rect x="181" y="186" width="11" height="28" rx="5.5" fill={`url(#${skinId})`} />
       <rect x="158" y="208" width="18" height="10" rx="5" fill="#F43F5E" />
       <rect x="179" y="208" width="18" height="10" rx="5" fill="#F43F5E" />
 
@@ -2585,23 +2701,23 @@ export const PlayfulBoyAndGirlSplashSvg: React.FC<{ size?: number }> = ({ size =
 
       <path
         d="M154 138 C158 126 196 126 200 138 L212 192 C212 196 142 196 142 192 Z"
-        fill="url(#girlDressGrad)"
+        fill={`url(#${girlDressId})`}
       />
       <path
         d="M198 142 C216 130 226 112 220 100"
-        stroke="url(#skinWarmGrad)"
+        stroke={`url(#${skinId})`}
         strokeWidth="12"
         strokeLinecap="round"
       />
-      <circle cx="220" cy="98" r="8" fill="url(#skinWarmGrad)" />
+      <circle cx="220" cy="98" r="8" fill={`url(#${skinId})`} />
       <path
         d="M156 146 C144 152 138 150 132 144"
-        stroke="url(#skinWarmGrad)"
+        stroke={`url(#${skinId})`}
         strokeWidth="11"
         strokeLinecap="round"
       />
 
-      <circle cx="177" cy="96" r="32" fill="url(#skinWarmGrad)" />
+      <circle cx="177" cy="96" r="32" fill={`url(#${skinId})`} />
       <path
         d="M146 92 C146 64 166 56 184 58 C202 60 210 74 208 92 C198 78 188 74 177 74 C164 74 154 80 146 92 Z"
         fill="#292524"
@@ -2625,12 +2741,86 @@ export const PlayfulBoyAndGirlSplashSvg: React.FC<{ size?: number }> = ({ size =
     {/* ================= CENTER GLOWING HEART BETWEEN BOY & GIRL ================= */}
     <path
       d="M130 152 C130 152 112 139 112 127 C112 119 119 114 125 117 C128 118 130 121 130 121 C130 121 132 118 135 117 C141 114 148 119 148 127 C148 139 130 152 130 152 Z"
-      fill="url(#heartCenterGrad)"
+      fill={`url(#${heartId})`}
       stroke="#FFFFFF"
       strokeWidth="3"
     />
   </svg>
-);
+  );
+};
+
+export interface NekbaarCharacterPresenceProps {
+  /** 'duo' = the boy & girl; 'agent' = the Nekbaar helper character. */
+  variant?: 'duo' | 'agent';
+  /** calm = gentle idle; celebrate = finite success pulse; still = no motion. */
+  mood?: 'calm' | 'celebrate' | 'still';
+  /** Rendered square size in px. Keep 44–80 for in-app presence. */
+  size?: number;
+  /** The built-in 2 sparkles; turn off where particles already exist. */
+  sparkles?: boolean;
+  /** Decorative by default; pass a label only if it carries meaning alone. */
+  label?: string;
+  className?: string;
+}
+
+/**
+ * Small, reusable character presence: existing characters + soft halo +
+ * at most 2 sparkles, in the exact Nekbaar identity. One per screen
+ * region (settings hero, empty state, success moment) — never list rows.
+ * All motion stops under prefers-reduced-motion and data-nk-motion="off".
+ */
+export const NekbaarCharacterPresence: React.FC<NekbaarCharacterPresenceProps> = ({
+  variant = 'duo',
+  mood = 'calm',
+  size = 64,
+  sparkles = true,
+  label,
+  className = '',
+}) => {
+  const safeSize = Number.isFinite(size) ? Math.min(80, Math.max(44, size)) : 64;
+  const safeLabel = label?.trim() ? label.trim().slice(0, 120) : undefined;
+  const artMotion =
+    mood === 'celebrate'
+      ? NEKBAAR_MOTION_CLASSES.celebrate
+      : mood === 'calm' && variant === 'agent'
+      ? NEKBAAR_MOTION_CLASSES.float
+      : '';
+  return (
+    <span
+      data-nekbaar-presence={variant}
+      data-presence-mood={mood}
+      role={safeLabel ? 'img' : undefined}
+      aria-label={safeLabel}
+      aria-hidden={safeLabel ? undefined : true}
+      className={`${NEKBAAR_PRESENCE_CLASSES.root} ${mood === 'still' ? NEKBAAR_MOTION_CLASSES.motionOff : ''} ${className}`}
+      style={{ width: safeSize, height: safeSize }}
+    >
+      <span aria-hidden="true" className={NEKBAAR_PRESENCE_CLASSES.halo} />
+      {sparkles && (
+        <>
+          <span
+            aria-hidden="true"
+            className={`${NEKBAAR_PRESENCE_CLASSES.sparkle} ${NEKBAAR_PRESENCE_CLASSES.sparkleTeal}`}
+            style={{ top: '-2%', insetInlineStart: '4%', ['--nk-presence-sparkle-size' as string]: '8px' }}
+          />
+          <span
+            aria-hidden="true"
+            className={`${NEKBAAR_PRESENCE_CLASSES.sparkle} ${NEKBAAR_PRESENCE_CLASSES.sparkleDelay1}`}
+            style={{ top: '12%', insetInlineEnd: '0%', ['--nk-presence-sparkle-size' as string]: '7px' }}
+          />
+        </>
+      )}
+      <span className={`${NEKBAAR_PRESENCE_CLASSES.art} ${artMotion}`}>
+        {variant === 'agent' ? (
+          // نفس شخصية صاحب الحساب (مرجانية للأم) مش صورة ثابتة لكل الناس.
+          <NekbaarAgentAvatar size={safeSize} variant="face" halo={false} />
+        ) : (
+          <PlayfulBoyAndGirlSplashSvg size={safeSize} />
+        )}
+      </span>
+    </span>
+  );
+};
 
 export interface InteractiveSplashScreenProps {
   visible: boolean;
@@ -2654,19 +2844,76 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
   darkMode = false,
   onSkipOrFinish,
 }) => {
-  const [splashLanguage, setSplashLanguage] = useState<LanguageCode>('ar');
+  const [splashLanguage, setSplashLanguage] = useState<LanguageCode>(language);
+  const startButtonRef = useRef<HTMLButtonElement | null>(null);
+  const splashRootRef = useRef<HTMLDivElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const wasVisibleRef = useRef(false);
+  const finishedRef = useRef(false);
+  useEffect(() => { if (visible) finishedRef.current = false; }, [visible]);
+  const finishOnce = () => {
+    if (finishedRef.current || fadingOut) return;
+    finishedRef.current = true;
+    onSkipOrFinish();
+  };
+  useEffect(() => { setSplashLanguage(language); }, [language]);
+  useEffect(() => {
+    if (visible && !wasVisibleRef.current) {
+      const active = document.activeElement;
+      returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      startButtonRef.current?.focus({ preventScroll: true });
+    }
+    if (!visible && wasVisibleRef.current && document.activeElement === document.body) {
+      const otherModal = document.querySelector('[aria-modal="true"]:not([aria-hidden="true"])');
+      if (!otherModal) {
+        const target = returnFocusRef.current?.isConnected
+          ? returnFocusRef.current
+          : document.getElementById('nekbaar-main-content');
+        target?.focus({ preventScroll: true });
+      }
+    }
+    wasVisibleRef.current = visible;
+  }, [visible]);
+  useEffect(() => {
+    if (!visible || !fadingOut) return;
+    const active = document.activeElement;
+    // الاختفاء التدريجي بيخلي الشاشة inert؛ التركيز اللي جواها يرجع
+    // لمكانه أو للمحتوى الرئيسي بدل ما يقع على body.
+    if (!(active instanceof HTMLElement) || !splashRootRef.current?.contains(active)) return;
+    const otherModal = Array.from(document.querySelectorAll('[aria-modal="true"]:not([aria-hidden="true"])'))
+      .some((modal) => modal !== splashRootRef.current);
+    if (otherModal) return;
+    const target = returnFocusRef.current?.isConnected
+      ? returnFocusRef.current
+      : document.getElementById('nekbaar-main-content');
+    target?.focus({ preventScroll: true });
+  }, [visible, fadingOut]);
   const isEn = splashLanguage === 'en';
   if (!visible) return null;
 
   return (
     <div
+      ref={splashRootRef}
       id="nekbaar-interactive-splash-screen"
       data-testid="nekbaar-interactive-splash-screen"
       dir={isEn ? 'ltr' : 'rtl'}
       role="dialog"
       aria-modal="true"
+      aria-hidden={fadingOut || undefined}
+      inert={fadingOut}
       aria-label={isEn ? 'Nekbaar welcome screen' : 'مقدمة تطبيق نكبر'}
-      className={`fixed inset-0 z-[130] flex min-h-dvh w-full flex-col items-center justify-between overflow-hidden px-6 pb-safe pt-safe transition-opacity duration-500 ${fadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { e.preventDefault(); finishOnce(); return; }
+        if (e.key !== 'Tab') return;
+        const focusables = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled])'));
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!focusables.includes(document.activeElement as HTMLElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+        else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }}
+      className={`fixed inset-0 z-[130] flex min-h-dvh w-full flex-col items-center justify-between overflow-y-auto overscroll-contain px-4 sm:px-6 pb-safe pt-safe transition-opacity duration-500 motion-reduce:transition-none ${fadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
       style={{
         background: darkMode
           ? 'linear-gradient(160deg, #0B131A 0%, #102B32 52%, #102238 100%)'
@@ -2686,7 +2933,7 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
 
         <div className="relative mb-2 flex h-32 w-32 items-center justify-center sm:h-36 sm:w-36">
           <span aria-hidden="true" className="absolute inset-0 rounded-full border border-teal-500/20" />
-          <span aria-hidden="true" className="absolute inset-2 rounded-full border border-dashed border-sky-500/25 animate-[spin_32s_linear_infinite]" />
+          <span aria-hidden="true" className="absolute inset-2 rounded-full border border-dashed border-sky-500/25 animate-[spin_32s_linear_infinite] motion-reduce:animate-none" />
           <div className="relative flex h-28 w-28 items-center justify-center rounded-[22px] border border-white/80 bg-white/90 shadow-[0_20px_50px_-22px_rgba(13,148,136,0.35)] dark:border-white/10 dark:bg-[#142430] sm:h-32 sm:w-32">
             <PlayfulBoyAndGirlSplashSvg size={116} />
           </div>
@@ -2705,7 +2952,7 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
           </p>
         </div>
 
-        <div className="nk-splash-feature-grid mt-4 grid w-full grid-cols-2 gap-2 text-start" dir={isEn ? 'ltr' : 'rtl'}>
+        <div className="nk-splash-feature-grid mt-4 grid w-full grid-cols-1 min-[420px]:grid-cols-2 gap-2 text-start" dir={isEn ? 'ltr' : 'rtl'}>
           <div className="nk-splash-feature">
             <span className="nk-splash-feature-icon" aria-hidden="true">🌱</span>
             <span><b>{isEn ? 'Your children' : 'أطفالكم'}</b><small style={{ fontSize: '11px', lineHeight: 1.35 }}>{isEn ? 'Growth, health follow-up & memories' : 'النمو ومتابعة الصحة والذكريات'}</small></span>
@@ -2713,14 +2960,7 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
           <div className="nk-splash-feature">
             {/* نفس بلاطة وحجم الأيقونة، بس بشخصية مساعد نكبر بدل ✨ — قص الوش زي الأفاتار الموحد. */}
             <span className="nk-splash-feature-icon overflow-hidden" aria-hidden="true">
-              <img
-                src={NEKBAAR_AGENT_IMAGE}
-                alt=""
-                draggable={false}
-                decoding="async"
-                className="h-full w-full rounded-[inherit] object-cover"
-                style={{ objectPosition: '50% 38%', transform: 'scale(1.45)', transformOrigin: '50% 38%' }}
-              />
+              <NekbaarAgentAvatar size={34} variant="face" halo={false} />
             </span>
             <span><b>{isEn ? 'Nekbaar Helper' : 'مساعد نكبر'}</b><small style={{ fontSize: '11px', lineHeight: 1.35 }}>{isEn ? 'Trial ideas for family routines' : 'أفكار تجريبية لروتين الأسرة'}</small></span>
           </div>
@@ -2736,9 +2976,11 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
 
         <div className="mt-4 w-full max-w-[250px]">
           <button
+            ref={startButtonRef}
             type="button"
-            onClick={onSkipOrFinish}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-teal-700 to-cyan-700 px-7 text-[13px] font-extrabold text-white shadow-lg shadow-teal-700/20 transition-transform active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
+            onClick={finishOnce}
+            tabIndex={fadingOut ? -1 : undefined}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-teal-700 to-cyan-700 px-7 text-[13px] font-extrabold text-white shadow-lg shadow-teal-700/20 transition-transform motion-safe:active:scale-95 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
           >
             {isEn ? 'Start exploring' : 'يلا نبدأ'}
             <span aria-hidden="true">{isEn ? '→' : '←'}</span>
@@ -2748,7 +2990,7 @@ export const InteractiveSplashScreen: React.FC<InteractiveSplashScreenProps> = (
       </div>
 
       <footer data-testid="splash-bottom-copyright" className="relative z-10 w-full border-t border-teal-700/10 py-4 text-center text-[11px] font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
-        {isEn ? "Nekbaar © 2027" : "نكبر © ٢٠٢٧"}
+        {isEn ? `Nekbaar © ${new Date().getFullYear()}` : `نكبر © ${String(new Date().getFullYear()).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])}`}
       </footer>
     </div>
   );

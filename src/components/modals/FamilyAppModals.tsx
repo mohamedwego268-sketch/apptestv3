@@ -23,8 +23,13 @@ import { getProductUnsplashImageUrl } from '../../domain/cardBackgrounds';
 import { SoftFilledIcon, UnifiedBadge } from '../DesignSystem';
 import { PageId } from '../../context/FamilyAppContext';
 import { ThreeDIcon, ThreeDIconId } from '../ThreeDVisuals';
-import { NekbaarAgentAvatar } from '../NekbaarAgentAvatar';
+import {
+  NekbaarAgentAvatar,
+  NekbaarAgentMoment,
+  useNekbaarAgentProfile,
+} from '../NekbaarAgentAvatar';
 import { AiModelId } from '../AiAssistantSection';
+import { safeHttpsUrl } from '../../services/safeHttpsUrl';
 
 export interface FamilyAppModalsProps {
   state: FamilySpaceState;
@@ -171,6 +176,12 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
 }) => {
   const lang = state.language;
   const isEn = lang === 'en';
+  // الشخصية من سياق سارة المشترك (App بيغلّفنا بيه وبيمرر ملف صاحب
+  // الحساب: الأم مرجانية، والأب/المحايد تيل) — نفس مصدر السلة والمساعد.
+  // motionEnabled من نفس السياق عشان إيقاف الحركة يسري على الميلان والاحتفال هنا.
+  const agentContext = useNekbaarAgentProfile();
+  const agentProfile = agentContext.profile;
+  const motionEnabled = agentContext.motionEnabled;
   const [expandedAccordionId, setExpandedAccordionId] = useState<string>('home');
   const [quickControlsAccordionOpen, setQuickControlsAccordionOpen] = useState<boolean>(false);
   const [navigationSearch, setNavigationSearch] = useState<string>('');
@@ -181,43 +192,250 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
   const [productPhotoTilt, setProductPhotoTilt] = useState<{ x: number; y: number } | null>(null);
   const [productJustAdded, setProductJustAdded] = useState(false);
   const productAddedTimerRef = useRef<number | null>(null);
+  const tiltFrameRef = useRef<number | null>(null);
+  const drawerSearchRef = useRef<HTMLInputElement | null>(null);
+  // حارس حفظ مزدوج: دوسة تانية سريعة (أو Enter ورا دوسة) ما تعملش نسختين.
+  // النافذة لو فضلت مفتوحة لتصحيح خطأ، إعادة المحاولة بعد لحظة قصيرة شغالة.
+  const actionGuardRef = useRef<Record<string, number>>({});
+  const onceBriefly = (key: string, ms = 700) => {
+    const now = Date.now();
+    if (now - (actionGuardRef.current[key] || 0) < ms) return false;
+    actionGuardRef.current[key] = now;
+    return true;
+  };
+  const guardedSubmit = (key: string, handler: (e: React.FormEvent<HTMLFormElement>) => void) =>
+    (e: React.FormEvent<HTMLFormElement>) => { if (onceBriefly(key)) handler(e); else e.preventDefault(); };
   useEffect(() => {
+    // لو النافذة اتقفلت أو المنتج اتغيّر قبل ما المؤقّت يخلص، ما نفتحش
+    // السلة فجأة ولا نكرر الاحتفال — اختيار الإغلاق يفضل هو الأخير.
+    if (productAddedTimerRef.current !== null) {
+      window.clearTimeout(productAddedTimerRef.current);
+      productAddedTimerRef.current = null;
+    }
     setActiveCommercialPhotoIndex(0);
     setProductPhotoTilt(null);
     setProductJustAdded(false);
   }, [activeCommercialModal?.id]);
   useEffect(() => () => {
     if (productAddedTimerRef.current !== null) window.clearTimeout(productAddedTimerRef.current);
+    if (tiltFrameRef.current !== null) window.cancelAnimationFrame(tiltFrameRef.current);
   }, []);
+  // نافذة خارجية بعد نافذتنا في ترتيب الصفحة = فوقنا (سبلاش/مخطط مثلًا)،
+  // أما درج أدوات تحتنا فمش بيمنع نافذتنا. التركيز لوحده مش دليل كفاية:
+  // ممكن يبقى على body والنافذة اللي فوق لسه مفتوحة.
+  const externalModalAboveFamily = () => {
+    const familyDialog = document.querySelector('[data-family-app-modal]:not([aria-hidden="true"])');
+    return Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]:not([data-family-app-modal])'))
+      .some((external) => external.getAttribute('aria-hidden') !== 'true'
+        && (!familyDialog || Boolean(familyDialog.compareDocumentPosition(external) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  };
+  const focusableNow = (el: HTMLElement | null | undefined): el is HTMLElement => Boolean(
+    el?.isConnected
+    && !el.closest('[inert], [aria-hidden="true"]')
+    && !(el as HTMLButtonElement).disabled
+    && el.getBoundingClientRect().width > 0
+    && el.getBoundingClientRect().height > 0,
+  );
+  // Escape يقفل أعلى نافذة مفتوحة بس، بنفس ترتيب ظهورها فوق بعض.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      if (externalModalAboveFamily()) return;
+      if (confirmResetModal) onCloseConfirmResetModal();
+      else if (activeCommercialModal) onCloseCommercialModal();
+      else if (activeMediaModal) onCloseMediaModal();
+      else if (roleModalOpen) onCloseRoleModal();
+      else if (permModalMember) onClosePermModal();
+      else if (personModalOpen) onClosePersonModal();
+      else if (wishModalOpen) onCloseWishModal();
+      else if (eventModalOpen) onCloseEventModal();
+      else if (taskModalOpen) onCloseTaskModal();
+      else if (childToDelete) onCancelDeleteChild();
+      else if (childModalOpen) onCloseChildModal();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmResetModal, activeCommercialModal, activeMediaModal, roleModalOpen, permModalMember, personModalOpen, wishModalOpen, eventModalOpen, taskModalOpen, childToDelete, childModalOpen, onCloseConfirmResetModal, onCloseCommercialModal, onCloseMediaModal, onCloseRoleModal, onClosePermModal, onClosePersonModal, onCloseWishModal, onCloseEventModal, onCloseTaskModal, onCancelDeleteChild, onCloseChildModal]);
+
+  // حبس تركيز هادي: أعلى نافذة مفتوحة بس هي اللي تستقبل Tab، والتركيز
+  // يبدأ على النافذة نفسها (مش زرار حذف) ويرجع لمكانه لما الكل يقفل.
+  const topModalKey = confirmResetModal
+    ? 'reset'
+    : activeCommercialModal
+      ? 'commercial'
+      : activeMediaModal
+        ? 'media'
+        : roleModalOpen
+          ? 'role'
+          : permModalMember
+            ? 'perm'
+            : personModalOpen
+              ? 'person'
+              : wishModalOpen
+                ? 'wish'
+                : eventModalOpen
+                  ? 'event'
+                  : taskModalOpen
+                    ? 'task'
+                    : childToDelete
+                      ? 'delete-child'
+                      : childModalOpen
+                        ? 'child'
+                        : null;
+  const topModalKeyRef = useRef<string | null>(null);
+  const modalTriggerRef = useRef<HTMLElement | null>(null);
+  const lastFocusByModalRef = useRef<Partial<Record<string, HTMLElement>>>({});
+  const previousTopModalRef = useRef<string | null>(null);
+  topModalKeyRef.current = topModalKey;
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const modal = target.closest<HTMLElement>('[data-family-app-modal]');
+      const key = modal?.dataset.familyAppModal;
+      if (key && target !== modal) lastFocusByModalRef.current[key] = target;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
+  // حضور هادي: الخلفية ما تتحركش ورا النافذة المفتوحة، وبنرجّع السكرول
+  // زي ما كان بالظبط لما الكل يقفل.
+  useEffect(() => {
+    if (!topModalKey) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      // نافذة خارجية لسه مفتوحة؟ الخلفية تفضل ثابتة وراها.
+      document.body.style.overflow = document.querySelector('[aria-modal="true"]:not([aria-hidden="true"])')
+        ? 'hidden'
+        : previousOverflow;
+    };
+  }, [topModalKey]);
+  useEffect(() => {
+    const previousTopModal = previousTopModalRef.current;
+    previousTopModalRef.current = topModalKey;
+    if (!topModalKey) {
+      const trigger = modalTriggerRef.current;
+      modalTriggerRef.current = null;
+      // أول تركيب من غير نافذة ما يسرقش التركيز، وقفل برمجي ما يسرقوش
+      // من تنبيه/نافذة خارجية فوقنا. نرجّع بس لو التركيز ضاع فعلًا.
+      if (!previousTopModal || externalModalAboveFamily()) return;
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      if (focusableNow(trigger)) trigger.focus({ preventScroll: true });
+      else document.getElementById('nekbaar-main-content')?.focus({ preventScroll: true });
+      return;
+    }
+    const active = document.activeElement;
+    if (
+      !modalTriggerRef.current &&
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !active.closest('[data-family-app-modal]')
+    ) {
+      modalTriggerRef.current = active;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      if (externalModalAboveFamily()) return;
+      const dialog = document.querySelector<HTMLElement>(`[data-family-app-modal="${topModalKey}"]`);
+      // نافذة فوق قفلت ورجعنا للي تحتها: نرجع لنفس الزرار اللي فتحها،
+      // مش لأول النافذة من جديد. أول فتح بس يبدأ على النافذة نفسها.
+      const remembered = previousTopModal && previousTopModal !== topModalKey ? lastFocusByModalRef.current[topModalKey] : undefined;
+      if (dialog && focusableNow(remembered) && dialog.contains(remembered)) {
+        remembered.focus({ preventScroll: true });
+      } else {
+        dialog?.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [topModalKey]);
+  useEffect(() => {
+    if (!topModalKey) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      if (externalModalAboveFamily()) return;
+      const dialog = document.querySelector<HTMLElement>(
+        `[data-family-app-modal="${topModalKey}"]`
+      );
+      if (!dialog) return;
+      const focusables = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; });
+      if (focusables.length === 0) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const current = document.activeElement;
+      if (!dialog.contains(current)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      } else if (event.shiftKey && (current === first || current === dialog)) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && current === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [topModalKey]);
   const prefersReducedMotion = () =>
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motionAllowed = () => motionEnabled && !prefersReducedMotion();
+  const scrollAfterDrawerClose = (elementId: string, delayMs: number) => {
+    window.setTimeout(() => {
+      // لو نافذة تانية فتحت في المهلة، ما نحرّكش الصفحة وراها.
+      if (document.querySelector('[aria-modal="true"]:not([aria-hidden="true"])')) return;
+      document.getElementById(elementId)?.scrollIntoView({ behavior: motionAllowed() ? 'smooth' : 'auto', block: 'center' });
+    }, delayMs);
+  };
   const handleProductPhotoTilt = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch' || prefersReducedMotion()) return;
+    if (event.pointerType !== 'mouse' || !motionAllowed()) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
     const px = (event.clientX - rect.left) / rect.width - 0.5;
     const py = (event.clientY - rect.top) / rect.height - 0.5;
-    // Max ~4 degrees each way: alive, never dizzy.
-    setProductPhotoTilt({ x: Math.max(-4, Math.min(4, -py * 8)), y: Math.max(-4, Math.min(4, px * 8)) });
+    // Max ~4 degrees each way: alive, never dizzy. One update per frame.
+    if (tiltFrameRef.current !== null) return;
+    tiltFrameRef.current = window.requestAnimationFrame(() => {
+      tiltFrameRef.current = null;
+      setProductPhotoTilt({ x: Math.max(-4, Math.min(4, -py * 8)), y: Math.max(-4, Math.min(4, px * 8)) });
+    });
   };
   const productPhotoTransform = productPhotoTilt
     ? `perspective(900px) rotateX(${productPhotoTilt.x.toFixed(2)}deg) rotateY(${productPhotoTilt.y.toFixed(2)}deg) scale(1.015)`
     : undefined;
+  useEffect(() => {
+    if (motionEnabled) return;
+    // إطار ميلان معلّق ما يرجّعش الحركة بعد إيقافها.
+    if (tiltFrameRef.current !== null) { window.cancelAnimationFrame(tiltFrameRef.current); tiltFrameRef.current = null; }
+    setProductPhotoTilt(null);
+  }, [motionEnabled]);
+  useEffect(() => { if (!roleModalOpen) setNavigationSearch(''); }, [roleModalOpen]);
   const activeParentProfile = state.parentAccounts[state.activeParentAccount];
   const drawerCountry = activeParentProfile?.country || state.country;
   const drawerCity = activeParentProfile?.city || state.city || getDefaultCityForCountry(drawerCountry);
   const drawerCountryMeta = getCountryMetadata(drawerCountry);
   const commercialPhotos = activeCommercialModal
     ? [...(activeCommercialModal.galleryImages || []), activeCommercialModal.imageUrl || '']
-        .filter((url, index, all) => Boolean(url) && all.indexOf(url) === index)
+        .map((url) => safeHttpsUrl(url))
+        .filter((url, index, all): url is string => Boolean(url) && all.indexOf(url) === index)
         .slice(0, 8)
     : [];
   const hasExactCommercialPhotos = commercialPhotos.length > 0;
   const activeCommercialPhoto = hasExactCommercialPhotos
     ? commercialPhotos[Math.min(activeCommercialPhotoIndex, commercialPhotos.length - 1)]
-    : activeCommercialModal
+    : activeCommercialModal?.isDemoData
       ? getProductUnsplashImageUrl(activeCommercialModal.category, activeCommercialModal.id)
       : '';
 
@@ -227,15 +445,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {childModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onCloseChildModal();
-          }}
         >
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="child" aria-hidden={topModalKey !== 'child'} inert={topModalKey !== 'child'}
+            tabIndex={-1}
             aria-labelledby="childModalTitle"
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
+            className="w-full max-w-lg max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
           >
             <div className="flex items-center justify-between">
               <h2 id="childModalTitle" className="text-lg font-bold text-[var(--color-text)]">
@@ -246,14 +463,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <button
                 type="button"
                 onClick={onCloseChildModal}
-                aria-label="إغلاق النافذة"
-                className="px-3 py-1 rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
+                aria-label={isEn ? 'Close dialog' : 'إغلاق النافذة'}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
               >
                 ×
               </button>
             </div>
 
-            <form onSubmit={onSaveChild} className="space-y-3">
+            <form key={editingChild ? `child-${editingChild.id}` : 'child-new'} onSubmit={guardedSubmit('child', onSaveChild)} className="space-y-3">
               <div>
                 <label htmlFor="kidNameInput" className="block text-xs text-[var(--color-muted)] mb-1">
                   اسم الطفل *
@@ -264,7 +481,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   required
                   maxLength={80}
                   defaultValue={editingChild?.name || ''}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 />
               </div>
 
@@ -277,7 +494,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="kidGenderInput"
                     name="gender"
                     defaultValue={editingChild?.gender || 'boy'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
                     <option value="boy">ولد — أكوا</option>
                     <option value="girl">بنت — روز</option>
@@ -294,7 +511,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     type="date"
                     max={todayISO}
                     defaultValue={editingChild?.birth || ''}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
               </div>
@@ -314,7 +531,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="kidAvatarThemeInput"
                     name="avatarTheme"
                     defaultValue={editingChild?.avatarTheme || 'astronaut'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
                   >
                     {AVATAR_ACCESSORY_THEMES.map((th) => (
                       <option key={th.id} value={th.id}>
@@ -336,7 +553,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         ? resolveChildColorTheme(editingChild, state.kids)
                         : ''
                     }
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
                   >
                     <option value="">
                       {isEn
@@ -355,23 +572,23 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <label className="px-3 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-semibold cursor-pointer text-[var(--color-text)]">
-                    رفع صورة حقيقية للطفل (تُحفظ محليًا)
+                  <label className="inline-flex min-h-11 items-center px-3 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-semibold cursor-pointer text-[var(--color-text)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0d9488]">
+                    <span>رفع صورة حقيقية للطفل (تُحفظ محليًا)<span id="child-photo-upload-hint" className="block text-[11px] font-bold text-[var(--color-muted)]">JPG أو PNG أو WebP، لحد ٢ ميجا</span></span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-describedby="child-photo-upload-hint"
                       onChange={onChildPhotoUpload}
                       className="sr-only"
                     />
                   </label>
 
                   {childPhotoDraft && (
-                    <label className="flex items-center gap-1.5 text-xs cursor-pointer text-[var(--color-text)]">
+                    <label className="flex min-h-11 items-center gap-1.5 text-xs cursor-pointer text-[var(--color-text)]">
                       <input
                         type="checkbox"
                         checked={!childUse3DAvatarDraft}
                         onChange={(e) => onToggleChildUse3DAvatar(!e.target.checked)}
-                        className="accent-[var(--color-accent)]"
+                        className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                       />
                       <span>عرض الصورة الحقيقية المرفوعة بدلًا من المجسم 3D</span>
                     </label>
@@ -389,11 +606,11 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   maxLength={240}
                   defaultValue={editingChild?.interests || ''}
                   placeholder="مثلاً: المكعبات، الرسم، القصص، السباحة"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="kidHeightInput" className="block text-xs text-[var(--color-muted)] mb-1">
                     الطول التقريبي (سم)
@@ -405,7 +622,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     min={30}
                     max={180}
                     defaultValue={editingChild?.growthHeightCm || ''}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
                 <div>
@@ -420,7 +637,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     min={1}
                     max={80}
                     defaultValue={editingChild?.growthWeightKg || ''}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
               </div>
@@ -440,7 +657,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     maxLength={200}
                     defaultValue={editingChild?.vaccinationsNote || ''}
                     placeholder="مثلاً: مكتمل حتى عمر 3 سنوات"
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
                   />
                 </div>
                 <div>
@@ -453,7 +670,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     maxLength={240}
                     defaultValue={editingChild?.healthNotePrivate || ''}
                     placeholder="مثلاً: حساسية الألبان أو المكسرات (أو لا يوجد)"
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text)]"
                   />
                 </div>
               </div>
@@ -462,13 +679,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <button
                   type="button"
                   onClick={onCloseChildModal}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                  className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                  className="min-h-11 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
                 >
                   حفظ الملف
                 </button>
@@ -482,15 +699,17 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {childToDelete && childDeleteSummary && (
         <div className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4">
           <div
-            role="dialog"
+            role="alertdialog"
             aria-modal="true"
-            aria-labelledby="delChildTitle"
-            className="w-full max-w-md rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
+            data-family-app-modal="delete-child" aria-hidden={topModalKey !== 'delete-child'} inert={topModalKey !== 'delete-child'}
+            tabIndex={-1}
+            aria-labelledby="delChildTitle" aria-describedby="delChildDescription"
+            className="w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
           >
             <h2 id="delChildTitle" className="text-lg font-bold text-[var(--color-text)]">
               تأكيد حذف ملف {childToDelete.name}؟
             </h2>
-            <p className="text-sm text-[var(--color-muted)] leading-relaxed">
+            <p id="delChildDescription" className="text-sm text-[var(--color-muted)] leading-relaxed">
               {childDeleteSummary.total > 0
                 ? `سيتم أيضًا حذف ${childDeleteSummary.relatedTasks} مهمة روتين و${childDeleteSummary.relatedEvents} موعد تقويم و${childDeleteSummary.relatedWishes} أمنية مرتبطة بهذا الطفل لمنع بقاء بيانات يتيمة.`
                 : 'لا توجد عناصر مرتبطة بهذا الملف. هل تريد المتابعة في الحذف؟'}
@@ -499,14 +718,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <button
                 type="button"
                 onClick={onCancelDeleteChild}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
               >
                 تراجع
               </button>
               <button
                 type="button"
-                onClick={onConfirmDeleteChild}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white"
+                onClick={() => { if (onceBriefly('delete-child', 2000)) onConfirmDeleteChild(); }}
+                className="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white"
               >
                 نعم، احذف الملف
               </button>
@@ -519,15 +738,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {taskModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onCloseTaskModal();
-          }}
         >
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="task" aria-hidden={topModalKey !== 'task'} inert={topModalKey !== 'task'}
+            tabIndex={-1}
             aria-labelledby="taskModalTitle"
-            className="w-full max-w-md rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
+            className="w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
           >
             <div className="flex items-center justify-between">
               <h2 id="taskModalTitle" className="text-lg font-bold text-[var(--color-text)]">
@@ -536,14 +754,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <button
                 type="button"
                 onClick={onCloseTaskModal}
-                aria-label="إغلاق"
-                className="px-3 py-1 rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
               >
                 ×
               </button>
             </div>
 
-            <form onSubmit={onSaveTask} className="space-y-3">
+            <form key={editingTask ? `task-${editingTask.id}` : 'task-new'} onSubmit={guardedSubmit('task', onSaveTask)} className="space-y-3">
               <div>
                 <label htmlFor="taskNameInput" className="block text-xs text-[var(--color-muted)] mb-1">
                   اسم المهمة *
@@ -555,11 +773,11 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   maxLength={120}
                   defaultValue={editingTask?.name || ''}
                   placeholder="مثلاً: قراءة قصة قبل النوم"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="taskTimeInput" className="block text-xs text-[var(--color-muted)] mb-1">
                     الوقت
@@ -570,7 +788,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     maxLength={40}
                     defaultValue={editingTask?.time || ''}
                     placeholder="مثلاً 07:30 م"
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
                 <div>
@@ -581,7 +799,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="taskCadenceInput"
                     name="cadence"
                     defaultValue={editingTask?.cadence || 'daily'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
                     <option value="daily">يومي (اليوم)</option>
                     <option value="weekly">أسبوعي (الأسبوع)</option>
@@ -598,7 +816,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   id="taskKidInput"
                   name="kidId"
                   defaultValue={editingTask?.kidId ? String(editingTask.kidId) : ''}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 >
                   <option value="">مهمة أسرية مشتركة</option>
                   {state.kids.map((k) => (
@@ -609,7 +827,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="taskCategoryInput" className="block text-xs text-[var(--color-muted)] mb-1">
                     التصنيف
@@ -618,7 +836,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="taskCategoryInput"
                     name="category"
                     defaultValue={editingTask?.category || 'روتين يومي'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
                     <option value="روتين يومي">روتين يومي</option>
                     <option value="روتين عام">روتين عام</option>
@@ -643,7 +861,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="taskOwnerInput"
                     name="owner"
                     defaultValue={editingTask?.owner || 'مشترك'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
                     <option value="مشترك">مشترك</option>
                     <option value="الأم">الأم</option>
@@ -653,7 +871,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="taskDayOfWeekInput" className="block text-xs text-[var(--color-muted)] mb-1">
                     يوم الأسبوع (للمهام الأسبوعية)
@@ -666,7 +884,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         ? String(editingTask.dayOfWeek)
                         : String(new Date().getDay())
                     }
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
                     <option value="0">الأحد</option>
                     <option value="1">الإثنين</option>
@@ -688,7 +906,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     min={1}
                     max={31}
                     defaultValue={editingTask?.dayOfMonth ?? new Date().getDate()}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
               </div>
@@ -697,13 +915,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <button
                   type="button"
                   onClick={onCloseTaskModal}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                  className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                  className="min-h-11 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
                 >
                   حفظ المهمة
                 </button>
@@ -717,15 +935,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {eventModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onCloseEventModal();
-          }}
         >
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="event" aria-hidden={topModalKey !== 'event'} inert={topModalKey !== 'event'}
+            tabIndex={-1}
             aria-labelledby="eventModalTitle"
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
+            className="w-full max-w-lg max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
           >
             <div className="flex items-center justify-between">
               <h2 id="eventModalTitle" className="text-lg font-bold text-[var(--color-text)]">
@@ -734,14 +951,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <button
                 type="button"
                 onClick={onCloseEventModal}
-                aria-label="إغلاق"
-                className="px-3 py-1 rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
               >
                 ×
               </button>
             </div>
 
-            <form onSubmit={onSaveEvent} className="space-y-3">
+            <form key={editingEvent ? `event-${editingEvent.id}` : 'event-new'} onSubmit={guardedSubmit('event', onSaveEvent)} className="space-y-3">
               <div>
                 <label htmlFor="eventTitleInput" className="block text-xs text-[var(--color-muted)] mb-1">
                   اسم الحدث *
@@ -753,11 +970,11 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   maxLength={120}
                   defaultValue={editingEvent?.title || ''}
                   placeholder="مثلاً: موعد تطعيم أو تمرين سباحة"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="eventDateInput" className="block text-xs text-[var(--color-muted)] mb-1">
                     التاريخ *
@@ -768,7 +985,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     type="date"
                     required
                     defaultValue={editingEvent?.date || todayISO}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
                 <div>
@@ -780,12 +997,12 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     name="time"
                     type="time"
                     defaultValue={editingEvent?.time || ''}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="eventTypeInput" className="block text-xs text-[var(--color-muted)] mb-1">
                     نوع الحدث
@@ -794,7 +1011,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="eventTypeInput"
                     name="type"
                     defaultValue={editingEvent?.type || 'موعد عائلي'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
                     {[
                       'موعد عائلي',
@@ -820,7 +1037,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="eventChildInput"
                     name="childId"
                     defaultValue={editingEvent?.childId ? String(editingEvent.childId) : ''}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
                     <option value="">الأسرة كلها</option>
                     {state.kids.map((k) => (
@@ -840,7 +1057,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   id="eventRepeatInput"
                   name="repeat"
                   defaultValue={editingEvent?.repeat || 'none'}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 >
                   <option value="none">بدون تكرار</option>
                   <option value="weekly">أسبوعيًا (تسجيل وصفي فقط)</option>
@@ -859,7 +1076,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   maxLength={500}
                   defaultValue={editingEvent?.note || ''}
                   placeholder="مثلاً: إحضار كارت التطعيمات"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] p-3 text-sm min-h-[70px] text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] p-3 text-sm min-h-[70px] text-[var(--color-text)]"
                 />
               </div>
 
@@ -867,13 +1084,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <button
                   type="button"
                   onClick={onCloseEventModal}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                  className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                  className="min-h-11 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
                 >
                   حفظ الحدث
                 </button>
@@ -887,15 +1104,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {wishModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onCloseWishModal();
-          }}
         >
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="wish" aria-hidden={topModalKey !== 'wish'} inert={topModalKey !== 'wish'}
+            tabIndex={-1}
             aria-labelledby="wishModalTitle"
-            className="w-full max-w-md rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
+            className="w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
           >
             <div className="flex items-center justify-between">
               <h2 id="wishModalTitle" className="text-lg font-bold text-[var(--color-text)]">
@@ -904,14 +1120,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <button
                 type="button"
                 onClick={onCloseWishModal}
-                aria-label="إغلاق"
-                className="px-3 py-1 rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
               >
                 ×
               </button>
             </div>
 
-            <form onSubmit={onSaveWish} className="space-y-3">
+            <form key={editingWish ? `wish-${editingWish.id}` : 'wish-new'} onSubmit={guardedSubmit('wish', onSaveWish)} className="space-y-3">
               <div>
                 <label htmlFor="wishNameInput" className="block text-xs text-[var(--color-muted)] mb-1">
                   اسم الأمنية أو الهدية *
@@ -923,11 +1139,11 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   maxLength={120}
                   defaultValue={editingWish?.name || ''}
                   placeholder="مثلاً: دراجة توازن أو رحلة عائلية"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="wishKidSelect" className="block text-xs text-[var(--color-muted)] mb-1">
                     الطفل *
@@ -935,15 +1151,19 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   <select
                     id="wishKidSelect"
                     name="kid"
+                    required
+                    aria-describedby={state.kids.length ? undefined : 'wish-no-kids-note'}
                     defaultValue={editingWish?.kid || state.kids[0]?.id}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   >
+                    {state.kids.length === 0 && <option value="">{isEn ? 'Add a child profile first' : 'ضيفوا ملف طفل الأول'}</option>}
                     {state.kids.map((k) => (
                       <option key={k.id} value={k.id}>
                         {k.name}
                       </option>
                     ))}
                   </select>
+                  {state.kids.length === 0 && <p id="wish-no-kids-note" role="status" className="mt-1 text-[11px] font-bold leading-5 text-[var(--color-muted)]">{isEn ? 'A wish needs a child profile first.' : 'الأمنية محتاجة ملف طفل الأول.'}</p>}
                 </div>
 
                 <div>
@@ -956,12 +1176,12 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     type="number"
                     min={0}
                     defaultValue={editingWish?.price ?? 250}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="wishProgressInput" className="block text-xs text-[var(--color-muted)] mb-1">
                     نسبة الادخار / الإنجاز (0–100%)
@@ -973,7 +1193,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     min={0}
                     max={100}
                     defaultValue={editingWish?.progress ?? 40}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
                 <div>
@@ -984,7 +1204,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     id="wishGoalTypeInput"
                     name="goalType"
                     defaultValue={editingWish?.goalType || 'هدية / ادخار عائلي'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                   />
                 </div>
               </div>
@@ -993,13 +1213,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <button
                   type="button"
                   onClick={onCloseWishModal}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                  className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                  className="min-h-11 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
                 >
                   حفظ الأمنية
                 </button>
@@ -1013,15 +1233,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {personModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onClosePersonModal();
-          }}
         >
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="person" aria-hidden={topModalKey !== 'person'} inert={topModalKey !== 'person'}
+            tabIndex={-1}
             aria-labelledby="personModalTitle"
-            className="w-full max-w-md rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
+            className="w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
           >
             <div className="flex items-center justify-between">
               <h2 id="personModalTitle" className="text-lg font-bold text-[var(--color-text)]">
@@ -1030,14 +1249,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <button
                 type="button"
                 onClick={onClosePersonModal}
-                aria-label="إغلاق"
-                className="px-3 py-1 rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
               >
                 ×
               </button>
             </div>
 
-            <form onSubmit={onSavePerson} className="space-y-3">
+            <form onSubmit={guardedSubmit('person', onSavePerson)} className="space-y-3">
               <div>
                 <label htmlFor="personNameInput" className="block text-xs text-[var(--color-muted)] mb-1">
                   الاسم *
@@ -1048,7 +1267,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   required
                   maxLength={80}
                   placeholder="مثلاً: خالتو سلمى أو جدو محمود"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 />
               </div>
 
@@ -1059,7 +1278,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <select
                   id="personRoleSelect"
                   name="role"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 >
                   <option>الأب</option>
                   <option>الأم</option>
@@ -1082,7 +1301,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <select
                   id="personSideSelect"
                   name="side"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
                 >
                   <option>الأسرة الأساسية</option>
                   <option>عيلة الأم</option>
@@ -1095,13 +1314,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <button
                   type="button"
                   onClick={onClosePersonModal}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                  className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                  className="min-h-11 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
                 >
                   إضافة الفرد
                 </button>
@@ -1115,15 +1334,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {permModalMember && (
         <div
           className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onClosePermModal();
-          }}
         >
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="perm" aria-hidden={topModalKey !== 'perm'} inert={topModalKey !== 'perm'}
+            tabIndex={-1}
             aria-labelledby="permModalTitle"
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
+            className="w-full max-w-lg max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-5 space-y-4 border border-[var(--color-border)]"
           >
             <div className="flex items-center justify-between">
               <h2 id="permModalTitle" className="text-lg font-bold text-[var(--color-text)]">
@@ -1132,17 +1350,22 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <button
                 type="button"
                 onClick={onClosePermModal}
-                aria-label="إغلاق"
-                className="px-3 py-1 rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[var(--color-control-muted)] text-sm font-bold text-[var(--color-text)]"
               >
                 ×
               </button>
             </div>
 
-            <form onSubmit={onSaveMemberPermissions} className="space-y-3">
+            <form key={`perm-${permModalMember.id}-${state.disputeFreezeActive ? 'frozen' : 'open'}`} onSubmit={guardedSubmit('perm', onSaveMemberPermissions)} className="space-y-3">
               <p className="text-xs text-[var(--color-muted)]">
                 مبدأ الصلاحيات الأقل (Least Privilege): كل فئة أدناه مستقلة، والفئات الصحية والصور الخاصة مغلقة افتراضيًا.
               </p>
+              {state.disputeFreezeActive && (
+                <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-900">
+                  تجميد الحماية شغال: الحفظ دلوقتي هيقفل الصحية والصور الخاصة، ومش هترجع لوحدها بعد رفع التجميد — هتحتاج تتفتح يدويًا.
+                </p>
+              )}
 
               <div className="divide-y divide-[var(--color-border)] text-sm">
                 {[
@@ -1219,14 +1442,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     sensitive: true,
                   },
                 ].map((item) => (
-                  <label key={item.key} className="py-2 flex items-center justify-between gap-3 cursor-pointer">
+                  <label key={item.key} className="min-h-11 py-2 flex items-center justify-between gap-3 cursor-pointer">
                     <span className="text-xs font-semibold text-[var(--color-text)]">{item.label}</span>
                     <input
                       type="checkbox"
                       name={item.key}
                       defaultChecked={item.sensitive && state.disputeFreezeActive ? false : item.checked}
                       disabled={item.sensitive && state.disputeFreezeActive}
-                      className="w-4 h-4 accent-[var(--color-accent)]"
+                      className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                     />
                   </label>
                 ))}
@@ -1236,13 +1459,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 <button
                   type="button"
                   onClick={onClosePermModal}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                  className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                  className="min-h-11 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
                 >
                   حفظ الصلاحيات
                 </button>
@@ -1268,6 +1491,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
             data-testid="master-control-slidebar"
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="role" aria-hidden={topModalKey !== 'role'} inert={topModalKey !== 'role'}
+            tabIndex={-1}
             aria-labelledby="roleModalTitle"
             className={`drawer-panel w-[min(86vw,360px)] max-w-[360px] h-[100dvh] overflow-y-auto overscroll-contain bg-[var(--color-surface)] dark:bg-[#0B131A] border-e border-[var(--color-border)] dark:border-[#1E3646] px-3 pt-safe pb-safe space-y-3 shadow-2xl flex flex-col justify-between ${isEn ? 'drawer-enter-ltr' : 'drawer-enter-rtl'}`}
           >
@@ -1294,7 +1519,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     type="button"
                     onClick={onCloseRoleModal}
                     aria-label={isEn ? 'Close navigation' : 'إغلاق القائمة'}
-                    className="drawer-brand-close min-w-[42px] min-h-[42px] rounded-xl flex items-center justify-center text-xl font-bold shrink-0"
+                    className="drawer-brand-close min-w-11 min-h-11 rounded-xl flex items-center justify-center text-xl font-bold shrink-0"
                   >
                     ×
                   </button>
@@ -1305,7 +1530,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     onClick={() => {
                       onNavigateFromDrawer?.('settings');
                       onCloseRoleModal();
-                      window.setTimeout(() => document.getElementById('family-places-settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+                      scrollAfterDrawerClose('family-places-settings', 250);
                     }}
                     className="drawer-brand-location min-h-[48px] min-w-0 rounded-2xl px-3 py-2 flex items-center gap-2.5 text-start"
                     aria-label={isEn ? 'Change country and city' : 'تغيير الدولة والمدينة'}
@@ -1346,7 +1571,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   type="button"
                   onClick={() => setQuickControlsAccordionOpen((prev) => !prev)}
                   aria-expanded={quickControlsAccordionOpen}
-                  className="w-full min-h-[48px] p-3.5 flex items-center justify-between gap-2 text-start cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.02] active:scale-95 transition-all duration-300 ease-in-out"
+                  aria-controls={quickControlsAccordionOpen ? 'slidebar-quick-controls-panel' : undefined}
+                  className={`w-full min-h-[48px] p-3.5 flex items-center justify-between gap-2 text-start cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-all duration-300 ease-in-out motion-reduce:transition-none motion-reduce:active:scale-100 ${motionEnabled ? 'active:scale-95' : ''}`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="w-7 h-7 rounded-xl bg-teal-500/15 text-[#0d9488] dark:text-[#2DD4BF] flex items-center justify-center text-xs font-black shrink-0">
@@ -1356,24 +1582,25 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       {isEn ? 'Quick Settings' : 'إعدادات سريعة'}
                     </span>
                   </div>
-                  <span className="w-8 h-8 rounded-lg bg-[var(--color-surface)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] text-[var(--color-text)] dark:text-[#F8FAFC] flex items-center justify-center text-xs font-black shrink-0">
+                  <span aria-hidden="true" className="w-8 h-8 rounded-lg bg-[var(--color-surface)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] text-[var(--color-text)] dark:text-[#F8FAFC] flex items-center justify-center text-xs font-black shrink-0">
                     {quickControlsAccordionOpen ? '⌄' : '›'}
                   </span>
                 </button>
 
                 {quickControlsAccordionOpen && (
-                  <div className="px-2.5 pb-2.5 pt-1 border-t border-[var(--color-border)]/60 dark:border-[#1E3646] space-y-1.5 animate-tab-enter">
+                  <div id="slidebar-quick-controls-panel" className="px-2.5 pb-2.5 pt-1 border-t border-[var(--color-border)]/60 dark:border-[#1E3646] space-y-1.5 animate-tab-enter">
                     {/* Row 1: Instant Language Switcher + Eye-Comfort Dark/Light Mode Switch */}
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         id="slidebar-language-toggle-btn"
                         type="button"
+                        aria-label={isEn ? 'Switch language to Arabic' : 'التبديل للغة الإنجليزية'}
                         onClick={() => {
                           if (onToggleLanguageFromDrawer) {
                             onToggleLanguageFromDrawer();
                           }
                         }}
-                        className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] flex flex-wrap items-center justify-between gap-1.5 cursor-pointer transition-all"
+                        className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] flex flex-wrap items-center justify-between gap-1.5 cursor-pointer transition-all motion-reduce:transition-none"
                       >
                         <span className="inline-flex items-center gap-1.5">
                           <span>🌐</span>
@@ -1388,7 +1615,9 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         id="slidebar-dark-mode-toggle-btn"
                         type="button"
                         onClick={onToggleDarkMode}
-                        className="min-h-[44px] px-3 py-2 rounded-xl border border-teal-400/50 bg-teal-50/80 dark:bg-[#142430] text-teal-950 dark:text-[#A5F3FC] text-xs font-extrabold flex flex-wrap items-center justify-between gap-1.5 cursor-pointer transition-all"
+                        aria-pressed={Boolean(state.darkMode)}
+                        aria-label={isEn ? 'Eye comfort dark mode' : 'وضع راحة العين الليلي'}
+                        className="min-h-[44px] px-3 py-2 rounded-xl border border-teal-400/50 bg-teal-50/80 dark:bg-[#142430] text-teal-950 dark:text-[#A5F3FC] text-xs font-extrabold flex flex-wrap items-center justify-between gap-1.5 cursor-pointer transition-all motion-reduce:transition-none"
                       >
                         <span className="inline-flex items-center gap-1.5">
                           <span>{state.darkMode ? '☀️' : '🌙'}</span>
@@ -1409,7 +1638,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                             id="slidebar-cart-link-btn"
                             type="button"
                             onClick={onOpenCartFromDrawer}
-                            className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] flex flex-wrap items-center justify-between gap-1.5 cursor-pointer transition-all"
+                            aria-label={isEn ? `Cart, ${cartItemCount} items` : `السلة، ${cartItemCount} عنصر`}
+                            className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] flex flex-wrap items-center justify-between gap-1.5 cursor-pointer transition-all motion-reduce:transition-none"
                           >
                             <span className="inline-flex items-center gap-1.5">
                               <span>🛒</span>
@@ -1457,7 +1687,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                         type="button"
                         onClick={onToggleBedtimeMode}
                         aria-pressed={bedtimeMode}
-                        className="w-full min-h-[36px] px-2.5 py-1 rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/80 dark:bg-[#142430] text-amber-950 dark:text-amber-200 font-extrabold text-[11px] inline-flex items-center justify-between gap-2 cursor-pointer"
+                        className="w-full min-h-11 px-2.5 py-1 rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/80 dark:bg-[#142430] text-amber-950 dark:text-amber-200 font-extrabold text-[11px] inline-flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true">🕯️</span><span>{isEn ? 'Bedtime Filter' : 'هدوء المساء'}</span></span>
                         <span className="text-[11px] font-black">{bedtimeMode ? (isEn ? 'ON' : 'مفعّل') : isEn ? 'OFF' : 'إيقاف'}</span>
@@ -1479,27 +1709,29 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   {isEn ? 'Explore Family Space' : 'استكشف مساحة الأسرة'}
                 </div>
 
-                <label className="drawer-search flex items-center gap-2.5 min-h-[48px] px-3.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/65 dark:bg-[#101D26] focus-within:border-[#0d9488] focus-within:ring-2 focus-within:ring-[#0d9488]/10">
+                <div role="search" className="drawer-search flex items-center gap-2.5 min-h-[48px] px-3.5 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/65 dark:bg-[#101D26] focus-within:border-[#0d9488] focus-within:ring-2 focus-within:ring-[#0d9488]/10">
                   <SoftFilledIcon id="search" size={17} />
                   <input
+                    ref={drawerSearchRef}
                     type="search"
                     value={navigationSearch}
+                    maxLength={80}
                     onChange={(e) => setNavigationSearch(e.target.value)}
                     placeholder={isEn ? 'Find a section or feature…' : 'ابحث عن قسم أو ميزة…'}
                     aria-label={isEn ? 'Search app sections' : 'البحث في أقسام التطبيق'}
-                    className="min-w-0 flex-1 bg-transparent border-0 outline-none text-sm font-semibold text-[var(--color-text)] placeholder:text-[var(--color-muted)]"
+                    className="min-h-11 min-w-0 flex-1 bg-transparent border-0 outline-none text-sm font-semibold text-[var(--color-text)] placeholder:text-[var(--color-muted)]"
                   />
                   {navigationSearch && (
                     <button
                       type="button"
-                      onClick={() => setNavigationSearch('')}
+                      onClick={() => { setNavigationSearch(''); drawerSearchRef.current?.focus({ preventScroll: true }); }}
                       aria-label={isEn ? 'Clear search' : 'مسح البحث'}
-                      className="min-w-[32px] min-h-[32px] rounded-full bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-muted)] flex items-center justify-center"
+                      className="min-w-11 min-h-11 rounded-full bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-muted)] flex items-center justify-center"
                     >
                       ×
                     </button>
                   )}
-                </label>
+                </div>
 
                 {(() => {
                   const masterAccordionSections: Array<{
@@ -1545,11 +1777,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           onSelect: () => {
                             onNavigateFromDrawer?.('home');
                             onCloseRoleModal();
-                            window.setTimeout(() => {
-                              document
-                                .getElementById('home-promotional-showcase')
-                                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            }, 180);
+                            scrollAfterDrawerClose('home-promotional-showcase', 180);
                           },
                         },
                         {
@@ -2145,6 +2373,14 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     })
                     .filter((sec) => !query || sec.matchesSearch);
 
+                  if (visibleSections.length === 0) {
+                    return (
+                      <div role="status" className="rounded-2xl border border-dashed border-[var(--color-border)] p-4 text-center space-y-2">
+                        <p className="text-xs font-bold text-[var(--color-muted)]">{isEn ? 'No section matches that search yet.' : 'مفيش قسم مطابق للبحث ده لسه.'}</p>
+                        <button type="button" onClick={() => { setNavigationSearch(''); window.requestAnimationFrame(() => drawerSearchRef.current?.focus({ preventScroll: true })); }} className="min-h-11 px-4 rounded-xl bg-[var(--color-control-muted)] text-xs font-extrabold text-[var(--color-text)]">{isEn ? 'Show all sections' : 'عرض كل الأقسام'}</button>
+                      </div>
+                    );
+                  }
                   return visibleSections.map((sec) => {
                     const isExpanded = Boolean(query) || expandedAccordionId === sec.id;
                     const isPageActive = activePage === sec.pageId;
@@ -2152,7 +2388,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                       <div
                         key={sec.id}
                         data-testid={`slidebar-accordion-${sec.id}`}
-                        className={`drawer-nav-group rounded-2xl border transition-all overflow-hidden ${
+                        className={`drawer-nav-group rounded-2xl border transition-all motion-reduce:transition-none overflow-hidden ${
                           isPageActive
                             ? 'border-[#0d9488] bg-teal-50/40 dark:bg-[#142430]'
                             : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26]'
@@ -2162,14 +2398,17 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           <button
                             type="button"
                             onClick={() => {
+                              if (query) { setNavigationSearch(''); setExpandedAccordionId(sec.id); return; }
                               setExpandedAccordionId((prev) => (prev === sec.id ? '' : sec.id));
                             }}
                             aria-expanded={isExpanded}
+                            aria-current={isPageActive ? 'page' : undefined}
+                            aria-controls={isExpanded ? `drawer-accordion-panel-${sec.id}` : undefined}
                             className="flex-1 min-w-0 min-h-[48px] flex items-center gap-3 text-start cursor-pointer"
                           >
                             <span className="w-10 h-10 rounded-2xl bg-[var(--color-control-muted)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] flex items-center justify-center shrink-0">
                               {sec.id === 'assistant' ? (
-                                <NekbaarAgentAvatar size={32} />
+                                <NekbaarAgentAvatar size={32} profile={agentProfile} />
                               ) : (
                                 <ThreeDIcon id={sec.iconId} size={17} />
                               )}
@@ -2187,28 +2426,21 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                                 {isEn ? sec.badgeEn : sec.badgeAr}
                               </span>
                             )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedAccordionId((prev) => (prev === sec.id ? '' : sec.id))
-                              }
-                              aria-label={isExpanded ? 'Collapse' : 'Expand'}
-                              className="w-7 h-7 rounded-lg bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] flex items-center justify-center text-xs font-black transition-transform cursor-pointer"
-                            >
-                              <span>{isExpanded ? '⌄' : '›'}</span>
-                            </button>
+                            <span aria-hidden="true" className="min-w-11 min-h-11 rounded-lg bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] flex items-center justify-center text-xs font-black">
+                              {isExpanded ? '⌄' : '›'}
+                            </span>
                           </div>
                         </div>
 
                         {isExpanded && (
-                          <div className="px-2.5 pb-2.5 pt-1 border-t border-[var(--color-border)]/60 dark:border-[#1E3646] space-y-1 bg-[var(--color-control-muted)]/35 dark:bg-[#0B131A]/60 animate-tab-enter">
+                          <div id={`drawer-accordion-panel-${sec.id}`} className="px-2.5 pb-2.5 pt-1 border-t border-[var(--color-border)]/60 dark:border-[#1E3646] space-y-1 bg-[var(--color-control-muted)]/35 dark:bg-[#0B131A]/60 animate-tab-enter">
                             {sec.subItems.map((sub) => (
                               <button
                                 key={sub.id}
                                 data-testid={`slidebar-subitem-${sub.id}`}
                                 type="button"
                                 onClick={sub.onSelect}
-                                className="drawer-subitem w-full min-h-[48px] px-3 py-2.5 rounded-xl text-start text-[13px] font-semibold text-[var(--color-text)] dark:text-[#E2E8F0] hover:bg-[#0d9488]/10 hover:text-[var(--color-role-text)] dark:hover:text-[#5EEAD4] transition-all flex items-center justify-between gap-2 cursor-pointer group"
+                                className="drawer-subitem w-full min-h-[48px] px-3 py-2.5 rounded-xl text-start text-[13px] font-semibold text-[var(--color-text)] dark:text-[#E2E8F0] hover:bg-[#0d9488]/10 hover:text-[var(--color-role-text)] dark:hover:text-[#5EEAD4] transition-all motion-reduce:transition-none flex items-center justify-between gap-2 cursor-pointer group"
                               >
                                 <span className="flex items-center gap-2 min-w-0">
                                   <span className="text-sm leading-none shrink-0">{sub.icon}</span>
@@ -2246,14 +2478,16 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="media" aria-hidden={topModalKey !== 'media'} inert={topModalKey !== 'media'}
+            tabIndex={-1}
             aria-labelledby="mediaReaderTitle"
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-[20px] bg-[var(--color-surface)] p-6 space-y-4 border border-[var(--color-border)]"
+            className="w-full max-w-xl max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] p-6 space-y-4 border border-[var(--color-border)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-xs text-[var(--color-muted)]">
-                  {activeMediaModal.tags.join(' · ')} · مناسب لعمر{' '}
-                  {activeMediaModal.ageStage === 'all' ? '0–8 سنوات' : `${activeMediaModal.ageStage} سنوات`}
+                  {(Array.isArray(activeMediaModal.tags) ? activeMediaModal.tags : []).join(' · ')} · {lang === 'en' ? 'Suitable for ages' : 'مناسب لعمر'}{' '}
+                  {activeMediaModal.ageStage === 'all' ? (lang === 'en' ? '0–8 years' : '0–8 سنوات') : `${activeMediaModal.ageStage} ${lang === 'en' ? 'years' : 'سنوات'}`}
                 </div>
                 <h2 id="mediaReaderTitle" className="text-xl font-bold text-[var(--color-text)] mt-1">
                   {lang === 'en' ? activeMediaModal.titleEn : activeMediaModal.title}
@@ -2263,7 +2497,7 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 type="button"
                 onClick={onCloseMediaModal}
                 aria-label={lang === 'en' ? 'Close' : 'إغلاق'}
-                className="w-8 h-8 rounded-xl bg-[var(--color-control-muted)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] text-lg font-black leading-none text-[var(--color-text)] flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-11 h-11 rounded-xl bg-[var(--color-control-muted)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] text-lg font-black leading-none text-[var(--color-text)] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 ×
               </button>
@@ -2271,12 +2505,12 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
 
             {activeMediaModal.isSponsored && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                إفصاح إعلاني: {activeMediaModal.sponsorLabel || 'محتوى برعاية تجارية'}
+                {lang === 'en' ? 'Ad disclosure:' : 'إفصاح إعلاني:'} {activeMediaModal.sponsorLabel || (lang === 'en' ? 'Sponsored content' : 'محتوى برعاية تجارية')}
               </div>
             )}
 
             <div className="space-y-3 text-sm text-[var(--color-text)] leading-relaxed">
-              {activeMediaModal.body.map((paragraph, i) => (
+              {(Array.isArray(lang === 'en' ? activeMediaModal.bodyEn : activeMediaModal.body) ? (lang === 'en' ? activeMediaModal.bodyEn! : activeMediaModal.body) : [lang === 'en' ? activeMediaModal.summaryEn : activeMediaModal.summary]).map((paragraph, i) => (
                 <p key={i}>{paragraph}</p>
               ))}
             </div>
@@ -2301,6 +2535,8 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
           <div
             role="dialog"
             aria-modal="true"
+            data-family-app-modal="commercial" aria-hidden={topModalKey !== 'commercial'} inert={topModalKey !== 'commercial'}
+            tabIndex={-1}
             aria-labelledby="commercialModalTitle"
             className="w-full max-w-4xl max-h-[calc(100dvh-20px)] sm:max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl dark:border-[#1E3646] dark:bg-[#101D26]"
           >
@@ -2318,11 +2554,11 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
               <div className="space-y-3 bg-[#F4F7F7] p-3 sm:p-5 dark:bg-[#0B1820]">
                 <div
                   onPointerMove={handleProductPhotoTilt}
-                  onPointerLeave={() => setProductPhotoTilt(null)}
+                  onPointerLeave={() => { if (tiltFrameRef.current !== null) { window.cancelAnimationFrame(tiltFrameRef.current); tiltFrameRef.current = null; } setProductPhotoTilt(null); }}
                   className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[20px] border border-slate-200/80 bg-white dark:border-[#1E3646] dark:bg-[#142430]"
                 >
                   {activeCommercialPhoto ? (
-                    <img src={activeCommercialPhoto} alt={lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name} loading="lazy" decoding="async" style={{ transform: productPhotoTransform }} className="nekbaar-product-photo h-full w-full object-contain p-3 transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none sm:p-5" />
+                    <img src={activeCommercialPhoto} alt={lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name} loading="lazy" decoding="async" style={{ transform: productPhotoTransform }} className="nekbaar-product-photo h-full w-full object-contain p-3 transition-transform duration-200 ease-out motion-reduce:transition-none sm:p-5" />
                   ) : (
                     <div style={{ transform: productPhotoTransform }} className="nekbaar-product-photo text-7xl transition-transform duration-200 ease-out motion-reduce:transition-none">{activeCommercialModal.emoji || '🧸'}</div>
                   )}
@@ -2330,12 +2566,12 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     <>
                       <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index - 1 + commercialPhotos.length) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Previous photo' : 'الصورة السابقة'} className="absolute start-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">‹</button>
                       <button type="button" onClick={() => setActiveCommercialPhotoIndex((index) => (index + 1) % commercialPhotos.length)} aria-label={lang === 'en' ? 'Next photo' : 'الصورة التالية'} className="absolute end-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/90 text-lg font-black text-slate-800 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">›</button>
-                      <span className="absolute bottom-3 end-3 rounded-full bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-white">{activeCommercialPhotoIndex + 1} / {commercialPhotos.length}</span>
+                      <span role="status" aria-live="polite" aria-label={lang === 'en' ? `Photo ${Math.min(activeCommercialPhotoIndex, commercialPhotos.length - 1) + 1} of ${commercialPhotos.length}` : `الصورة ${Math.min(activeCommercialPhotoIndex, commercialPhotos.length - 1) + 1} من ${commercialPhotos.length}`} className="absolute bottom-3 end-3 rounded-full bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-white">{Math.min(activeCommercialPhotoIndex, commercialPhotos.length - 1) + 1} / {commercialPhotos.length}</span>
                     </>
                   )}
                 </div>
                 {commercialPhotos.length > 1 && (
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1" aria-label={isEn ? 'Product photos' : 'صور المنتج'}>
+                  <div role="group" className="flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-1" aria-label={isEn ? 'Product photos' : 'صور المنتج'}>
                     {commercialPhotos.map((photo, index) => (
                       <button key={photo} type="button" onClick={() => setActiveCommercialPhotoIndex(index)} aria-label={isEn ? 'Show photo ' + (index + 1) : 'عرض الصورة ' + (index + 1)} aria-pressed={activeCommercialPhotoIndex === index} className={'h-[62px] w-[62px] shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-all dark:bg-[#142430] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ' + (activeCommercialPhotoIndex === index ? 'border-teal-600 ring-2 ring-teal-500/20' : 'border-slate-200 dark:border-slate-700')}>
                         <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -2367,21 +2603,13 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   <span className="text-2xl font-black tabular-nums text-[var(--color-text)]">{formatCurrency(convertCatalogPrice(activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, state.currency), state.currency, state.language)}</span>
                   {(activeCommercialModal.providerName || activeCommercialModal.sellerName) && <span className="min-w-0 break-words text-[11px] leading-4 text-[var(--color-muted)]">{activeCommercialModal.isDemoData ? (activeCommercialModal.kind === 'service' ? (lang === 'en' ? 'Sample provider: ' : 'مقدم خدمة توضيحي: ') : (lang === 'en' ? 'Sample seller: ' : 'بائع توضيحي: ')) : activeCommercialModal.kind === 'service' ? (lang === 'en' ? 'Provider: ' : 'مقدم الخدمة: ') : (lang === 'en' ? 'Seller: ' : 'البائع: ')}{locText(activeCommercialModal.providerName || activeCommercialModal.sellerName || '', lang)}</span>}
                 </div>
-                {((activeCommercialModal.ageRange || activeCommercialModal.ageStage) || (activeCommercialModal.variants && activeCommercialModal.variants.length > 0)) && (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label={lang === 'en' ? 'Age and selected size' : 'العمر والمقاس المختار'}>
+                {(activeCommercialModal.ageRange || activeCommercialModal.ageStage) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label={lang === 'en' ? 'Suitable age' : 'العمر المناسب'}>
                     {(activeCommercialModal.ageRange || activeCommercialModal.ageStage) && (
                       <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-extrabold leading-4 text-amber-800 dark:text-amber-300">
                         <span aria-hidden="true">👶</span>
                         {lang === 'en' ? 'Age: ' : 'العمر المناسب: '}
                         {activeCommercialModal.ageRange || (activeCommercialModal.ageStage === 'all' ? (lang === 'en' ? 'All ages' : 'كل الأعمار') : `${activeCommercialModal.ageStage?.replace('-', '–')} ${lang === 'en' ? 'years' : 'سنوات'}`)}
-                      </span>
-                    )}
-                    {activeCommercialModal.variants && activeCommercialModal.variants.length > 0 && (
-                      <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-teal-500/10 px-2.5 py-1 text-xs font-extrabold leading-4 text-teal-800 dark:text-teal-200">
-                        <span aria-hidden="true">📏</span>
-                        {selectedModalVariant
-                          ? `${lang === 'en' ? 'Selected size: ' : 'المقاس المختار: '}${locText(selectedModalVariant, lang)}`
-                          : (lang === 'en' ? 'Pick a size below' : 'اختار المقاس من تحت')}
                       </span>
                     )}
                   </div>
@@ -2391,40 +2619,58 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     <p id="commercial-variant-label" className="text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? 'Choose a size or option' : 'اختار المقاس أو الاختيار'}</p>
                     <div role="group" aria-labelledby="commercial-variant-label" className="flex flex-wrap gap-2">
                       {activeCommercialModal.variants.map((variant) => (
-                        <button key={variant} type="button" onClick={() => onSelectModalVariant(variant)} aria-pressed={selectedModalVariant === variant} className={'min-h-11 min-w-11 max-w-full break-words rounded-xl border px-3.5 py-2 text-xs font-extrabold leading-4 transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ' + (selectedModalVariant === variant ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-100' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-600')}>{selectedModalVariant === variant ? '✓ ' : ''}{locText(variant, lang)}</button>
+                        <button key={variant} type="button" onClick={() => { if (!productJustAdded) onSelectModalVariant(variant); }} aria-disabled={productJustAdded || undefined} aria-pressed={selectedModalVariant === variant} className={`min-h-11 min-w-11 max-w-full break-words rounded-xl border px-3.5 py-2 text-xs font-extrabold leading-4 transition ${motionEnabled ? 'active:scale-95' : ''} motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ${selectedModalVariant === variant ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-100' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-600'}`}>{selectedModalVariant === variant ? '✓ ' : ''}{locText(variant, lang)}</button>
                       ))}
                     </div>
                   </div>
                 )}
 
-                  <div className="mt-4 space-y-1">
+                  <div className="mt-4 space-y-2">
+                    {productJustAdded && activeCommercialModal.kind !== 'service' && (
+                      <NekbaarAgentMoment
+                        kind="success"
+                        profile={agentProfile}
+                        language={lang === 'en' ? 'en' : 'ar'}
+                        message={lang === 'en' ? 'Yay, it is in your cart ♥' : 'يا سلام، بقت في سلتك ♥'}
+                      />
+                    )}
                     {activeCommercialModal.kind === 'service' ? (
-                      <button type="button" onClick={() => { onBookService(activeCommercialModal); onCloseCommercialModal(); }} className="min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? 'Try booking' : 'جرّب الحجز'}</button>
+                      <>
+                        <button type="button" onClick={() => { if (!onceBriefly('book', 1500)) return; onBookService(activeCommercialModal); onCloseCommercialModal(); }} className="min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] motion-reduce:transition-none">{lang === 'en' ? 'Try booking' : 'جرّب الحجز'}</button>
+                        <p className="text-center text-[11px] font-bold leading-5 text-[var(--color-muted)]">{lang === 'en' ? 'Preview only — no real booking, payment or appointment is made here.' : 'دي تجربة للمعاينة بس — مفيش حجز أو دفع أو موعد فعلي بيتم هنا.'}</p>
+                      </>
                     ) : (
                       <button
                         type="button"
-                        disabled={productJustAdded}
-                        aria-live="polite"
+                        aria-disabled={productJustAdded}
                         onClick={() => {
-                          if (productJustAdded) return;
+                          if (productJustAdded || !onceBriefly('add-cart', 1500)) return;
                           // The chosen size travels with the item, so the cart
                           // keeps each size on its own line.
                           onAddToCart(activeCommercialModal, selectedModalVariant);
                           const openCart = () => {
+                            productAddedTimerRef.current = null;
+                            // نافذة تانية طلعت فوق المنتج في مهلة التأكيد:
+                            // ما نقفلش من تحتها ولا نفتح السلة فوقها.
+                            if (topModalKeyRef.current !== 'commercial' || externalModalAboveFamily()) {
+                              setProductJustAdded(false);
+                              return;
+                            }
                             onCloseCommercialModal();
                             onOpenCartFromDrawer();
                             window.dispatchEvent(new Event('nekbaar:open-cart'));
                           };
-                          if (prefersReducedMotion()) {
-                            openCart();
-                            return;
-                          }
+                          // تأكيد قصير يتشاف ويتسمع، والحركة نفسها بتقف
+                          // مع prefers-reduced-motion جوه الأفاتار والزر.
                           setProductJustAdded(true);
-                          productAddedTimerRef.current = window.setTimeout(openCart, 480);
+                          productAddedTimerRef.current = window.setTimeout(
+                            openCart,
+                            motionAllowed() ? 720 : 520,
+                          );
                         }}
-                        className={`relative min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ${productJustAdded ? 'nekbaar-add-pop' : ''}`}
+                        className={`relative min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ${productJustAdded ? `${motionEnabled ? 'nekbaar-add-pop' : ''} cursor-default` : ''}`}
                       >
-                        {productJustAdded && (
+                        {productJustAdded && motionEnabled && (
                           <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-1 flex justify-center gap-3 text-xs">
                             <span className="nekbaar-add-rise">✦</span>
                             <span className="nekbaar-add-rise" style={{ animationDelay: '90ms' }}>●</span>
@@ -2432,16 +2678,16 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                           </span>
                         )}
                         {productJustAdded
-                          ? (lang === 'en' ? 'Added to your cart ✓' : 'اتضافت لسلتك ✓')
+                          ? (lang === 'en' ? 'Added ✓ Opening your cart…' : 'اتضافت ✓ بنفتح سلتك…')
                           : (lang === 'en' ? 'Add to cart & continue' : 'أضف للسلة وكمّل')}
                       </button>
                     )}
-                    <button type="button" onClick={() => { onQuickAddWish(activeCommercialModal.name, activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, activeCommercialModal.emoji); onCloseCommercialModal(); }} className="min-h-11 w-full rounded-xl px-4 py-2 text-xs font-bold text-[var(--color-muted)] transition hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? '♡ Save' : '♡ أضف للأمنيات'}</button>
+                    <button type="button" onClick={() => { if (productJustAdded || !onceBriefly('quick-wish', 1500)) return; onQuickAddWish(activeCommercialModal.name, activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, activeCommercialModal.emoji); onCloseCommercialModal(); }} className="min-h-11 w-full rounded-xl px-4 py-2 text-xs font-bold text-[var(--color-muted)] transition hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? '♡ Save' : '♡ أضف للأمنيات'}</button>
                   </div>
                 <details className="group mt-2 border-t border-[var(--color-border)]">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 text-xs font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] [&::-webkit-details-marker]:hidden">
                     <span>{lang === 'en' ? 'Details and specifications' : 'التفاصيل والمواصفات'}</span>
-                    <span aria-hidden="true" className="text-[var(--color-muted)] transition-transform group-open:rotate-180">⌄</span>
+                    <span aria-hidden="true" className={`text-[var(--color-muted)] transition-transform motion-reduce:transition-none ${motionEnabled ? 'group-open:rotate-180' : ''}`}>⌄</span>
                   </summary>
                   <div className="pb-2">
                 <p className="break-words text-[13px] leading-7 text-[var(--color-muted)]">{lang === 'en' && activeCommercialModal.descriptionEn ? activeCommercialModal.descriptionEn : activeCommercialModal.description}</p>
@@ -2460,7 +2706,6 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                 {activeCommercialModal.kind !== 'service' && (
                   <div className="mt-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-4 gap-y-2">
                     {activeCommercialModal.partnerBrand && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Brand' : 'العلامة التجارية'}</div><div className="mt-1 break-words text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.partnerBrand}</div></div>}
-                    {(activeCommercialModal.ageRange || activeCommercialModal.ageStage) && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Suitable age' : 'العمر المناسب'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.ageRange || (activeCommercialModal.ageStage === 'all' ? (lang === 'en' ? 'All ages' : 'كل الأعمار') : activeCommercialModal.ageStage?.replace('-', '–') + (lang === 'en' ? ' years' : ' سنوات'))}</div></div>}
                     {!activeCommercialModal.isDemoData && activeCommercialModal.deliveryEstimateAr && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Delivery estimate' : 'موعد التوصيل'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? activeCommercialModal.deliveryEstimateEn || activeCommercialModal.deliveryEstimateAr : activeCommercialModal.deliveryEstimateAr}</div></div>}
                     {!activeCommercialModal.isDemoData && activeCommercialModal.fulfillmentMode && <div className="py-1"><div className="text-[11px] text-[var(--color-muted)]">{lang === 'en' ? 'Fulfillment' : 'طريقة الاستلام'}</div><div className="mt-1 text-xs font-extrabold text-[var(--color-text)]">{activeCommercialModal.fulfillmentMode === 'pickup' ? (lang === 'en' ? 'Pickup' : 'استلام') : activeCommercialModal.fulfillmentMode === 'shipping' ? (lang === 'en' ? 'Shipping' : 'توصيل') : activeCommercialModal.fulfillmentMode === 'digital' ? (lang === 'en' ? 'Digital' : 'رقمي') : activeCommercialModal.fulfillmentMode === 'online' ? (lang === 'en' ? 'Online' : 'عن بُعد') : activeCommercialModal.fulfillmentMode === 'at_home' ? (lang === 'en' ? 'At home' : 'في المنزل') : (lang === 'en' ? 'At provider location' : 'في مقر مقدم الخدمة')}</div></div>}
                   </div>
@@ -2489,41 +2734,43 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
       {confirmResetModal && (
         <div className="fixed inset-0 z-50 bg-[var(--color-overlay)] flex items-center justify-center p-4">
           <div
-            role="dialog"
+            role="alertdialog"
             aria-modal="true"
-            aria-labelledby="resetModalTitle"
-            className="w-full max-w-md rounded-[20px] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 space-y-4 border border-[var(--color-border)] dark:border-[#1E3646]"
+            data-family-app-modal="reset" aria-hidden={topModalKey !== 'reset'} inert={topModalKey !== 'reset'}
+            tabIndex={-1}
+            aria-labelledby="resetModalTitle" aria-describedby="resetModalDescription"
+            className="w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-[20px] bg-[var(--color-surface)] dark:bg-[#101D26] p-5 space-y-4 border border-[var(--color-border)] dark:border-[#1E3646]"
           >
             <div className="flex items-start justify-between gap-2">
               <h2 id="resetModalTitle" className="text-lg font-bold text-[var(--color-text)]">
-                مسح البيانات المحلية وإعادة الضبط؟
+                {isEn ? 'Clear local data and reset?' : 'مسح البيانات المحلية وإعادة الضبط؟'}
               </h2>
               <button
                 type="button"
                 onClick={onCloseConfirmResetModal}
-                aria-label="إغلاق"
-                className="w-8 h-8 rounded-xl bg-[var(--color-control-muted)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] text-lg font-black leading-none text-[var(--color-text)] flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="w-11 h-11 rounded-xl bg-[var(--color-control-muted)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] text-lg font-black leading-none text-[var(--color-text)] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 ×
               </button>
             </div>
-            <p className="text-sm text-[var(--color-muted)]">
-              سيتم مسح التعديلات المحفوظة في هذا المتصفح واستعادة الإعدادات الافتراضية للحساب. يُنصح بتصدير نسخة احتياطية أولًا إذا كنت ترغب في الاحتفاظ ببياناتك.
+            <p id="resetModalDescription" className="text-sm leading-relaxed text-[var(--color-muted)]">
+              {isEn ? 'Saved changes in this browser will be cleared and the account defaults restored. Export a backup first if you want to keep your data.' : 'سيتم مسح التعديلات المحفوظة في هذا المتصفح واستعادة الإعدادات الافتراضية للحساب. يُنصح بتصدير نسخة احتياطية أولًا إذا كنت ترغب في الاحتفاظ ببياناتك.'}
             </p>
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={onCloseConfirmResetModal}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
+                className="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--color-border)] text-[var(--color-text)]"
               >
-                إلغاء
+                {isEn ? 'Cancel' : 'إلغاء'}
               </button>
               <button
                 type="button"
-                onClick={onResetAllData}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white"
+                onClick={() => { if (onceBriefly('reset', 2000)) onResetAllData(); }}
+                className="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white"
               >
-                نعم، أعد الضبط
+                {isEn ? 'Yes, reset' : 'نعم، أعد الضبط'}
               </button>
             </div>
           </div>

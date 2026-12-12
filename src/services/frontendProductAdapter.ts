@@ -18,29 +18,54 @@ export const FRONTEND_PRODUCT_ADAPTER_STATUS: Record<
   community: {
     feature: 'community',
     mode: 'demo_adapter',
-    realtimeReady: true,
+    realtimeReady: false,
   },
   chat: {
     feature: 'chat',
     mode: 'demo_adapter',
-    realtimeReady: true,
+    realtimeReady: false,
   },
   media: {
     feature: 'media',
     mode: 'demo_adapter',
-    realtimeReady: true,
+    realtimeReady: false,
   },
   assistant: {
     feature: 'assistant',
     mode: 'demo_adapter',
-    realtimeReady: true,
+    realtimeReady: false,
   },
 };
 
+// معرفات ثابتة للفلتر: تغيير نص عربي/إنجليزي ما يكسرش المطابقة.
 export const REEL_TOPIC_FILTERS = [
   { id: 'all', labelAr: 'كل المحتوى', labelEn: 'All Reels' },
-  { id: 'تعديل السلوك', labelAr: 'تعديل السلوك', labelEn: 'Behavior & Calm' },
-  { id: 'أنشطة مونتيسوري', labelAr: 'أنشطة مونتيسوري', labelEn: 'Montessori & Play' },
-  { id: 'نوم الأطفال', labelAr: 'نوم الأطفال', labelEn: 'Sleep Routine' },
-  { id: 'التغذية الصحية', labelAr: 'التغذية الصحية', labelEn: 'Healthy Nutrition' },
+  { id: 'behavior', labelAr: 'السلوك والمشاعر', labelEn: 'Behavior & Emotions' },
+  { id: 'activities', labelAr: 'أنشطة ومهارات', labelEn: 'Play & Montessori' },
+  { id: 'sleep', labelAr: 'النوم والروتين', labelEn: 'Sleep & Routine' },
+  { id: 'nutrition', labelAr: 'تغذية الطفل', labelEn: 'Child Nutrition' },
 ] as const;
+
+export type ReelTopicFilterId = (typeof REEL_TOPIC_FILTERS)[number]['id'];
+
+export const isReelTopicFilterId = (value: unknown): value is ReelTopicFilterId =>
+  REEL_TOPIC_FILTERS.some((filter) => filter.id === value);
+
+// فلتر الميديا بس: معرف ثابت، وقائمة محدودة من غير تكرار لنفس المقطع.
+export function filterReelsByTopic<T extends { id: string; categoryId: Exclude<ReelTopicFilterId, 'all'> }>(
+  reels: readonly T[],
+  filter: ReelTopicFilterId,
+): T[] {
+  const seen = new Set<string>();
+  const result: T[] = [];
+  // فحص محدود، بس التكرار/البيانات الناقصة ما تحجز مكان نتائج صحيحة بعده.
+  for (const reel of (Array.isArray(reels) ? reels : []).slice(0, 500)) {
+    const id = typeof reel?.id === 'string' ? reel.id.trim() : '';
+    if (!id || id.length > 160 || seen.has(id) || !isReelTopicFilterId(reel.categoryId) || (reel.categoryId as string) === 'all') continue;
+    // التكرار يتحجز بس لما يدخل النتيجة فعلًا: نسخة بتصنيف تاني
+    // ما تحجبش النسخة المطابقة للفلتر الحالي.
+    if (filter === 'all' || reel.categoryId === filter) { seen.add(id); result.push(reel); }
+    if (result.length >= 100) break;
+  }
+  return result;
+}

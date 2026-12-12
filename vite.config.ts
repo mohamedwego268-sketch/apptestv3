@@ -15,6 +15,10 @@ export default defineConfig(() => {
       },
     },
     build: {
+      // Modern browsers support modulepreload natively; the polyfill only
+      // added bytes to the entry chunk. Dynamic imports still work without
+      // it (they just lose preload hints on very old browsers).
+      modulePreload: { polyfill: false },
       rollupOptions: {
         output: {
           // Stable vendor chunks improve browser caching without changing
@@ -24,6 +28,9 @@ export default defineConfig(() => {
             if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
             if (id.includes('@supabase')) return 'vendor-supabase';
             if (id.includes('lucide-react')) return 'vendor-icons';
+            // NOTE: do not manualChunk recharts/d3 here. Measured 2026-12-12:
+            // it pulled the 477kB charts chunk into index.html modulepreload
+            // (+466kB initial). Dynamic import in AdminPortal keeps it lazy.
             return undefined;
           },
         },

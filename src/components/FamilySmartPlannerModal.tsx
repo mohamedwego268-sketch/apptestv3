@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarEvent,
   ChildProfile,
@@ -9,6 +9,12 @@ import {
 } from '../domain/familySpaceCore';
 import { PrimaryCtaButton, SoftFilledIcon, UnifiedBadge } from './DesignSystem';
 import { ThreeDIcon } from './ThreeDVisuals';
+import {
+  NekbaarAgentAvatar,
+  NekbaarAgentMoment,
+  useNekbaarAgentProfile,
+  useNekbaarDialogFocus,
+} from './NekbaarAgentAvatar';
 
 export interface PublicCalendarOccasion {
   id: string;
@@ -55,6 +61,8 @@ export interface FamilySmartPlannerModalProps {
       owner: string;
       cadence: TaskCadence;
       scheduledDate?: string;
+      /** دفعة الخطة كلها: لحظة النجاح هي الرد، مش توست لكل مهمة. */
+      silentToast?: boolean;
     }
   ) => void;
   onToggleTask: (id: number, done: boolean, targetDateISO?: string) => void;
@@ -110,58 +118,58 @@ function buildPublicFamilyOccasions(baseYear: number, baseMonthIndex: number): P
   return [
     {
       id: 'pub-school-review',
-      titleAr: 'متابعة التقييم الشهري والأنشطة المدرسية',
-      titleEn: 'Monthly School Assessment & Activities Week',
+      titleAr: 'فكرة: متابعة التقييم الشهري والأنشطة المدرسية',
+      titleEn: 'Idea: Monthly school assessment & activities',
       date: ym(0, 8),
       category: 'school',
-      badgeAr: 'فصل دراسي',
-      badgeEn: 'School Semester',
-      noteAr: 'مراجعة دفاتر المتابعة وتجهيز مشاريع الأنشطة مع الأولاد بدري.',
-      noteEn: 'Review school notebooks and prepare activity projects early.',
+      badgeAr: 'فكرة مقترحة',
+      badgeEn: 'Suggested idea',
+      noteAr: 'اقتراح من نكبر، مش موعد رسمي: مراجعة دفاتر المتابعة وتجهيز مشاريع الأنشطة مع الأولاد بدري.',
+      noteEn: 'A Nekbaar suggestion, not an official date: review school notebooks and prepare activity projects early.',
     },
     {
       id: 'pub-family-holiday',
-      titleAr: 'إجازة رسمية وعطلة عائلية ممتدة',
-      titleEn: 'National Holiday & Extended Family Weekend',
+      titleAr: 'فكرة: يوم عائلي هادي أو خروجة قريبة',
+      titleEn: 'Idea: A calm family day or nearby outing',
       date: ym(0, 15),
       category: 'holiday',
-      badgeAr: 'عطلة رسمية',
-      badgeEn: 'Public Holiday',
-      noteAr: 'فرصة جميلة لخروجة عائلية في الهواء الطلق أو زيارة تيتة وجدو.',
-      noteEn: 'Great chance for an outdoor family outing or visiting grandparents.',
+      badgeAr: 'فكرة مقترحة',
+      badgeEn: 'Suggested idea',
+      noteAr: 'اقتراح من نكبر، مش إجازة رسمية: خروجة عائلية في الهواء الطلق أو زيارة تيتة وجدو لو الوقت يناسبكم.',
+      noteEn: 'A Nekbaar suggestion, not a public holiday: an outdoor family outing or visiting grandparents if the timing suits you.',
     },
     {
       id: 'pub-parent-council',
-      titleAr: 'يوم التواصل المدرسي المفتوح لأولياء الأمور',
-      titleEn: 'School Open House & Parent-Teacher Day',
+      titleAr: 'فكرة: الاطمئنان على تقدم الأولاد في المدرسة',
+      titleEn: 'Idea: Check in on the kids’ school progress',
       date: ym(0, 22),
       category: 'school',
-      badgeAr: 'مناسبة مدرسية',
-      badgeEn: 'School Event',
-      noteAr: 'مقابلة المدرسين والاطمئنان على مستوى تقدم الأولاد.',
-      noteEn: 'Meet teachers and check in on the kids progress.',
+      badgeAr: 'فكرة مقترحة',
+      badgeEn: 'Suggested idea',
+      noteAr: 'اقتراح من نكبر، مش موعد مدرسي رسمي: راجعوا وسيلة التواصل مع المدرسة واطمئنوا على مستوى تقدم الأولاد.',
+      noteEn: 'A Nekbaar suggestion, not an official school date: check the school’s usual channel and how the kids are progressing.',
     },
     {
       id: 'pub-seasonal-prep',
-      titleAr: 'موسم تجهيزات العيلة والأنشطة الرياضية',
-      titleEn: 'Family Seasonal Sports & Club Activities',
+      titleAr: 'فكرة: مراجعة أنشطة العيلة والرياضة',
+      titleEn: 'Idea: Review family and sports activities',
       date: ym(0, 27),
       category: 'season',
-      badgeAr: 'مناسبة عامة',
-      badgeEn: 'Public Occasion',
-      noteAr: 'تجديد اشتراكات التمرين ومراجعة جدول السباحة والجمباز.',
-      noteEn: 'Renew club training subscriptions and review swimming schedule.',
+      badgeAr: 'فكرة مقترحة',
+      badgeEn: 'Suggested idea',
+      noteAr: 'اقتراح من نكبر، مش موسم رسمي: مراجعة اشتراكات التمرين وجدول السباحة والجمباز لو عندكم أنشطة شغالة.',
+      noteEn: 'A Nekbaar suggestion, not an official season: review training subscriptions and swimming or gymnastics schedules if you use them.',
     },
     {
       id: 'pub-next-semester',
-      titleAr: 'بداية اختبارات منتصف الفصل الدراسي',
-      titleEn: 'Mid-Term School Assessments Start',
+      titleAr: 'فكرة: تنظيم وقت المذاكرة والنوم',
+      titleEn: 'Idea: Organize study and sleep time',
       date: ym(1, 5),
       category: 'school',
-      badgeAr: 'فصل دراسي',
-      badgeEn: 'School Semester',
-      noteAr: 'تنظيم وقت المذاكرة والنوم بدري عشان تركيز الولاد.',
-      noteEn: 'Organize study blocks and early bedtime for focus.',
+      badgeAr: 'فكرة مقترحة',
+      badgeEn: 'Suggested idea',
+      noteAr: 'اقتراح من نكبر، مش تاريخ اختبارات رسمي: تنظيم وقت المذاكرة والنوم بدري عشان تركيز الولاد.',
+      noteEn: 'A Nekbaar suggestion, not an official exam date: organize study blocks and early bedtime for focus.',
     },
   ];
 }
@@ -182,12 +190,15 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
   onDeleteTask,
 }) => {
   const isEn = lang === 'en';
+  // حضور الشخصيتين من سياق ملف صاحب الحساب بس، وإيقاف الحركة بيسري هنا.
+  const { profile: agentProfile, motionEnabled } = useNekbaarAgentProfile();
+  // حبس تركيز + Escape + تركيز أولي هادي على المودال + إرجاع للي فتحه.
+  const dialogRef = useNekbaarDialogFocus<HTMLDivElement>({ open, onEscape: onClose });
   const isMom = role === 'mom';
   const parentCalloutAr = isMom ? 'يا ماما' : 'يا بابا';
   const parentFullCalloutAr = parentName.trim() || parentCalloutAr;
 
-  const todayDate = useMemo(() => new Date(), []);
-  const todayIso = useMemo(() => toIsoDateString(todayDate), [todayDate]);
+  const [todayIso, setTodayIso] = useState(() => toIsoDateString(new Date()));
 
   // Calendar view state (Monthly vs Weekly)
   const [calendarViewMode, setCalendarViewMode] = useState<'monthly' | 'weekly'>('monthly');
@@ -195,7 +206,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
   const [selectedDateIso, setSelectedDateIso] = useState<string>(todayIso);
   const [eventSourceFilter, setEventSourceFilter] = useState<'all' | 'private' | 'public'>('all');
   const [eventCategoryFilter, setEventCategoryFilter] = useState<string>('all');
-  const [mobileSectionTab, setMobileSectionTab] = useState<'both' | 'calendar' | 'todo'>('both');
+  const [mobileSectionTab, setMobileSectionTab] = useState<'both' | 'calendar' | 'todo'>('calendar');
 
   // Event form state
   const [isEventFormOpen, setIsEventFormOpen] = useState(false);
@@ -211,26 +222,86 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
   // To-Do form state
   const [taskInputName, setTaskInputName] = useState('');
   const [taskInputTime, setTaskInputTime] = useState('18:00');
-  const [taskInputOwner, setTaskInputOwner] = useState<string>(parentName.trim() || (isMom ? 'ماما' : 'بابا'));
+  const [taskInputOwner, setTaskInputOwner] = useState<string>(isMom ? 'ماما' : 'بابا');
   const [taskInputKidId, setTaskInputKidId] = useState<string>('');
   const [taskInputCategory, setTaskInputCategory] = useState<string>('مهام الأسرة');
   const [editingTaskId, setEditingTaskId] = useState<number | undefined>(undefined);
   const [todoFilter, setTodoFilter] = useState<'all' | 'open' | 'done'>('all');
   const [taskOwnerFilter, setTaskOwnerFilter] = useState<'all' | 'dad' | 'mom' | 'shared'>('all');
   const [planDuration, setPlanDuration] = useState<3 | 7>(3);
-  const [planChildId, setPlanChildId] = useState<number | null>(() => kids[0]?.id ?? null);
+  // undefined = لسه ما اخترناش (نبدأ بأول طفل)، null = «الأسرة كلها»
+  // اختيار صريح لازم يفضل زي ما هو وما يرجعش لأول طفل بصمت.
+  const [planChildId, setPlanChildId] = useState<number | null | undefined>(
+    () => kids[0]?.id,
+  );
   const [isPlanReady, setIsPlanReady] = useState(false);
   const [isPlanAdded, setIsPlanAdded] = useState(false);
+  // تاريخ تجهيز الخطة بيتثبت لحظة «جهّز الخطة» — إعادة رسم أو نص الليل
+  // ما يزوّدش الأيام تحت معاينة جاهزة أو خطة اتضافت خلاص.
+  const [planBaseIso, setPlanBaseIso] = useState<string | null>(null);
+  const [plannerNotice, setPlannerNotice] = useState<string | null>(null);
+  // قفل فوري: ضغطة مزدوجة ما تضيفش الخطة كلها مرتين.
+  const planAddedRef = useRef(false);
+  const lastPlannerActionRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  const claimPlannerAction = (key: string): boolean => {
+    const now = Date.now();
+    if (lastPlannerActionRef.current.key === key && now - lastPlannerActionRef.current.at < 800) {
+      return false;
+    }
+    lastPlannerActionRef.current = { key, at: now };
+    return true;
+  };
+
+  // المودال فضل مفتوح بعد نص الليل: «اليوم» والاختيار اللي كان على
+  // اليوم القديم يتحركوا بهدوء، من غير ما نمس اختيار تاريخ مقصود تاني.
+  const selectedDateIsoRef = useRef(selectedDateIso);
+  selectedDateIsoRef.current = selectedDateIso;
+  const isEventFormOpenRef = useRef(isEventFormOpen);
+  isEventFormOpenRef.current = isEventFormOpen;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const nextTodayIso = toIsoDateString(new Date());
+      setTodayIso((previousTodayIso) => {
+        if (previousTodayIso === nextTodayIso) return previousTodayIso;
+        if (selectedDateIsoRef.current === previousTodayIso) {
+          setSelectedDateIso(nextTodayIso);
+          setCursorDate(new Date(nextTodayIso + 'T12:00:00'));
+          if (!isEventFormOpenRef.current) setEventDate(nextTodayIso);
+        }
+        return nextTodayIso;
+      });
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // تبديل دور صاحب الحساب والمخطط مفتوح: صاحب المهمة الافتراضي يتبعه،
+  // إلا لو بنعدّل مهمة موجودة وصاحبها متثبت في النموذج.
+  const previousRoleRef = useRef(role);
+  useEffect(() => {
+    if (previousRoleRef.current === role) return;
+    previousRoleRef.current = role;
+    if (editingTaskId === undefined) setTaskInputOwner(isMom ? 'ماما' : 'بابا');
+  }, [role, isMom, editingTaskId]);
 
   useEffect(() => {
-    if (kids.length === 0) {
-      setPlanChildId(null);
+    if (planChildId === undefined) {
+      if (kids.length > 0) setPlanChildId(kids[0].id);
       return;
     }
-    if (planChildId === null || !kids.some((kid) => kid.id === planChildId)) setPlanChildId(kids[0].id);
+    if (planChildId !== null && !kids.some((kid) => kid.id === planChildId)) {
+      // الطفل المختار اتحذف/اتبدّل من بره: نرجع لـ«الأسرة كلها» ونلغي
+      // المعاينة، مش نخمّن طفل تاني مكانه.
+      setPlanChildId(null);
+      setIsPlanReady(false);
+      setIsPlanAdded(false);
+      setPlanBaseIso(null);
+      planAddedRef.current = false;
+    }
   }, [kids, planChildId]);
 
   const suggestedPlan = useMemo(() => {
+    // ما نحسبش خطة ولا تواريخ قبل ما المستخدم يطلب تجهيزها فعلًا.
+    if (!isPlanReady) return [];
     const child = kids.find((kid) => kid.id === planChildId);
     const childName = child ? child.name : (isEn ? 'your child' : 'طفلك');
     const interests = child?.profileDetails?.hobbies || child?.profileDetails?.interests || [];
@@ -250,7 +321,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
       ],
     ];
     return Array.from({ length: planDuration }, (_, index) => {
-      const date = new Date();
+      const date = planBaseIso ? new Date(planBaseIso + 'T12:00:00') : new Date();
       date.setDate(date.getDate() + index + 1);
       const iso = toIsoDateString(date);
       const activities = activitySets[index % activitySets.length].map((activity) => ({
@@ -262,19 +333,26 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
       }));
       return { date: iso, label: new Intl.DateTimeFormat(isEn ? 'en-US' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'short' }).format(date), activities };
     });
-  }, [kids, planChildId, planDuration, isEn, lang]);
+  }, [isPlanReady, kids, planChildId, planDuration, isEn, lang, planBaseIso]);
 
   const addSuggestedPlanToTasks = () => {
-    if (isPlanAdded) return;
+    if (planAddedRef.current || isPlanAdded) return;
+    planAddedRef.current = true;
+    // طفل الخطة لازم يكون موجود لحظة الإضافة، وإلا الخطة للأسرة كلها.
+    const effectivePlanKidId =
+      planChildId != null && kids.some((kid) => kid.id === planChildId)
+        ? planChildId
+        : null;
     suggestedPlan.forEach((day) => day.activities.forEach((activity) => {
       onSaveTask({
         name: activity.title,
         time: activity.time,
-        kidId: planChildId,
+        kidId: effectivePlanKidId,
         category: activity.category,
         owner: parentFullCalloutAr,
         cadence: 'daily',
         scheduledDate: day.date,
+        silentToast: true,
       });
     }));
     setIsPlanAdded(true);
@@ -406,12 +484,12 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
   }, [tasks, todoFilter, taskOwnerFilter]);
 
   const handleCycleTaskDelegation = (task: RoutineTask) => {
-    const currentOwner = task.owner || 'بابا أحمد';
+    const currentOwner = task.owner || 'مشترك';
     const nextOwner = currentOwner.includes('بابا')
-      ? 'ماما مريم'
+      ? 'ماما'
       : currentOwner.includes('ماما')
       ? 'مشترك'
-      : 'بابا أحمد';
+      : 'بابا';
     onSaveTask({
       id: task.id,
       name: task.name,
@@ -453,16 +531,33 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
   const handleEventFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!eventTitle.trim() || !eventDate.trim()) return;
+    if (!claimPlannerAction(`event:${editingEventId ?? 'new'}:${eventTitle.trim()}:${eventDate}`)) return;
+    if (editingEventId !== undefined && !events.some((ev) => ev.id === editingEventId)) {
+      // الموعد اتحذف من بره والنموذج مفتوح: ما ندّعيش إنه اتحدّث.
+      // النموذج يفضل مفتوح كموعد جديد لو المستخدم أكّد بضغطة تانية.
+      setEditingEventId(undefined);
+      setPlannerNotice(
+        isEn
+          ? 'That occasion was removed elsewhere. Review it and save again to add it as new.'
+          : 'الموعد ده اتشال من مكان تاني. راجعوه واحفظوا تاني لو عايزينه موعد جديد.',
+      );
+      return;
+    }
+    const formChildId = eventChildId ? Number(eventChildId) : null;
     onSaveEvent({
       id: editingEventId,
       title: eventTitle.trim(),
       date: eventDate.trim(),
       time: eventTime.trim(),
       type: eventType,
-      childId: eventChildId ? Number(eventChildId) : null,
+      childId:
+        formChildId !== null && kids.some((kid) => kid.id === formChildId)
+          ? formChildId
+          : null,
       repeat: eventRepeat,
       note: eventNote.trim(),
     });
+    setPlannerNotice(null);
     setSelectedDateIso(eventDate.trim());
     setIsEventFormOpen(false);
     setEditingEventId(undefined);
@@ -473,24 +568,49 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
   const handleTaskFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!taskInputName.trim()) return;
+    if (!claimPlannerAction(`task:${editingTaskId ?? 'new'}:${taskInputName.trim()}:${taskInputTime}`)) return;
+    if (editingTaskId !== undefined && !tasks.some((task) => task.id === editingTaskId)) {
+      setEditingTaskId(undefined);
+      setPlannerNotice(
+        isEn
+          ? 'That task was removed elsewhere. Review it and save again to add it as new.'
+          : 'المهمة دي اتشالت من مكان تاني. راجعوها واحفظوا تاني لو عايزينها مهمة جديدة.',
+      );
+      return;
+    }
+    const formKidId = taskInputKidId ? Number(taskInputKidId) : null;
     onSaveTask({
       id: editingTaskId,
       name: taskInputName.trim(),
       time: taskInputTime.trim() || '18:00',
-      kidId: taskInputKidId ? Number(taskInputKidId) : null,
+      kidId:
+        formKidId !== null && kids.some((kid) => kid.id === formKidId)
+          ? formKidId
+          : null,
       category: taskInputCategory,
       owner: taskInputOwner,
       cadence: 'daily',
     });
+    setPlannerNotice(null);
     setTaskInputName('');
     setEditingTaskId(undefined);
   };
 
   const handleQuickAddPresetTask = (title: string, category: string, time: string) => {
+    if (!claimPlannerAction(`preset:${title}:${time}`)) return;
+    // الطفل المختار في نموذج المهمة، بعده طفل الخطة الظاهر، وبعده الأسرة
+    // كلها — مش أول طفل بصمت.
+    const formKidId = taskInputKidId ? Number(taskInputKidId) : null;
+    const selectedKidId =
+      formKidId !== null && kids.some((kid) => kid.id === formKidId)
+        ? formKidId
+        : planChildId != null && kids.some((kid) => kid.id === planChildId)
+          ? planChildId
+          : null;
     onSaveTask({
       name: title,
       time,
-      kidId: kids[0]?.id ?? null,
+      kidId: selectedKidId,
       category,
       owner: parentFullCalloutAr,
       cadence: 'daily',
@@ -501,9 +621,18 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
     setEditingTaskId(task.id);
     setTaskInputName(task.name);
     setTaskInputTime(task.time || '18:00');
-    setTaskInputOwner(task.owner || parentFullCalloutAr);
+    setTaskInputOwner(
+      (task.owner || '').includes('ماما')
+        ? 'ماما'
+        : (task.owner || '').includes('بابا')
+          ? 'بابا'
+          : 'مشترك'
+    );
     setTaskInputKidId(task.kidId ? String(task.kidId) : '');
     setTaskInputCategory(task.category || 'مهام الأسرة');
+    window.requestAnimationFrame(() => {
+      document.getElementById('smart-planner-todo-input')?.focus({ preventScroll: false });
+    });
   };
 
   const handleStepCalendar = (dir: -1 | 1) => {
@@ -579,13 +708,28 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
     },
   ];
 
+  // حضور واحد بس في المودال كله: نجاح الخطة أولًا، بعده فراغ المواعيد،
+  // بعده فراغ المهام — والباقي نص هادي من غير وش تاني.
+  const eventsEmpty =
+    displayedPrivateEvents.length === 0 && displayedPublicEvents.length === 0;
+  const showEventsEmptyMoment = eventsEmpty && !isPlanAdded;
+  const showTasksEmptyMoment =
+    visibleTasks.length === 0 && !isPlanAdded && !eventsEmpty;
+  // على الموبايل عمود واحد بس ظاهر: لو لحظة الفراغ في العمود المخفي،
+  // وش الهيدر يفضل ظاهر تحت lg بس — حضور واحد مرئي في أي عرض.
+  const momentInHiddenMobileColumn =
+    (mobileSectionTab === 'todo' && showEventsEmptyMoment) ||
+    (mobileSectionTab === 'calendar' && showTasksEmptyMoment);
+
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       id="family-smart-planner-modal"
       role="dialog"
       aria-modal="true"
       aria-label={isEn ? 'Smart Family Calendar & To-Do List' : 'مفكرة العيلة الذكية'}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-[#0B131A]/75 backdrop-blur-md animate-fade-in"
+      className={`nk-agent-motion nk-dialog-focus fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-5 bg-[#0B131A]/75 backdrop-blur-md animate-fade-in motion-reduce:animate-none focus:outline-none ${motionEnabled ? '' : 'nk-agent-still'}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -604,14 +748,14 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                 </h2>
                 <UnifiedBadge tone="teal" iconId="family">
                   {isEn
-                    ? `Welcome, ${isMom ? 'Mom Maryam' : 'Dad Ahmad'}`
+                    ? `Welcome, ${parentName.trim() || (isMom ? 'Mom' : 'Dad')}`
                     : `منور ${parentCalloutAr} (${parentFullCalloutAr})`}
                 </UnifiedBadge>
               </div>
               <p className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1] mt-0.5 truncate">
                 {isEn
-                  ? 'Monthly & weekly family occasions, school holidays, and collaborative daily tasks in one place'
-                  : 'كل مواعيد العيلة، الإجازات الرسمية والمدرسية، ومهام اليوم لبابا وماما في مكان واحد'}
+                  ? 'Monthly & weekly family occasions, suggested ideas, and collaborative daily tasks in one place'
+                  : 'كل مواعيد العيلة، وأفكار مقترحة، ومهام اليوم لبابا وماما في مكان واحد'}
               </p>
             </div>
           </div>
@@ -668,36 +812,69 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
         </div>
 
         {/* Main Scrollable Split Workspace */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto p-2.5 sm:p-6">
+          {plannerNotice && (
+            <p role="status" aria-live="polite" className="mb-3 rounded-2xl border border-amber-500/40 bg-amber-50/90 px-3 py-2.5 text-xs font-bold leading-relaxed text-amber-900 dark:bg-[#142430] dark:text-amber-200">
+              {plannerNotice}
+            </p>
+          )}
           <section data-testid="family-ai-planner" className="mb-6 overflow-hidden rounded-3xl border border-teal-500/20 bg-gradient-to-br from-[#E7F7F3] via-white to-[#EEF3FF] p-4 shadow-sm dark:from-[#102D32] dark:via-[#101D26] dark:to-[#18253A] sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-teal-600 text-xl text-white shadow-md">✨</span>
+                {/* حضور واحد: لحظة النجاح أو الفراغ تحت هي اللي بتتكلم،
+                    فوش الهيدر بيختفي بنفس مكانه من غير ما التخطيط يتحرك. */}
+                {isPlanAdded || eventsEmpty || visibleTasks.length === 0 ? (
+                  momentInHiddenMobileColumn ? (
+                    <>
+                      <span aria-hidden="true" className="shrink-0 lg:hidden">
+                        <NekbaarAgentAvatar
+                          size={44}
+                          mood="welcome"
+                          lively
+                          profile={agentProfile}
+                          motionEnabled={motionEnabled}
+                        />
+                      </span>
+                      <span aria-hidden="true" className="hidden h-11 w-11 shrink-0 lg:block" />
+                    </>
+                  ) : (
+                    <span aria-hidden="true" className="h-11 w-11 shrink-0" />
+                  )
+                ) : (
+                  <span aria-hidden="true" className="shrink-0">
+                    <NekbaarAgentAvatar
+                      size={44}
+                      mood="welcome"
+                      lively
+                      profile={agentProfile}
+                      motionEnabled={motionEnabled}
+                    />
+                  </span>
+                )}
                 <div className="min-w-0">
-                  <h3 className="text-base font-black text-[#0B3435] dark:text-teal-100">{isEn ? "Smart Family Planner" : "مساعد التخطيط الذكي للأسرة"}</h3>
-                  <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600 dark:text-slate-300">{isEn ? "Prepare practical ideas for the coming days, then add the approved plan directly to family tasks." : "جهّز أفكاراً عملية للأيام الجاية، وراجعها قبل إضافتها مباشرة لقائمة مهام الأسرة."}</p>
+                  <h3 className="text-base font-black text-[#0B3435] dark:text-teal-100">{isEn ? "Suggested family plan" : "خطة عائلية مقترحة"}</h3>
+                  <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600 dark:text-slate-300">{isEn ? "Ready-made ideas shaped by your child's interests — review and edit them before adding. No live AI here." : "أفكار جاهزة على قد اهتمامات طفلكم، راجعوها وعدّلوها قبل الإضافة — من غير ذكاء حي."}</p>
                 </div>
               </div>
-              <span className="rounded-full border border-teal-600/20 bg-white/80 px-3 py-1 text-[11px] font-black text-teal-800 dark:bg-white/10 dark:text-teal-200">{isEn ? "Plan & do" : "خطط ونفّذ"}</span>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <label className="flex min-w-0 flex-col gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">{isEn ? "Plan for" : "الخطة لمين؟"}
-                <select value={planChildId ?? ""} onChange={(event) => { setPlanChildId(event.target.value ? Number(event.target.value) : null); setIsPlanReady(false); setIsPlanAdded(false); }} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 focus:border-teal-700 dark:border-[#29404D] dark:bg-[#142430] dark:text-white">
+                <select value={planChildId ?? ""} onChange={(event) => { setPlanChildId(event.target.value ? Number(event.target.value) : null); setIsPlanReady(false); setIsPlanAdded(false); setPlanBaseIso(null); planAddedRef.current = false; }} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 focus:border-teal-700 dark:border-[#29404D] dark:bg-[#142430] dark:text-white">
                   <option value="">{isEn ? "Whole family" : "الأسرة كلها"}</option>
                   {kids.map((kid) => <option key={kid.id} value={kid.id}>{kid.name}</option>)}
                 </select>
               </label>
               <div className="flex flex-col gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">{isEn ? "Plan length" : "مدة الخطة"}
                 <div className="flex min-h-11 rounded-xl border border-slate-200 bg-white dark:border-[#29404D] dark:bg-[#142430]">
-                  {[3, 7].map((days) => <button key={days} type="button" onClick={() => { setPlanDuration(days as 3 | 7); setIsPlanReady(false); setIsPlanAdded(false); }} aria-pressed={planDuration === days} className={"min-h-11 min-w-[76px] rounded-lg px-3 text-xs font-black transition " + (planDuration === days ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 dark:text-slate-300")}>{isEn ? days + " days" : days + " أيام"}</button>)}
+                  {[3, 7].map((days) => <button key={days} type="button" onClick={() => { setPlanDuration(days as 3 | 7); setIsPlanReady(false); setIsPlanAdded(false); setPlanBaseIso(null); planAddedRef.current = false; }} aria-pressed={planDuration === days} className={"min-h-11 min-w-[76px] rounded-lg px-3 text-xs font-black transition " + (planDuration === days ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 dark:text-slate-300")}>{isEn ? days + " days" : days + " أيام"}</button>)}
                 </div>
               </div>
-              <div className="flex flex-col justify-end"><button type="button" onClick={() => { setIsPlanReady(true); setIsPlanAdded(false); }} className="h-11 rounded-xl bg-[#087F73] px-4 text-xs font-black text-white shadow-sm transition hover:bg-[#066D63]">{isEn ? "Prepare my plan" : "جهّز الخطة"}</button></div>
+              <div className="flex flex-col justify-end"><button type="button" onClick={() => { setPlanBaseIso(toIsoDateString(new Date())); setIsPlanReady(true); setIsPlanAdded(false); planAddedRef.current = false; }} className="h-11 rounded-xl bg-[#087F73] px-4 text-xs font-black text-white shadow-sm transition hover:bg-[#066D63]">{isEn ? "Prepare my plan" : "جهّز الخطة"}</button></div>
             </div>
             {isPlanReady && <div className="mt-4 space-y-3" data-testid="family-ai-plan-preview">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-black text-slate-900 dark:text-white">{isEn ? "Your upcoming family plan" : "خطة الأيام القادمة"}</h4><p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">{isEn ? "Review the activities before adding them." : "راجع الأنشطة قبل إضافتها لقائمة المهام."}</p></div><span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-black text-teal-800 dark:bg-white/10 dark:text-teal-200">{suggestedPlan.reduce((total, day) => total + day.activities.length, 0)} {isEn ? "activities" : "نشاط"}</span></div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{suggestedPlan.map((day) => <article key={day.date} className="rounded-2xl border border-white/80 bg-white/85 p-3 shadow-sm dark:border-white/10 dark:bg-[#142430]/90"><div className="mb-2 flex items-center justify-between gap-2"><h5 className="text-xs font-black text-slate-800 dark:text-white">{day.label}</h5><span className="text-[11px] font-bold text-teal-700 dark:text-teal-300">{day.date}</span></div><div className="space-y-2">{day.activities.map((activity) => <div key={activity.time + activity.category} className="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-500/10 text-lg">{activity.emoji}</span><div className="min-w-0 flex-1"><p className="text-[11px] font-black leading-5 text-slate-800 dark:text-white">{activity.title}</p><p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">{activity.note}</p><p className="mt-1 text-[11px] font-bold text-teal-700 dark:text-teal-300">{activity.time} · {activity.category}</p></div></div>)}</div></article>)}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-teal-900/10 pt-3 dark:border-white/10"><p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">{isEn ? "Tasks are scheduled on their actual dates and linked to the selected child." : "كل نشاط هيتسجل في تاريخه الفعلي ويرتبط بالطفل المختار."}</p><button type="button" disabled={isPlanAdded} onClick={addSuggestedPlanToTasks} className="min-h-11 rounded-xl bg-[#087F73] px-4 py-2 text-xs font-black text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50">{isPlanAdded ? (isEn ? "Added to family tasks ✓" : "اتضافت لمهام الأسرة ✓") : (isEn ? "Add plan to task list" : "أضف الخطة لقائمة المهام")}</button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-teal-900/10 pt-3 dark:border-white/10">{isPlanAdded ? <NekbaarAgentMoment kind="success" variant="inline" size={40} language={isEn ? 'en' : 'ar'} profile={agentProfile} motionEnabled={motionEnabled} message={isEn ? 'Plan added to family tasks.' : 'اتضافت الخطة لمهام الأسرة.'} detail={isEn ? 'You can edit any task from the task list.' : 'تقدروا تعدّلوا أي مهمة من قائمة المهام.'} /> : <p className="text-[11px] leading-5 text-slate-600 dark:text-slate-300">{isEn ? "Tasks are scheduled on their actual dates and linked to the selected child." : "كل نشاط هيتسجل في تاريخه الفعلي ويرتبط بالطفل المختار."}</p>}<button type="button" aria-disabled={isPlanAdded || undefined} onClick={addSuggestedPlanToTasks} className={"min-h-11 rounded-xl bg-[#087F73] px-4 py-2 text-xs font-black text-white shadow-sm transition " + (isPlanAdded ? "cursor-not-allowed opacity-50" : "")}>{isPlanAdded ? (isEn ? "Added to family tasks ✓" : "اتضافت لمهام الأسرة ✓") : (isEn ? "Add plan to task list" : "أضف الخطة لقائمة المهام")}</button></div>
             </div>}
           </section>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -708,7 +885,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
               }`}
             >
               {/* Calendar Control Header Card */}
-              <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-2.5 sm:p-5 shadow-xs space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0f766e] dark:text-[#38BDF8]">
@@ -716,7 +893,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       <span>
                         {isEn
                           ? 'Family Calendar & Occasions'
-                          : 'تقويم العيلة والمناسبات العامة والخاصة'}
+                          : 'تقويم العيلة والمناسبات والأفكار المقترحة'}
                       </span>
                     </div>
                     <h3 className="text-lg sm:text-xl font-black text-[#0B131A] dark:text-[#F8FAFC] mt-0.5">
@@ -780,7 +957,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                 </div>
 
                 {/* Weekday Headers */}
-                <div className="grid grid-cols-7 gap-1.5 text-center">
+                <div aria-hidden="true" className="grid grid-cols-7 gap-1 text-center sm:gap-1.5">
                   {(isEn ? ENGLISH_WEEKDAYS : ARABIC_WEEKDAYS).map((dayName) => (
                     <div
                       key={dayName}
@@ -792,7 +969,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                 </div>
 
                 {/* Interactive Calendar Grid */}
-                <div className="grid grid-cols-7 gap-1.5">
+                <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                   {calendarDays.map((cell) => {
                     const bucket = eventsByDate[cell.iso];
                     const privCount = bucket?.privateEvents.length || 0;
@@ -805,9 +982,20 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         key={cell.iso}
                         type="button"
                         onClick={() => setSelectedDateIso(cell.iso)}
-                        aria-pressed={isSelected}
-                        aria-label={cell.iso}
-                        className={`min-h-[58px] sm:min-h-[68px] p-1.5 rounded-2xl border text-start flex flex-col justify-between transition-all duration-300 ease-in-out cursor-pointer ${
+                        aria-current={isSelected ? 'date' : undefined}
+                        aria-label={`${new Intl.DateTimeFormat(isEn ? 'en-US' : 'ar-EG', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        }).format(cell.date)}${isToday ? (isEn ? ', today' : '، اليوم') : ''}${
+                          privCount + pubCount > 0
+                            ? isEn
+                              ? `, ${privCount + pubCount} occasion(s)`
+                              : `، ${privCount + pubCount} مناسبة`
+                            : ''
+                        }`}
+                        className={`relative min-w-0 min-h-[58px] touch-manipulation focus-visible:z-10 sm:min-h-[68px] p-1 sm:p-1.5 rounded-2xl border text-start flex flex-col justify-between transition-all duration-300 ease-in-out cursor-pointer ${
                           isSelected
                             ? 'border-[#0d9488] dark:border-[#38BDF8] bg-[#0d9488]/12 dark:bg-[#38BDF8]/15 shadow-xs scale-[1.02]'
                             : isToday
@@ -830,7 +1018,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             {cell.dayNumber}
                           </span>
                           {isToday && (
-                            <span className="text-[11px] font-extrabold leading-4 px-2 py-0.5 rounded-full bg-[#FF8C61] text-[#431407]">
+                            <span className="hidden min-[560px]:inline-flex text-[11px] font-extrabold leading-4 px-2 py-0.5 rounded-full bg-[#FF8C61] text-[#431407]">
                               {isEn ? 'Now' : 'اليوم'}
                             </span>
                           )}
@@ -846,7 +1034,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                                     ? `${privCount} family event(s)`
                                     : `${privCount} مناسبة عائلية خاصة`
                                 }
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#0d9488]/20 dark:bg-[#38BDF8]/25 text-[#0f766e] dark:text-[#7DD3FC] text-[11px] font-black leading-4"
+                                className="inline-flex items-center gap-0.5 px-1 py-0.5 sm:px-1.5 rounded-md bg-[#0d9488]/20 dark:bg-[#38BDF8]/25 text-[#0f766e] dark:text-[#7DD3FC] text-[11px] font-black leading-4"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#0d9488] dark:bg-[#38BDF8]" />
                                 {privCount}
@@ -856,10 +1044,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                               <span
                                 title={
                                   isEn
-                                    ? `${pubCount} public/school event(s)`
-                                    : `${pubCount} مناسبة عامة/مدرسية`
+                                    ? `${pubCount} suggested idea(s)`
+                                    : `${pubCount} فكرة مقترحة`
                                 }
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#FF8C61]/20 text-[#c2410c] dark:text-[#FDBA74] text-[11px] font-black leading-4"
+                                className="inline-flex items-center gap-0.5 px-1 py-0.5 sm:px-1.5 rounded-md bg-[#FF8C61]/20 text-[#c2410c] dark:text-[#FDBA74] text-[11px] font-black leading-4"
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#FF8C61]" />
                                 {pubCount}
@@ -881,7 +1069,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full bg-[#FF8C61]" />
-                      <span>{isEn ? 'Public & School Events' : 'إجازات ومواسم مدرسية'}</span>
+                      <span>{isEn ? 'Suggested ideas (not official dates)' : 'أفكار مقترحة (مش مواعيد رسمية)'}</span>
                     </span>
                   </div>
 
@@ -902,7 +1090,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
               {isEventFormOpen ? (
                 <form
                   onSubmit={handleEventFormSubmit}
-                  className="rounded-3xl border-2 border-[#0d9488]/40 dark:border-[#38BDF8]/40 bg-white dark:bg-[#101D26] p-4 sm:p-5 shadow-md space-y-4 animate-fade-in"
+                  className="rounded-3xl border-2 border-[#0d9488]/40 dark:border-[#38BDF8]/40 bg-white dark:bg-[#101D26] p-4 sm:p-5 shadow-md space-y-4 animate-fade-in motion-reduce:animate-none"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-sm sm:text-base font-black text-[#0B131A] dark:text-[#F8FAFC]">
@@ -951,6 +1139,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       <input
                         type="text"
                         required
+                        autoFocus
                         id="planner-event-title"
                         value={eventTitle}
                         onChange={(e) => setEventTitle(e.target.value)}
@@ -991,7 +1180,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     </div>
 
                     <div>
-                      <label className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
+                      <label htmlFor="planner-event-type" className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
                         {isEn ? 'Occasion Type' : 'نوع المناسبة'}
                       </label>
                       <select
@@ -1001,16 +1190,16 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         onChange={(e) => setEventType(e.target.value)}
                         className="w-full h-11 px-3 rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[#F8FAFC] dark:bg-[#142430] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       >
-                        <option value="مناسبة عائلية">مناسبة عائلية خاصة</option>
-                        <option value="موعد طبي">موعد طبي / تطعيم</option>
-                        <option value="مدرسة وحضانة">اجتماع مدرسة / حضانة</option>
-                        <option value="عيد ميلاد">عيد ميلاد</option>
-                        <option value="نشاط عائلي">خروجة / نشاط ترفيهي</option>
+                        <option value="مناسبة عائلية">{isEn ? 'Family occasion' : 'مناسبة عائلية خاصة'}</option>
+                        <option value="موعد طبي">{isEn ? 'Medical / vaccination' : 'موعد طبي / تطعيم'}</option>
+                        <option value="مدرسة وحضانة">{isEn ? 'School / nursery meeting' : 'اجتماع مدرسة / حضانة'}</option>
+                        <option value="عيد ميلاد">{isEn ? 'Birthday' : 'عيد ميلاد'}</option>
+                        <option value="نشاط عائلي">{isEn ? 'Outing / activity' : 'خروجة / نشاط ترفيهي'}</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
+                      <label htmlFor="planner-event-child" className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
                         {isEn ? 'Related Child (Optional)' : 'مرتبط بطفل (اختياري)'}
                       </label>
                       <select
@@ -1030,7 +1219,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
+                      <label htmlFor="planner-event-note" className="block text-xs font-extrabold mb-1 text-[#0B131A] dark:text-[#F8FAFC]">
                         {isEn ? 'Reminder Notes' : 'ملاحظات أو تجهيزات مطلوبة'}
                       </label>
                       <input
@@ -1067,7 +1256,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
               ) : null}
 
               {/* Events Feed Card (Private Family Occasions + Public Holidays/Semesters) */}
-              <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-2.5 sm:p-5 shadow-xs space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-sm sm:text-base font-black text-[#0B131A] dark:text-[#F8FAFC]">
@@ -1076,8 +1265,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           ? `Events on ${selectedDateIso}`
                           : `مواعيد ومناسبات يوم ${selectedDateIso}`
                         : isEn
-                        ? 'Upcoming Family & Public Occasions'
-                        : 'أقرب مواعيد العيلة والمناسبات العامة'}
+                        ? 'Upcoming family occasions & suggested ideas'
+                        : 'أقرب مواعيد العيلة والأفكار المقترحة'}
                     </h4>
                     <p className="text-[11px] font-medium text-[#475569] dark:text-[#CBD5E1]">
                       {selectedDateHasExactEvents
@@ -1085,8 +1274,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           ? 'Showing events matching your selected date'
                           : 'عرض المناسبات المسجلة في اليوم المحدد على التقويم'
                         : isEn
-                        ? 'No exact event on selected day — showing all upcoming occasions'
-                        : 'مفيش موعد مسجل في اليوم ده تحديدًا — دي كل مواعيد العيلة والمواسم الجاية'}
+                        ? 'No exact event on selected day — showing family occasions and suggested ideas'
+                        : 'مفيش موعد مسجل في اليوم ده تحديدًا — دي مواعيد العيلة والأفكار المقترحة'}
                     </p>
                   </div>
 
@@ -1096,7 +1285,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                       [
                         { id: 'all', labelAr: 'الكل', labelEn: 'All' },
                         { id: 'private', labelAr: 'مناسباتنا', labelEn: 'Family' },
-                        { id: 'public', labelAr: 'عامة ومدرسية', labelEn: 'Public' },
+                        { id: 'public', labelAr: 'أفكار مقترحة', labelEn: 'Ideas' },
                       ] as const
                     ).map((f) => (
                       <button
@@ -1179,6 +1368,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
+                              aria-label={isEn ? `Edit ${ev.title}` : `تعديل ${ev.title}`}
                               onClick={() => openEditEventForm(ev)}
                               className="min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
                             >
@@ -1186,6 +1376,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             </button>
                             <button
                               type="button"
+                              aria-label={isEn ? `Delete ${ev.title}` : `حذف ${ev.title}`}
                               onClick={() => onDeleteEvent(ev.id)}
                               className="min-h-11 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border border-red-200 dark:border-red-900/50 bg-red-50/70 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 transition-all cursor-pointer"
                             >
@@ -1197,6 +1388,39 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     })}
                   </div>
                 )}
+
+                {eventsEmpty &&
+                  (showEventsEmptyMoment ? (
+                    <NekbaarAgentMoment
+                      kind="empty"
+                      variant="inline"
+                      size={44}
+                      announce={false}
+                      language={isEn ? 'en' : 'ar'}
+                      profile={agentProfile}
+                      motionEnabled={motionEnabled}
+                      message={isEn ? 'No occasions showing with these choices.' : 'مفيش مواعيد ظاهرة بالاختيارات دي.'}
+                      detail={isEn ? 'Try another category, or add a new occasion.' : 'جرّبوا تصنيف تاني، أو ضيفوا موعد جديد.'}
+                      actionLabel={isEn ? 'Add occasion' : 'أضف موعد'}
+                      onAction={() => openNewEventForm('', 'مناسبة عائلية', selectedDateIso)}
+                    />
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <p className="min-w-0 flex-1 basis-40 text-sm font-black leading-snug text-[var(--color-text)] dark:text-[#F8FAFC]">
+                        {isEn ? 'No occasions showing with these choices.' : 'مفيش مواعيد ظاهرة بالاختيارات دي.'}
+                        <span className="mt-0.5 block text-xs font-semibold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
+                          {isEn ? 'Try another category, or add a new occasion.' : 'جرّبوا تصنيف تاني، أو ضيفوا موعد جديد.'}
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openNewEventForm('', 'مناسبة عائلية', selectedDateIso)}
+                        className="ms-auto min-h-[44px] min-w-[44px] shrink-0 rounded-full bg-[#0f766e] px-4 py-2 text-xs font-black text-white transition-colors hover:bg-[#115e59] motion-reduce:transition-none cursor-pointer"
+                      >
+                        {isEn ? 'Add occasion' : 'أضف موعد'}
+                      </button>
+                    </div>
+                  ))}
 
                 {/* Public & School Occasions List */}
                 {displayedPublicEvents.length > 0 && (
@@ -1249,7 +1473,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                 mobileSectionTab === 'calendar' ? 'hidden lg:block' : 'block'
               }`}
             >
-              <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-2.5 sm:p-5 shadow-xs space-y-4">
                 {/* To-Do Header & Completion Progress */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -1341,9 +1565,9 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
+                      <label htmlFor="planner-task-time" className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
                         {isEn ? 'Time' : 'الموعد'}
                       </label>
                       <input
@@ -1357,7 +1581,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
+                      <label htmlFor="planner-task-owner" className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
                         {isEn ? 'Assigned To' : 'مين هينفذها؟'}
                       </label>
                       <select
@@ -1367,14 +1591,14 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                         onChange={(e) => setTaskInputOwner(e.target.value)}
                         className="w-full h-11 px-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-xs font-bold text-[#0B131A] dark:text-[#F8FAFC]"
                       >
-                        <option value="بابا أحمد">بابا أحمد</option>
-                        <option value="ماما مريم">ماما مريم</option>
-                        <option value="مشترك">مشترك سوا</option>
+                        <option value="بابا">{isEn ? 'Dad' : 'بابا'}</option>
+                        <option value="ماما">{isEn ? 'Mom' : 'ماما'}</option>
+                        <option value="مشترك">{isEn ? 'Shared' : 'مشترك سوا'}</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
+                      <label htmlFor="planner-task-child" className="block text-[11px] font-extrabold mb-1 text-[#475569] dark:text-[#CBD5E1]">
                         {isEn ? 'Child' : 'للطفل'}
                       </label>
                       <select
@@ -1474,8 +1698,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                     {(
                       [
                         { id: 'all', labelAr: '👨‍👩‍👧‍👦 كل المهام', labelEn: '👨‍👩‍👧‍👦 All Owners' },
-                        { id: 'dad', labelAr: '👨 مهام بابا أحمد', labelEn: '👨 Dad Ahmad' },
-                        { id: 'mom', labelAr: '👩 مهام ماما مريم', labelEn: '👩 Mom Maryam' },
+                        { id: 'dad', labelAr: '👨 مهام بابا', labelEn: '👨 Dad’s tasks' },
+                        { id: 'mom', labelAr: '👩 مهام ماما', labelEn: '👩 Mom’s tasks' },
                         { id: 'shared', labelAr: '🤝 مشترك سوا', labelEn: '🤝 Shared' },
                       ] as const
                     ).map((delTab) => (
@@ -1499,18 +1723,51 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                 {/* Interactive Task Checklist */}
                 <div className="space-y-2.5 max-h-[380px] overflow-y-auto pe-1">
                   {visibleTasks.length === 0 ? (
-                    <div className="p-6 rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646] text-center space-y-1.5">
-                      <div className="text-2xl">🎉</div>
-                      <div className="text-xs sm:text-sm font-black text-[#0B131A] dark:text-[#F8FAFC]">
-                        {isEn
-                          ? 'All clear! No tasks in this filter.'
-                          : `تسلم إيدك ${parentCalloutAr}! مفيش مهام متأخرة هنا`}
-                      </div>
-                      <p className="text-xs text-[#475569] dark:text-[#CBD5E1]">
-                        {isEn
-                          ? 'Use the quick chips above to add new tasks for your family.'
-                          : 'تقدر تضيف مهام جديدة للولاد أو للبيت من الاختيارات السريعة فوق.'}
-                      </p>
+                    <div className="p-4 rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646]">
+                      {showTasksEmptyMoment ? (
+                      <NekbaarAgentMoment
+                        kind={
+                          tasks.length > 0 && completedTasksCount === tasks.length && todoFilter !== 'done'
+                            ? 'success'
+                            : 'empty'
+                        }
+                        variant="inline"
+                        size={44}
+                        announce={false}
+                        language={isEn ? 'en' : 'ar'}
+                        profile={agentProfile}
+                        motionEnabled={motionEnabled}
+                        message={
+                          tasks.length > 0 && completedTasksCount === tasks.length && todoFilter !== 'done'
+                            ? isEn
+                              ? 'Bravo — every family task is done.'
+                              : 'برافو، كل مهام الأسرة خلصت.'
+                            : isEn
+                              ? 'No tasks in this view right now.'
+                              : 'مفيش مهام في العرض ده دلوقتي.'
+                        }
+                        detail={
+                          isEn
+                            ? 'Use the quick chips above to add new tasks for your family.'
+                            : 'تقدروا تضيفوا مهام جديدة للولاد أو للبيت من الاختيارات السريعة فوق.'
+                        }
+                      />
+                      ) : (
+                        <p className="text-sm font-black leading-snug text-[var(--color-text)] dark:text-[#F8FAFC]">
+                          {tasks.length > 0 && completedTasksCount === tasks.length && todoFilter !== 'done'
+                            ? isEn
+                              ? 'Bravo — every family task is done.'
+                              : 'برافو، كل مهام الأسرة خلصت.'
+                            : isEn
+                              ? 'No tasks in this view right now.'
+                              : 'مفيش مهام في العرض ده دلوقتي.'}
+                          <span className="mt-0.5 block text-xs font-semibold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
+                            {isEn
+                              ? 'Use the quick chips above to add new tasks for your family.'
+                              : 'تقدروا تضيفوا مهام جديدة للولاد أو للبيت من الاختيارات السريعة فوق.'}
+                          </span>
+                        </p>
+                      )}
                     </div>
                   ) : (
                     visibleTasks.map((task) => {
@@ -1525,15 +1782,10 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                           }`}
                         >
                           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                            <label className="-ms-2 grid min-h-11 min-w-11 shrink-0 cursor-pointer place-items-center">
-                              <input
-                                type="checkbox"
-                                checked={task.done}
-                                onChange={(e) => onToggleTask(task.id, e.target.checked, task.scheduledDate)}
-                                aria-label={task.name}
-                                className="h-5 w-5 rounded-md accent-[#0f766e] cursor-pointer shrink-0"
-                              />
-                            </label>
+                            {/* صندوق بصري بس — زرار اسم المهمة هو التحكم الوحيد لقارئ الشاشة واللمس */}
+                            <span aria-hidden="true" className="-ms-2 grid min-h-11 min-w-11 shrink-0 place-items-center">
+                              <span className={`grid h-5 w-5 place-items-center rounded-md border text-[11px] font-black ${task.done ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-[#101D26] text-transparent'}`}>✓</span>
+                            </span>
                             <div className="min-w-0 flex-1 space-y-1">
                               <button
                                 type="button"
@@ -1563,8 +1815,8 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                                   onClick={() => handleCycleTaskDelegation(task)}
                                   title={
                                     isEn
-                                      ? 'Tap to delegate between Dad Ahmad, Mom Maryam & Shared'
-                                      : 'اضغط لتفويض المهمة بين بابا أحمد، ماما مريم، أو مشترك'
+                                      ? 'Tap to delegate between Dad, Mom & Shared'
+                                      : 'اضغط لتفويض المهمة بين بابا، ماما، أو مشترك'
                                   }
                                   aria-label={isEn ? `Delegate task: ${task.name}` : `تفويض المهمة: ${task.name}`}
                                   className={`min-h-11 px-2.5 py-0.5 rounded-md border transition-all cursor-pointer inline-flex items-center gap-1 ${
@@ -1582,7 +1834,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                                       ? '🤝'
                                       : '👨'}
                                   </span>
-                                  <span>{task.owner || 'بابا أحمد'}</span>
+                                  <span>{task.owner || 'مشترك'}</span>
                                   <span className="opacity-75">⇄</span>
                                 </button>
                                 {task.category && (
@@ -1603,7 +1855,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             <button
                               type="button"
                               onClick={() => handleStartEditTask(task)}
-                              aria-label={isEn ? 'Edit task' : 'تعديل المهمة'}
+                              aria-label={isEn ? `Edit task: ${task.name}` : `تعديل المهمة: ${task.name}`}
                               className="min-h-11 min-w-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] text-[#0B131A] dark:text-[#F8FAFC] hover:border-[#0d9488] transition-all cursor-pointer"
                             >
                               {isEn ? 'Edit' : 'تعديل'}
@@ -1611,7 +1863,7 @@ export const FamilySmartPlannerModal: React.FC<FamilySmartPlannerModalProps> = (
                             <button
                               type="button"
                               onClick={() => onDeleteTask(task.id)}
-                              aria-label={isEn ? 'Delete task' : 'حذف المهمة'}
+                              aria-label={isEn ? `Delete task: ${task.name}` : `حذف المهمة: ${task.name}`}
                               className="min-h-11 min-w-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-red-200 dark:border-red-900/40 bg-red-50/70 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 transition-all cursor-pointer"
                             >
                               ✕

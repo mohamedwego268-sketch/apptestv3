@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LanguageCode,
   STRICTLY_DIGITAL_CONTACT_CONFIG,
 } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
-import { ThreeDIcon } from './ThreeDVisuals';
+import { ThreeDIcon, ThreeDIconId } from './ThreeDVisuals';
 import {
   PASTEL_CARD_TONES,
   PrimaryCtaButton,
@@ -69,12 +69,12 @@ const PRIVACY_CLAUSES: PolicyClause[] = [
     bodyEn:
       'The main family account controls each person’s access and can change or stop sharing when those tools are available.',
     bulletsAr: [
-      'الصور والملاحظات الصحية ما تظهرش إلا للأشخاص اللي ليهم صلاحية.',
+      'المفروض الصور والملاحظات الصحية ما تظهرش إلا للأشخاص اللي ليهم صلاحية، حسب أدوات الحساب المتاحة.',
       'رموز دعوة الأسرة مؤقتة، وبلاش تشاركوها مع حد مش من الأسرة.',
       'تنبيهات داخل التطبيق عند انضمام فرد جديد، لما تتفعّل.',
     ],
     bulletsEn: [
-      'Photos and health notes are shown only to people with access.',
+      'Photos and health notes should only be shown to people with access, subject to the account tools available.',
       'Family invitation codes are temporary; please do not share them outside the family.',
       'In-app alerts when a new member joins, once enabled.',
     ],
@@ -173,6 +173,67 @@ const TERMS_AND_IP_CLAUSES: PolicyClause[] = [
   },
 ];
 
+/** شاشة سياسة واحدة للخصوصية والشروط — نفس الهوية، من غير تكرار الكروت مرتين. */
+const PolicyScreen: React.FC<{
+  testId: string;
+  clauses: PolicyClause[];
+  isEn: boolean;
+  darkMode: boolean;
+  specKey: string;
+  iconId: ThreeDIconId;
+  badge: string;
+  title: string;
+  subtitle: string;
+  bulletMark: string;
+  nextLabel: string;
+  onNext: () => void;
+}> = ({ testId, clauses, isEn, darkMode, specKey, iconId, badge, title, subtitle, bulletMark, nextLabel, onNext }) => (
+  <div className="space-y-4" data-testid={testId}>
+    <div
+      className="image-bg-card rounded-[22px] p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3"
+      style={{ backgroundImage: getCardBackgroundSpec(specKey, darkMode).backgroundImageCss }}
+    >
+      <div className="w-12 h-12 rounded-2xl bg-white/90 border border-white shadow-2xs flex items-center justify-center shrink-0" aria-hidden="true">
+        <ThreeDIcon id={iconId} size={30} />
+      </div>
+      <span className="image-card-badge inline-block px-3 py-0.5 rounded-full text-[11px] font-extrabold">{badge}</span>
+      <h2 id="legal-page-heading" tabIndex={-1} className="section-heading-centered image-card-title">{title}</h2>
+      <p className="image-card-subtitle text-xs font-semibold max-w-xl">{subtitle}</p>
+      <button
+        type="button"
+        onClick={onNext}
+        className="min-h-11 px-4 py-1.5 rounded-xl text-xs font-extrabold border border-white bg-white/90 text-slate-900 hover:bg-white motion-safe:transition-colors"
+      >
+        {nextLabel}
+      </button>
+    </div>
+    <div className="grid grid-cols-1 gap-3.5">
+      {clauses.map((clause) => {
+        const tone = PASTEL_CARD_TONES[clause.tone];
+        return (
+          <article key={clause.id} className={`rounded-[20px] border ${tone.card} p-4 space-y-2.5 shadow-2xs`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-extrabold ${tone.badge}`}>
+                {isEn ? clause.badgeEn : clause.badgeAr}
+              </span>
+            </div>
+            <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">{isEn ? clause.titleEn : clause.titleAr}</h3>
+            <p className="text-xs text-[var(--color-text)]/90 leading-relaxed">{isEn ? clause.bodyEn : clause.bodyAr}</p>
+            <ul className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
+              {(isEn ? clause.bulletsEn : clause.bulletsAr).map((b, idx) => (
+                <li key={idx} className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2.5 text-[11px] font-bold text-[var(--color-text)] flex items-start gap-1.5 shadow-2xs">
+                  <span aria-hidden="true" className="text-teal-700 dark:text-[#2DD4BF] font-extrabold">{bulletMark}</span>
+                  <span>{b}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+);
+
 export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
   pageType,
   language,
@@ -185,30 +246,50 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
 
   // Digital Support Ticket State (Strictly Digital Contact Only — No Physical Address)
   const [senderName, setSenderName] = useState(parentName || '');
-  const [senderEmail, setSenderEmail] = useState('');
-  const [senderPhone, setSenderPhone] = useState('');
   const [ticketTopic, setTicketTopic] = useState<'support' | 'store' | 'Suggestion' | 'legal'>('support');
   const [ticketMessage, setTicketMessage] = useState('');
-  const [ticketSubmittedId, setTicketSubmittedId] = useState<string | null>(null);
+  const [ticketSavedHere, setTicketSavedHere] = useState(false);
+  const senderNameTouchedRef = useRef(false);
+  // اسم ولي الأمر لو اتحدّث (استيراد/تعديل) يبان هنا، إلا لو المستخدم كتب اسم بنفسه.
+  useEffect(() => {
+    if (!senderNameTouchedRef.current) setSenderName(parentName || '');
+  }, [parentName]);
+  const [ticketError, setTicketError] = useState('');
+  const previousPageTypeRef = useRef(pageType);
+  useEffect(() => {
+    setTicketSavedHere(false);
+    setTicketError('');
+    if (previousPageTypeRef.current !== pageType) {
+      previousPageTypeRef.current = pageType;
+      window.requestAnimationFrame(() => document.getElementById('legal-page-heading')?.focus({ preventScroll: true }));
+    }
+  }, [pageType]);
 
   const handleSendDigitalMessage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ticketMessage.trim()) {
-      onShowToast(
+      setTicketError(
         isEn
-          ? 'Write your message first, then save it here.'
-          : 'اكتبوا رسالتكم الأول، وبعدها احفظوها هنا.'
+          ? 'No rush — write your message first, then save it here as a preview.'
+          : 'على مهلكم — اكتبوا رسالتكم الأول، وبعدها احفظوها هنا للمعاينة.'
       );
+      document.getElementById('contactMessageInput')?.focus({ preventScroll: true });
       return;
     }
-    const refId = `DIG-${String(Date.now()).slice(-5)}`;
-    setTicketSubmittedId(refId);
+    setTicketError('');
+    setTicketSavedHere(true);
     setTicketMessage('');
+    // المعاينة ما بتبعتش ولا بتخزّن بيانات التواصل — نمسحها من النموذج
+    // على طول بدل ما تفضل قاعدة على الشاشة من غير لازمة، ومن غير رقم
+    // مرجعي شكله رسمي وهو مش حقيقي.
+    senderNameTouchedRef.current = false;
+    setSenderName(parentName || '');
     onShowToast(
       isEn
-        ? `Saved here as a preview note (#${refId}) — not sent yet.`
-        : `اتحفظت رسالتك هنا للمعاينة (#${refId}) — لسه ما اتبعتتش.`
+        ? 'Preview only — your note was not sent or stored.'
+        : 'معاينة بس — رسالتكم ما اتبعتتش ولا اتخزّنت.'
     );
+    window.requestAnimationFrame(() => document.getElementById('contactPreviewStatus')?.focus({ preventScroll: true }));
   };
 
   return (
@@ -230,34 +311,32 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
     >
       {/* Compact Sub-Navigation Switcher Bar between Privacy, Terms & IP, and Digital Contact Us */}
       <div className="rounded-xl border border-slate-200/85 dark:border-[#1E3646] bg-[var(--color-surface)] px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="السياسات والتواصل الرقمي">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={isEn ? 'Policies and digital contact' : 'السياسات والتواصل الرقمي'}>
           <button
             type="button"
-            role="tab"
-            aria-selected={pageType === 'privacy'}
+            aria-current={pageType === 'privacy' ? 'page' : undefined}
             onClick={() => onNavigateSubPage('privacy')}
-            className={`min-h-11 h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all inline-flex items-center gap-1 cursor-pointer ${
+            className={`min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold motion-safe:transition-colors inline-flex items-center gap-1 cursor-pointer ${
               pageType === 'privacy'
                 ? 'bg-teal-600 text-white shadow-2xs'
                 : 'bg-[var(--color-control-muted)] text-[var(--color-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            <span>🔒</span>
+            <span aria-hidden="true">🔒</span>
             <span>{isEn ? 'Privacy Policy' : 'سياسة الخصوصية'}</span>
           </button>
 
           <button
             type="button"
-            role="tab"
-            aria-selected={pageType === 'terms'}
+            aria-current={pageType === 'terms' ? 'page' : undefined}
             onClick={() => onNavigateSubPage('terms')}
-            className={`min-h-11 h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all inline-flex items-center gap-1 cursor-pointer ${
+            className={`min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold motion-safe:transition-colors inline-flex items-center gap-1 cursor-pointer ${
               pageType === 'terms'
                 ? 'bg-teal-700 text-white shadow-2xs'
                 : 'bg-[var(--color-control-muted)] text-[var(--color-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            <span>📜</span>
+            <span aria-hidden="true">📜</span>
             <span>
               {isEn
                 ? 'Terms & IP'
@@ -267,16 +346,15 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
 
           <button
             type="button"
-            role="tab"
-            aria-selected={pageType === 'contact'}
+            aria-current={pageType === 'contact' ? 'page' : undefined}
             onClick={() => onNavigateSubPage('contact')}
-            className={`min-h-11 h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all inline-flex items-center gap-1 cursor-pointer ${
+            className={`min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold motion-safe:transition-colors inline-flex items-center gap-1 cursor-pointer ${
               pageType === 'contact'
                 ? 'bg-orange-600 text-white shadow-2xs'
                 : 'bg-[var(--color-control-muted)] text-[var(--color-muted)] hover:text-[var(--color-text)]'
             }`}
           >
-            <span>🎧</span>
+            <span aria-hidden="true">🎧</span>
             <span>{isEn ? 'Contact Us' : 'تواصل معنا'}</span>
           </button>
         </div>
@@ -296,152 +374,40 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
           SCREEN 1: PRIVACY POLICY (سياسة الخصوصية)
           ===================================================================== */}
       {pageType === 'privacy' && (
-        <div className="space-y-4" data-testid="privacy-policy-screen">
-          {/* Hero Image Card */}
-          <div
-            className="image-bg-card rounded-[22px] p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3"
-            style={{ backgroundImage: getCardBackgroundSpec('privacy', darkMode).backgroundImageCss }}
-          >
-            <div className="w-12 h-12 rounded-2xl bg-white/90 border border-white shadow-2xs flex items-center justify-center shrink-0">
-              <ThreeDIcon id="shield" size={30} />
-            </div>
-            <span className="image-card-badge inline-block px-3 py-0.5 rounded-full text-[11px] font-extrabold">
-              {isEn ? 'PRIVACY & DATA PROTECTION' : 'حماية الخصوصية وأمان بيانات الأسرة'}
-            </span>
-            <h2 className="section-heading-centered image-card-title">
-              {isEn
-                ? 'Privacy Policy & Family Data Protection'
-                : 'سياسة الخصوصية وحماية بيانات الأسرة والطفل'}
-            </h2>
-            <p className="image-card-subtitle text-xs font-semibold max-w-xl">
-              {isEn
-                ? 'Last updated: October 2026'
-                : 'آخر تحديث: أكتوبر ٢٠٢٦'}
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigateSubPage('terms')}
-              className="min-h-11 px-4 py-1.5 rounded-xl text-xs font-extrabold border border-white bg-white/90 text-slate-900 hover:bg-white transition-colors"
-            >
-              {isEn ? 'View Terms & IP →' : 'الشروط وحقوق الملكية ←'}
-            </button>
-          </div>
-
-          {/* Clauses Grid */}
-          <div className="grid grid-cols-1 gap-3.5">
-            {PRIVACY_CLAUSES.map((clause) => {
-              const tone = PASTEL_CARD_TONES[clause.tone];
-              return (
-                <article
-                  key={clause.id}
-                  className={`rounded-[20px] border ${tone.card} p-4 space-y-2.5 shadow-2xs`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-extrabold ${tone.badge}`}>
-                      {isEn ? clause.badgeEn : clause.badgeAr}
-                    </span>
-                    <span className="text-[11px] font-bold text-[var(--color-muted)]">
-                      🔒 {isEn ? 'Privacy & Data Information' : 'معلومات الخصوصية والبيانات'}
-                    </span>
-                  </div>
-                  <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                    {isEn ? clause.titleEn : clause.titleAr}
-                  </h3>
-                  <p className="text-xs text-[var(--color-text)]/90 leading-relaxed">
-                    {isEn ? clause.bodyEn : clause.bodyAr}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                    {(isEn ? clause.bulletsEn : clause.bulletsAr).map((b, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2.5 text-[11px] font-bold text-[var(--color-text)] flex items-start gap-1.5 shadow-2xs"
-                      >
-                        <span className="text-teal-700 dark:text-[#2DD4BF] font-extrabold">✓</span>
-                        <span>{b}</span>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
+        <PolicyScreen
+          testId="privacy-policy-screen"
+          clauses={PRIVACY_CLAUSES}
+          isEn={isEn}
+          darkMode={darkMode}
+          specKey="privacy"
+          iconId="shield"
+          badge={isEn ? 'PRIVACY & DATA PROTECTION' : 'حماية الخصوصية وأمان بيانات الأسرة'}
+          title={isEn ? 'Privacy Policy & Family Data Protection' : 'سياسة الخصوصية وحماية بيانات الأسرة والطفل'}
+          subtitle={isEn ? 'Welcome — a calm, plain look at what we keep and why. Last updated: October 2026' : 'أهلاً بيكم — شرح هادي وبسيط للي بنحفظه وليه. آخر تحديث: أكتوبر ٢٠٢٦'}
+          bulletMark="✓"
+          nextLabel={isEn ? 'View Terms & IP →' : 'الشروط وحقوق الملكية ←'}
+          onNext={() => onNavigateSubPage('terms')}
+        />
       )}
 
       {/* =====================================================================
           SCREEN 2: TERMS OF SERVICE & INTELLECTUAL PROPERTY (الشروط والأحكام وحقوق الملكية)
           ===================================================================== */}
       {pageType === 'terms' && (
-        <div className="space-y-4" data-testid="terms-ip-screen">
-          {/* Hero Image Card */}
-          <div
-            className="image-bg-card rounded-[22px] p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3"
-            style={{ backgroundImage: getCardBackgroundSpec('terms', darkMode).backgroundImageCss }}
-          >
-            <div className="w-12 h-12 rounded-2xl bg-white/90 border border-white shadow-2xs flex items-center justify-center shrink-0">
-              <ThreeDIcon id="star" size={30} />
-            </div>
-            <span className="image-card-badge inline-block px-3 py-0.5 rounded-full text-[11px] font-extrabold">
-              {isEn ? 'TERMS & INTELLECTUAL PROPERTY' : 'الشروط والأحكام وحقوق الملكية الفكرية'}
-            </span>
-            <h2 className="section-heading-centered image-card-title">
-              {isEn
-                ? 'Terms of Service & Intellectual Property Rights'
-                : 'الشروط والأحكام وحقوق الملكية الفكرية للمنصة'}
-            </h2>
-            <p className="image-card-subtitle text-xs font-semibold max-w-xl">
-              {isEn
-                ? 'All rights reserved © 2026'
-                : 'جميع الحقوق محفوظة © ٢٠٢٦'}
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigateSubPage('contact')}
-              className="min-h-11 px-4 py-1.5 rounded-xl text-xs font-extrabold border border-white bg-white/90 text-slate-900 hover:bg-white transition-colors"
-            >
-              {isEn ? 'Digital Contact Us →' : 'تواصل معنا رقميًا ←'}
-            </button>
-          </div>
-
-          {/* Terms & IP Clauses Grid */}
-          <div className="grid grid-cols-1 gap-3.5">
-            {TERMS_AND_IP_CLAUSES.map((clause) => {
-              const tone = PASTEL_CARD_TONES[clause.tone];
-              return (
-                <article
-                  key={clause.id}
-                  className={`rounded-[20px] border ${tone.card} p-4 space-y-2.5 shadow-2xs`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-extrabold ${tone.badge}`}>
-                      {isEn ? clause.badgeEn : clause.badgeAr}
-                    </span>
-                    <span className="text-[11px] font-bold text-[var(--color-muted)]">
-                      © {isEn ? 'Protected IP Clause' : 'حقوق ملكية محفوظة'}
-                    </span>
-                  </div>
-                  <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                    {isEn ? clause.titleEn : clause.titleAr}
-                  </h3>
-                  <p className="text-xs text-[var(--color-text)]/90 leading-relaxed">
-                    {isEn ? clause.bodyEn : clause.bodyAr}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                    {(isEn ? clause.bulletsEn : clause.bulletsAr).map((b, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2.5 text-[11px] font-bold text-[var(--color-text)] flex items-start gap-1.5 shadow-2xs"
-                      >
-                        <span className="text-teal-700 dark:text-[#A5F3FC] font-extrabold">●</span>
-                        <span>{b}</span>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
+        <PolicyScreen
+          testId="terms-ip-screen"
+          clauses={TERMS_AND_IP_CLAUSES}
+          isEn={isEn}
+          darkMode={darkMode}
+          specKey="terms"
+          iconId="star"
+          badge={isEn ? 'TERMS & INTELLECTUAL PROPERTY' : 'الشروط والأحكام وحقوق الملكية الفكرية'}
+          title={isEn ? 'Terms of Service & Intellectual Property Rights' : 'الشروط والأحكام وحقوق الملكية الفكرية للمنصة'}
+          subtitle={isEn ? 'Welcome — the ground rules, in plain words. All rights reserved © 2026' : 'أهلاً بيكم — قواعد الاستخدام بكلام بسيط. جميع الحقوق محفوظة © ٢٠٢٦'}
+          bulletMark="●"
+          nextLabel={isEn ? 'Digital Contact Us →' : 'تواصل معنا رقميًا ←'}
+          onNext={() => onNavigateSubPage('contact')}
+        />
       )}
 
       {/* =====================================================================
@@ -460,15 +426,15 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
             <span className="image-card-badge inline-block px-3 py-0.5 rounded-full text-[11px] font-extrabold">
               {isEn ? 'DIGITAL CUSTOMER SUPPORT' : 'الدعم والتواصل الرقمي'}
             </span>
-            <h2 className="section-heading-centered image-card-title">
+            <h2 id="legal-page-heading" tabIndex={-1} className="section-heading-centered image-card-title">
               {isEn
                 ? 'Contact us'
                 : 'تواصل معنا'}
             </h2>
             <p className="image-card-subtitle text-xs font-semibold max-w-xl">
               {isEn
-                ? STRICTLY_DIGITAL_CONTACT_CONFIG.workingHoursEn
-                : STRICTLY_DIGITAL_CONTACT_CONFIG.workingHoursAr}
+                ? `Welcome — ${STRICTLY_DIGITAL_CONTACT_CONFIG.workingHoursEn}`
+                : `أهلاً بيكم — ${STRICTLY_DIGITAL_CONTACT_CONFIG.workingHoursAr}`}
             </p>
           </div>
 
@@ -486,45 +452,9 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
                 <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
                   {isEn ? 'Support email — coming soon' : 'بريد الدعم — قيد التجهيز'}
                 </h3>
-                <div className="space-y-1.5 pt-1">
-                  <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-sky-100 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[var(--color-muted)]">
-                      {isEn ? 'Technical Support:' : 'الدعم الفني العام:'}
-                    </span>
-                    <span dir="ltr" className="text-xs font-extrabold text-sky-950 dark:text-[#F8FAFC] select-all">
-                      {STRICTLY_DIGITAL_CONTACT_CONFIG.supportEmail}
-                    </span>
-                  </div>
-                  <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-sky-100 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[var(--color-muted)]">
-                      {isEn ? 'Family care:' : 'رعاية الأسرة:'}
-                    </span>
-                    <span dir="ltr" className="text-xs font-extrabold text-sky-950 dark:text-[#F8FAFC] select-all">
-                      {STRICTLY_DIGITAL_CONTACT_CONFIG.careEmail}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onShowToast(isEn ? 'Contact details are being set up.' : 'بيانات التواصل لسه قيد التجهيز.');
-                  }}
-                  className="min-h-11 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Email coming soon' : 'البريد قيد التجهيز'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onShowToast(isEn ? 'Contact details are being set up.' : 'بيانات التواصل لسه قيد التجهيز.')
-                  }
-                  className="min-h-11 px-3 py-1.5 rounded-xl border border-sky-300 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-sky-950 dark:text-[#F8FAFC] text-xs font-extrabold hover:bg-sky-100 transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Not available yet' : 'لسه مش متاح'}
-                </button>
+                <p className="rounded-xl bg-white/90 dark:bg-[#142430] border border-sky-100 dark:border-[#1E3646] px-3 py-2 text-[11px] font-bold leading-5 text-[var(--color-muted)]">
+                  {isEn ? 'Our support email is still being set up — we will announce it here as soon as it is ready. Nothing to send just yet.' : 'بريد الدعم لسه قيد التجهيز — هنعلنه هنا أول ما يجهز، ومفيش حاجة تتبعت دلوقتي.'}
+                </p>
               </div>
             </div>
 
@@ -542,53 +472,9 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
                     ? 'Contact numbers — coming soon'
                     : 'أرقام التواصل — قيد التجهيز'}
                 </h3>
-                <div className="space-y-1.5 pt-1">
-                  <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-emerald-100 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[var(--color-muted)]">
-                      {isEn ? 'Short number:' : 'رقم مختصر:'}
-                    </span>
-                    <span dir="ltr" className="text-sm font-extrabold text-emerald-950 dark:text-[#2DD4BF] tabular-nums">
-                      ☎️ {STRICTLY_DIGITAL_CONTACT_CONFIG.hotlineShort}
-                    </span>
-                  </div>
-                  <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-emerald-100 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[var(--color-muted)]">
-                      {isEn ? 'Phone 1:' : 'تليفون (١):'}
-                    </span>
-                    <span dir="ltr" className="text-xs font-extrabold text-emerald-950 dark:text-[#F8FAFC] tabular-nums select-all">
-                      {STRICTLY_DIGITAL_CONTACT_CONFIG.customerServicePhonePrimary}
-                    </span>
-                  </div>
-                  <div className="rounded-xl bg-white/90 dark:bg-[#142430] border border-emerald-100 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[var(--color-muted)]">
-                      {isEn ? 'Phone 2:' : 'تليفون (٢):'}
-                    </span>
-                    <span dir="ltr" className="text-xs font-extrabold text-emerald-950 dark:text-[#F8FAFC] tabular-nums select-all">
-                      {STRICTLY_DIGITAL_CONTACT_CONFIG.customerServicePhoneSecondary}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onShowToast(isEn ? 'Contact numbers are being set up.' : 'أرقام التواصل لسه قيد التجهيز.')
-                  }
-                  className="min-h-11 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Phone coming soon' : 'التليفون قيد التجهيز'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onShowToast(isEn ? 'Contact numbers are being set up.' : 'أرقام التواصل لسه قيد التجهيز.');
-                  }}
-                  className="min-h-11 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-emerald-950 dark:text-[#F8FAFC] text-xs font-extrabold hover:bg-emerald-100 transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Not available yet' : 'لسه مش متاح'}
-                </button>
+                <p className="rounded-xl bg-white/90 dark:bg-[#142430] border border-emerald-100 dark:border-[#1E3646] px-3 py-2 text-[11px] font-bold leading-5 text-[var(--color-muted)]">
+                  {isEn ? 'Our phone numbers are still being set up — we will announce them here as soon as they are ready.' : 'أرقام التواصل لسه قيد التجهيز — هنعلنها هنا أول ما تجهز.'}
+                </p>
               </div>
             </div>
           </div>
@@ -609,8 +495,8 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 dir="ltr"
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-300 dark:border-[#1E3646] bg-white dark:bg-[#142430] px-4 py-2 text-xs font-extrabold text-emerald-800 dark:text-[#A7F3D0] hover:bg-emerald-100 dark:hover:bg-[#1B3440] transition-colors"
-                aria-label={isEn ? 'Open Nekbaar website in a new tab' : 'فتح موقع نكبر في نافذة جديدة'}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-300 dark:border-[#1E3646] bg-white dark:bg-[#142430] px-4 py-2 text-xs font-extrabold text-emerald-800 dark:text-[#A7F3D0] hover:bg-emerald-100 dark:hover:bg-[#1B3440] motion-safe:transition-colors"
+                aria-label={isEn ? 'Open www.nekbaar.com in a new tab' : 'فتح www.nekbaar.com في نافذة جديدة'}
               >
                 www.nekbaar.com ↗
               </a>
@@ -629,33 +515,10 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {STRICTLY_DIGITAL_CONTACT_CONFIG.socialChannels.map((soc) => {
-                const toneObj =
-                  PASTEL_CARD_TONES[soc.tone as keyof typeof PASTEL_CARD_TONES] ||
-                  PASTEL_CARD_TONES.orange;
-                return (
-                  <button
-                    key={soc.id}
-                    type="button"
-                    onClick={() =>
-                      onShowToast(isEn ? 'Social channels are being set up.' : 'قنوات التواصل لسه قيد التجهيز.')
-                    }
-                    className={`rounded-2xl border ${toneObj.card} bg-white/95 dark:bg-[#142430] p-3 text-center flex flex-col items-center justify-center gap-1.5 shadow-2xs hover:shadow-sm active:scale-95 transition-all cursor-pointer`}
-                  >
-                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg font-extrabold ${toneObj.iconBg}`}>
-                      {soc.icon}
-                    </span>
-                    <div className="text-xs font-extrabold text-[var(--color-text)] truncate max-w-full">
-                      {isEn ? soc.nameEn : soc.nameAr}
-                    </div>
-                    <div dir="ltr" className="text-[11px] font-bold text-[var(--color-muted)] truncate max-w-full">
-                      {soc.handle}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <p className="rounded-xl bg-white/85 dark:bg-[#142430] border border-orange-100 dark:border-[#1E3646] px-3 py-2.5 text-[11px] font-bold leading-5 text-[var(--color-muted)]">
+              {STRICTLY_DIGITAL_CONTACT_CONFIG.socialChannels.map((soc) => isEn ? soc.nameEn : soc.nameAr).join(isEn ? ' · ' : ' · ')}
+              {' — '}{isEn ? 'none of these channels is active yet.' : 'ولا قناة من دول مفعّلة لسه.'}
+            </p>
           </div>
 
           {/* 3. Direct In-App Digital Support Message Form (No Physical Address Fields) */}
@@ -671,15 +534,15 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
                     : 'اكتبوا لنا ملاحظتكم'}
                 </h3>
               </div>
-              {ticketSubmittedId && (
-                <span className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-extrabold">
-                  ✓ {isEn ? `Preview note #${ticketSubmittedId} — not sent yet` : `رسالة معاينة #${ticketSubmittedId} — لسه ما اتبعتتش`}
+              {ticketSavedHere && (
+                <span id="contactPreviewStatus" tabIndex={-1} role="status" className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-extrabold">
+                  ✓ {isEn ? 'Preview only — not sent or stored' : 'معاينة بس — ما اتبعتتش ولا اتخزّنت'}
                 </span>
               )}
             </div>
 
             <form onSubmit={handleSendDigitalMessage} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5">
                 <div>
                   <label htmlFor="contactSenderName" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
                     {isEn ? 'Your Name' : 'الاسم'}
@@ -688,42 +551,18 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
                     id="contactSenderName"
                     type="text"
                     value={senderName}
-                    onChange={(e) => setSenderName(e.target.value)}
+                    maxLength={80}
+                    onChange={(e) => { senderNameTouchedRef.current = true; setSenderName(e.target.value); setTicketSavedHere(false); }}
                     placeholder={isEn ? 'Parent Name' : 'اسم ولي الأمر'}
+                    autoComplete="name"
                     className="min-h-11 w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="contactSenderEmail" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
-                    {isEn ? 'Reply Email' : 'البريد الإلكتروني للرد'}
-                  </label>
-                  <input
-                    id="contactSenderEmail"
-                    type="email"
-                    dir="ltr"
-                    value={senderEmail}
-                    onChange={(e) => setSenderEmail(e.target.value)}
-                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"
-                  />
-                </div>
 
-                <div>
-                  <label htmlFor="contactSenderPhone" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
-                    {isEn ? 'Phone Number' : 'رقم الجوال للتواصل'}
-                  </label>
-                  <input
-                    id="contactSenderPhone"
-                    type="tel"
-                    dir="ltr"
-                    value={senderPhone}
-                    onChange={(e) => setSenderPhone(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)] tabular-nums"
-                  />
-                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-2.5">
+              <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-2.5">
                 <div>
                   <label htmlFor="contactTopicSelect" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
                     {isEn ? 'Topic' : 'موضوع الرسالة'}
@@ -731,7 +570,7 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
                   <select
                     id="contactTopicSelect"
                     value={ticketTopic}
-                    onChange={(e) => setTicketTopic(e.target.value as typeof ticketTopic)}
+                    onChange={(e) => { setTicketTopic(e.target.value as typeof ticketTopic); setTicketSavedHere(false); }}
                     className="min-h-11 w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-extrabold text-[var(--color-text)]"
                   >
                     <option value="support">{isEn ? 'Technical Support' : 'دعم فني للحساب'}</option>
@@ -745,28 +584,36 @@ export const LegalAndContactSection: React.FC<LegalAndContactSectionProps> = ({
                   <label htmlFor="contactMessageInput" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
                     {isEn ? 'Your message' : 'رسالتكم'}
                   </label>
-                  <input
+                  <textarea
                     id="contactMessageInput"
-                    type="text"
+                    rows={3}
+                    maxLength={500}
                     value={ticketMessage}
-                    onChange={(e) => setTicketMessage(e.target.value)}
+                    aria-invalid={ticketError ? true : undefined}
+                    aria-describedby={ticketError ? 'contactMessageError contactPreviewNote' : 'contactPreviewNote'}
+                    onChange={(e) => { setTicketMessage(e.target.value); if (ticketError) setTicketError(''); if (ticketSavedHere) setTicketSavedHere(false); }}
                     placeholder={
                       isEn
                         ? 'Write your question or note here...'
                         : 'اكتبوا سؤالكم أو ملاحظتكم هنا...'
                     }
-                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"
+                    className="min-h-11 w-full resize-y rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-3 py-2 text-xs font-semibold leading-5 text-[var(--color-text)]"
                   />
                 </div>
               </div>
 
+              {ticketError && (
+                <p id="contactMessageError" role="alert" className="rounded-xl border border-amber-200 bg-white/85 dark:bg-[#142430] px-3 py-2 text-xs font-bold text-amber-900 dark:text-[#FDBA74]">
+                  {ticketError}
+                </p>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-[11px] font-bold text-amber-900 dark:text-[#FDBA74]">
-                  ✉️ {STRICTLY_DIGITAL_CONTACT_CONFIG.supportEmail} · ☎️ {STRICTLY_DIGITAL_CONTACT_CONFIG.hotlineShort}
+                <span id="contactPreviewNote" className="text-[11px] font-bold text-amber-900 dark:text-[#FDBA74]">
+                  {isEn ? 'Preview only — this note is not sent or stored, and the message text is cleared after preview.' : 'معاينة بس — الرسالة ما بتتبعتش ولا بتتخزّن، ونصها بيتمسح بعد المعاينة.'}{ticketMessage.length > 400 ? ` ${ticketMessage.length}/500` : ''}
                 </span>
                 <PrimaryCtaButton type="submit" variant="orange" size="md">
                   <span>🚀</span>
-                  <span>{isEn ? 'Save note here' : 'حفظ الرسالة هنا'}</span>
+                  <span>{isEn ? 'Preview note' : 'معاينة الرسالة'}</span>
                 </PrimaryCtaButton>
               </div>
             </form>

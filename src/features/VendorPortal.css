@@ -4,7 +4,7 @@
 .vp-login,.vp-noaccess{width:min(100%,540px);margin:5vh auto;background:rgba(255,255,255,.96);border:1px solid #e2ebed;border-radius:27px;padding:clamp(23px,5vw,42px);box-shadow:0 24px 70px -38px rgba(17,61,75,.28)}
 .vp-brand{display:flex;align-items:center;gap:12px;color:inherit;min-width:0}.vp-brand>span{width:45px;height:45px;flex:0 0 45px;border-radius:15px;display:grid;place-items:center;color:white;background:linear-gradient(135deg,#087f78,#2767a5)}.vp-brand b,.vp-brand small{display:block}.vp-brand b{font-size:16px;font-weight:900}.vp-brand small{font-size:11px;color:#5f747c;margin-top:4px}
 .vp-intro{margin:36px 0 25px}.vp-intro>small,.vp-welcome>small{font-size:11px;letter-spacing:.5px;color:#12736a;font-weight:900}.vp-intro h1{font-size:clamp(26px,5vw,36px);font-weight:900;margin:10px 0 8px;color:#173943}.vp-intro p{font-size:13px;line-height:1.9;color:#5c7076;margin:0}
-.vp-login form{display:grid;gap:16px}.vp-login label{display:grid;gap:8px;font-size:12px;font-weight:900;color:#36535d}.vp-login input{height:49px;border:1px solid #dce7e9;border-radius:13px;padding:0 14px;background:#fbfdfd;outline:none}.vp-login input:focus{border-color:#168c83;box-shadow:0 0 0 4px #168c8318}
+.vp-login form{display:grid;gap:16px}.vp-login label{display:grid;gap:8px;font-size:12px;font-weight:900;color:#36535d}.vp-login input{height:49px;font-size:16px;border:1px solid #dce7e9;border-radius:13px;padding:0 14px;background:#fbfdfd;outline:none}.vp-login input:focus{border-color:#168c83;box-shadow:0 0 0 4px #168c8318}
 .vp-primary,.vp-secondary{min-height:44px;border:0;border-radius:12px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:12px;cursor:pointer}.vp-primary{background:linear-gradient(120deg,#087f78,#246ca4);color:white}.vp-secondary{background:#eff4f5;color:#42606a}.vp-primary:disabled,.vp-secondary:disabled{opacity:.6;cursor:not-allowed}
 .vp-error{display:flex;gap:9px;padding:12px;margin:0 0 16px;border-radius:12px;background:#fff1ed;color:#a3442d;border:1px solid #ffd8cc;font-size:12px;line-height:1.7}.vp-panel{background:white;border:1px solid #e2ebed;border-radius:20px;padding:20px;box-shadow:0 10px 28px -25px rgba(17,61,75,.35)}.vp-panel h2{font-weight:900;color:#173943}.vp-panel dt,.vp-panel td{color:#5a6f76}.vp-panel dd{margin-top:5px;font-weight:800;color:#28434d}.vp-panel table th{padding:12px;background:#f6f9f9;color:#55686f;font-size:11px}.vp-panel table td{padding:13px 12px;border-top:1px solid #edf1f2}.vp-panel table td small,.vp-row small{display:block;margin-top:4px;font-size:11px;color:#5f747c}.vp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #edf1f2;font-size:13px}.vp-row:last-child{border-bottom:0}.vp-empty{margin-top:18px;padding:22px;border-radius:14px;background:#f7f9f9;text-align:center;color:#5f747c;font-size:13px}
 .vp-tabs{box-shadow:0 8px 22px -20px rgba(17,61,75,.35)}.vp-tabs button{min-height:42px;padding:0 17px;border-radius:11px;color:#647a82;font-size:12px;font-weight:900}.vp-tabs button.active{background:#087f78;color:white}
@@ -39,7 +39,7 @@
 .vp-section-head p{margin-top:5px;color:#5f747c;font-size:11px;line-height:1.7}
 .vp-search{min-width:min(100%,280px);height:42px;display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid #e1eaeb;border-radius:12px;background:#f9fbfb;color:#5f747c}
 .vp-search:focus-within{border-color:#12736a;box-shadow:0 0 0 3px rgba(22,135,126,.09)}
-.vp-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#29434c;font-size:11px;font-weight:600;font-family:inherit}
+.vp-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#29434c;font-size:16px;font-weight:600;font-family:inherit}
 .vp-sales-panel{background:linear-gradient(145deg,#fff,#f8fcfb)}
 .vp-sales-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:#e8f5f3;color:#087f78}
 .vp-sales-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}
@@ -68,7 +68,7 @@
 /* Partner catalog cards: product-first scanning with compact image controls. */
 .vp-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:17px}
 .vp-product-card{min-width:0;padding:15px;border:1px solid #e5edef;border-radius:17px;background:linear-gradient(155deg,#fff,#fbfdfd);box-shadow:0 9px 24px -24px rgba(18,55,65,.42);transition:transform .18s,border-color .18s,box-shadow .18s}
-.vp-product-card:hover{transform:translateY(-2px);border-color:#c5e4df;box-shadow:0 14px 28px -23px rgba(18,85,78,.3)}
+@media(hover:hover) and (pointer:fine){.vp-product-card:hover{transform:translateY(-2px);border-color:#c5e4df;box-shadow:0 14px 28px -23px rgba(18,85,78,.3)}}
 .vp-product-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .vp-product-category{max-width:65%;overflow:hidden;color:#5a6f76;font-size:11px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
 .vp-product-status{padding:4px 8px;border-radius:999px;background:#f1f4f5;color:#55686f;font-size:11px;font-weight:900;white-space:nowrap}
@@ -90,7 +90,7 @@
 /* Accessibility floor (wave 1): 44px touch targets, visible focus, calmer wrapping at 11px+. Identity, colours and cards unchanged. */
 .vp-shell :where(button, a[href], select, textarea, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; }
 .vp-search { height: 44px; }
-.vp-search input { min-height: 42px; }
+.vp-search input { min-height: 44px; }
 .vp-shell :where(button, a, input, select, textarea):focus-visible,
 .vp-login :where(button, a, input, select, textarea):focus-visible { outline: 3px solid #0f766e; outline-offset: 3px; }
 .vp-product-category, .vp-product-card-main h3, .vp-product-card-main small { line-height: 1.55; }
@@ -98,3 +98,50 @@
   .vp-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vp-tabs button { min-height: 44px; }
 }
+
+/* Phase 3 (Karim): small professional companion dose, honest empty states.
+   Identity/colours unchanged; motion-off from shared context + reduced-motion
+   stop everything here, including hover lift and spinners. */
+.vp-motion-off *, .vp-motion-off *::before, .vp-motion-off *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+.vp-motion-off .vp-product-card:hover, .vp-motion-off *:active { transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .vp-shell *, .vp-shell *::before, .vp-shell *::after, .vp-loading *, .vp-loading *::before, .vp-loading *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .vp-product-card:hover, .vp-shell *:active, .vp-loading *:active { transform: none !important; }
+}
+.vp-product-card-metrics small { color: #526a71; }
+.vp-welcome h1 { line-height: 1.35; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .vp-welcome { padding: 18px; } }
+
+/* Stage 6 (Karim): touch floor both axes; search field keeps its 44px inside
+   the label border. Colours/identity unchanged. */
+.vp-shell :where(button) { min-width: 44px; }
+.vp-search { box-sizing: border-box; min-height: 44px; height: auto; }
+.vp-search input { min-width: 0; }
+
+/* Stage 7 (Karim): clear-search control inside the pill; identity unchanged. */
+.vp-search button { flex: 0 0 auto; width: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: #42606a; font-size: 18px; font-weight: 900; cursor: pointer; }
+.vp-search button:hover { background: #e8f5f3; color: #0f766e; }
+
+/* Stage 8 (Karim): product names, SKU and status are real information —
+   wrap them (max 2 lines for the name) instead of ellipsis-hiding them
+   on narrow cards. Identity/colours unchanged. */
+.vp-product-category { max-width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.vp-product-status { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.vp-product-card-main h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.vp-product-card-main small { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.vp-product-card-top { flex-wrap: wrap; }
+
+/* Stage 11 (Karim): bounded vendor lists with an explicit show-more. */
+.vp-show-more { width: 100%; margin-top: 16px; }
+
+/* Stage 13 (Karim): money/counts keep tabular numerals so prices do not
+   jitter between rows; the error strip wraps instead of squeezing its
+   retry button on narrow phones. Identity/colours unchanged. */
+.vp-row, .vp-product-card-metrics b, .vp-sales-grid strong { font-variant-numeric: tabular-nums; }
+.vp-error { flex-wrap: wrap; align-items: center; }
+.vp-error > span { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+
+/* Stage 16 (Karim): very narrow phones get one sales column instead of two
+   squeezed money cells; order amounts align to the end and wrap. */
+@media (max-width: 380px) { .vp-sales-grid { grid-template-columns: 1fr; } }
+.vp-row > div:last-child { text-align: end; }

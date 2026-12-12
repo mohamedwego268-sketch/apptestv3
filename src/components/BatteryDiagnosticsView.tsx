@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LanguageCode } from '../domain/familySpaceCore';
 import {
   ChildBatteryDiagnostic,
@@ -69,6 +69,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
   const isEn = lang === 'en';
   const master = useMasterController();
   const summary = master.diagnostics.summary;
+  const safeFamilyAverage = Number.isFinite(summary.familyAverageScore) ? Math.min(100, Math.max(0, Math.round(summary.familyAverageScore))) : null;
 
   const [scope, setScope] = useState<AssessmentScope>('family');
   const [sleepScore, setSleepScore] = useState<number>(88);
@@ -77,9 +78,42 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
   const [routineScore, setRoutineScore] = useState<number>(84);
   const [ahmadScore, setAhmadScore] = useState<number>(summary.parentAhmadBattery || 86);
   const [maryamScore, setMaryamScore] = useState<number>(summary.parentMaryamBattery || 84);
-  const [customNote, setCustomNote] = useState<string>('');
+  const [notesByScope, setNotesByScope] = useState<Partial<Record<string, string>>>({});
+  const customNote = notesByScope[String(scope)] || '';
+  const setCustomNote = (value: string) => setNotesByScope((prev) => ({ ...prev, [String(scope)]: value }));
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [justSavedAt, setJustSavedAt] = useState<string | null>(null);
+  const assessmentDirtyRef = useRef(false);
+  const editSeqRef = useRef<Partial<Record<string, number>>>({});
+  const rechargeRef = useRef<string | null>(null);
+  const saveSeqRef = useRef(0);
+  const [savedKey, setSavedKey] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const scopeRef = useRef<AssessmentScope>(scope);
+  scopeRef.current = scope;
+  const [rechargeAddedFor, setRechargeAddedFor] = useState<string | null>(null);
+  const draftsByScopeRef = useRef<Partial<Record<string, { sleep: number; nutrition: number; mood: number; routine: number; ahmad: number; maryam: number }>>>({});
+  const switchScope = (next: AssessmentScope) => {
+    if (next === scope) return;
+    if (assessmentDirtyRef.current) {
+      draftsByScopeRef.current[String(scope)] = { sleep: sleepScore, nutrition: nutritionScore, mood: moodScore, routine: routineScore, ahmad: ahmadScore, maryam: maryamScore };
+    }
+    setJustSavedAt(null); setSavedKey(null); rechargeRef.current = null; setRechargeAddedFor(null);
+    const draft = draftsByScopeRef.current[String(next)];
+    if (draft) {
+      assessmentDirtyRef.current = true;
+      setSleepScore(draft.sleep); setNutritionScore(draft.nutrition); setMoodScore(draft.mood); setRoutineScore(draft.routine); setAhmadScore(draft.ahmad); setMaryamScore(draft.maryam);
+    } else {
+      assessmentDirtyRef.current = false;
+    }
+    setScope(next);
+  };
+  const markAssessmentDirty = () => {
+    assessmentDirtyRef.current = true;
+    const key = String(scopeRef.current);
+    editSeqRef.current[key] = (editSeqRef.current[key] || 0) + 1;
+    setJustSavedAt(null);
+  };
 
   const selectedChildDiag: ChildBatteryDiagnostic | null = useMemo(() => {
     if (scope === 'family') return null;
@@ -88,6 +122,8 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
 
   // Synchronize interactive sliders when switching between Family or a specific child (Hamza, Laila, Youssef)
   useEffect(() => {
+    // تحديث الملخص بعد حفظ/تعزيز ما يمسحش تعديلات لسه ما اتحفظتش.
+    if (assessmentDirtyRef.current) return;
     if (scope === 'family') {
       const diags = Object.values(summary.childrenDiagnostics);
       const avg = (getter: (d: ChildBatteryDiagnostic) => number) =>
@@ -124,6 +160,10 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
   }, [scope, sleepScore, nutritionScore, moodScore, routineScore, ahmadScore, maryamScore]);
 
   const handleSaveAssessment = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    const savedScope = scope;
+    const savedEditSeq = editSeqRef.current[String(savedScope)] || 0;
     setIsSaving(true);
     try {
       await master.diagnostics.save({
@@ -142,8 +182,23 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
         hour: '2-digit',
         minute: '2-digit',
       });
-      setJustSavedAt(timeStr);
-      setCustomNote('');
+      // لو النطاق اتغيّر أثناء الحفظ، تأكيد الحفظ ما يتلخبطش مع النطاق الجديد
+      // ولا يمسح ملاحظة اتكتبت له.
+      // تعديل حصل أثناء الحفظ يفضل «لسه ما اتحفظش» وملاحظته ما تتمسحش.
+      if ((editSeqRef.current[String(savedScope)] || 0) === savedEditSeq) {
+        // الحفظ خلص حتى لو المستخدم بدّل النطاق أثناءه: مسودة وملاحظة
+        // النطاق المحفوظ تتمسح، وتعديلات نطاق تاني ما تتلخبطش معاه.
+        delete draftsByScopeRef.current[String(savedScope)];
+        setNotesByScope((prev) => ({ ...prev, [String(savedScope)]: '' }));
+        if (scopeRef.current === savedScope) {
+          assessmentDirtyRef.current = false;
+          saveSeqRef.current += 1;
+          setSavedKey(`${savedScope}:${saveSeqRef.current}`);
+          setJustSavedAt(timeStr);
+          rechargeRef.current = null;
+          setRechargeAddedFor(null);
+        }
+      }
 
       const targetLabel =
         scope === 'family'
@@ -159,26 +214,20 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
           ? `🔋 Saved assessment for ${targetLabel} — ${livePreviewScore}%`
           : `🔋 تم حفظ تقييم ${targetLabel} بنجاح — ${livePreviewScore}٪`
       );
+    } catch {
+      onShowToast?.(isEn ? 'That assessment was not saved — please try again.' : 'التقييم ما اتحفظش — حاولوا مرة تانية.');
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
 
-  const handleQuickPillarBoost = async (
-    childId: 1 | 2 | 3,
-    pillar: 'sleep' | 'nutrition' | 'mood' | 'routine'
-  ) => {
-    const updated = await master.diagnostics.boost(childId, pillar, 4);
-    const meta = CHILD_META[childId];
-    onShowToast?.(
-      isEn
-        ? `⚡ Boosted ${meta.nameEn}'s ${pillar} score to ${updated.overallScore}%`
-        : `⚡ تم تعزيز مؤشر ${meta.nameAr} إلى ${updated.overallScore}٪`
-    );
-  };
-
   const historyPoints = useMemo(() => {
-    const list = summary.historySnapshots || [];
+    const list = [...(summary.historySnapshots || [])].sort((a, b) => {
+      const at = new Date(a.timestamp).getTime();
+      const bt = new Date(b.timestamp).getTime();
+      return (Number.isNaN(at) ? 0 : at) - (Number.isNaN(bt) ? 0 : bt);
+    });
     return list.slice(-7);
   }, [summary.historySnapshots]);
 
@@ -193,7 +242,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60 dark:border-[#1E3646]">
         <div className="space-y-0.5">
           <div className="inline-flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
             <span className="text-[11px] font-black uppercase tracking-wider text-[#0f766e] dark:text-[#2DD4BF]">
               {isEn
                 ? 'Family Energy & Well-Being'
@@ -205,29 +254,32 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               ? 'Interactive Family & Child Well-Being Assessment'
               : 'التقييم التفاعلي لطاقة البيت والأطفال'}
           </h3>
+          <p className="text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
+            {isEn ? 'A gentle self-check you fill in — not a medical measurement. Names and ages here are examples.' : 'تقييم هادي بتملوه بنفسكم — مش قياس طبي، والأسماء والأعمار هنا أمثلة.'}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="px-3 py-1.5 rounded-2xl bg-teal-500/15 border border-teal-500/35 text-[#0f766e] dark:text-[#2DD4BF] text-xs font-black tabular-nums">
-            🔋 {isEn ? 'Family Avg:' : 'متوسط طاقة البيت:'} {summary.familyAverageScore}%
+            🔋 {isEn ? 'Family Avg:' : 'متوسط طاقة البيت:'} {safeFamilyAverage === null ? '—' : `${safeFamilyAverage}%`}
           </div>
         </div>
       </div>
 
       {/* Scope Selector Pills */}
       <div className="space-y-2">
-        <label className="block text-xs font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
+        <span id="battery-scope-label" className="block text-xs font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
           {isEn
             ? 'Select Assessment Target:'
             : 'اختر نطاق التقييم:'}
-        </label>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        </span>
+        <div role="group" aria-labelledby="battery-scope-label" className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             type="button"
             data-testid="battery-scope-family"
-            onClick={() => setScope('family')}
+            onClick={() => switchScope('family')}
             aria-pressed={scope === 'family'}
-            className={`min-h-[48px] px-3 py-2 rounded-2xl border text-xs font-black transition-all flex items-center justify-between gap-2 cursor-pointer ${
+            className={`min-h-[48px] px-3 py-2 rounded-2xl border text-xs font-black transition-all motion-reduce:transition-none flex items-center justify-between gap-2 cursor-pointer ${
               scope === 'family'
                 ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
                 : 'bg-[var(--color-control-muted)]/60 dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
@@ -238,7 +290,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               <span>{isEn ? 'All Family' : 'البيت بالكامل'}</span>
             </span>
             <span className="tabular-nums text-[11px] font-extrabold opacity-90">
-              {summary.familyAverageScore}%
+              {safeFamilyAverage === null ? '—' : `${safeFamilyAverage}%`}
             </span>
           </button>
 
@@ -251,20 +303,20 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                 key={cid}
                 type="button"
                 data-testid={`battery-scope-child-${cid}`}
-                onClick={() => setScope(cid)}
+                onClick={() => switchScope(cid)}
                 aria-pressed={isSelected}
-                className={`min-h-[46px] px-3 py-2 rounded-2xl border text-xs font-black transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                className={`min-h-[46px] px-3 py-2 rounded-2xl border text-xs font-black transition-all motion-reduce:transition-none flex items-center justify-between gap-2 cursor-pointer ${
                   isSelected
                     ? 'bg-[#0f766e] text-white border-[#0f766e] shadow-xs'
                     : 'bg-[var(--color-control-muted)]/60 dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
                 }`}
               >
-                <span className="inline-flex items-center gap-1.5 truncate">
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                   <span>{meta.emoji}</span>
                   <span className="truncate">{isEn ? meta.nameEn : meta.nameAr}</span>
                 </span>
-                <span className="tabular-nums text-[11px] font-extrabold">
-                  {diag ? `${diag.overallScore}%` : '90%'}
+                <span className="shrink-0 tabular-nums text-[11px] font-extrabold">
+                  {diag ? `${diag.overallScore}%` : '—'}
                 </span>
               </button>
             );
@@ -328,20 +380,21 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                 key={slider.id}
                 className="rounded-xl border border-[var(--color-border)]/70 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] p-3 space-y-1.5"
               >
-                <div className="flex items-center justify-between text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                  <span>{isEn ? slider.labelEn : slider.labelAr}</span>
+                <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
+                  <label htmlFor={`battery-slider-${slider.id}`}>{isEn ? slider.labelEn : slider.labelAr}</label>
                   <span className="tabular-nums text-[#0f766e] dark:text-[#2DD4BF]">
                     {slider.val}%
                   </span>
                 </div>
                 <input
+                  id={`battery-slider-${slider.id}`}
                   type="range"
-                  min={45}
+                  min={0}
                   max={100}
                   step={1}
                   data-testid={`battery-slider-${slider.id}`}
                   value={slider.val}
-                  onChange={(e) => slider.setVal(Number(e.target.value))}
+                  onChange={(e) => { markAssessmentDirty(); slider.setVal(Number(e.target.value)); }}
                   aria-label={isEn ? slider.labelEn : slider.labelAr}
                   className="h-11 w-full accent-[#0f766e] cursor-pointer"
                 />
@@ -353,36 +406,38 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div className="rounded-xl border border-teal-500/30 bg-teal-500/5 p-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                  <span>👨🏻 {isEn ? 'Dad Ahmad Energy' : 'طاقة بابا أحمد'}</span>
+                  <label htmlFor="battery-slider-ahmad">👨🏻 {isEn ? 'Dad Ahmad Energy (example)' : 'طاقة بابا أحمد (مثال)'}</label>
                   <span className="tabular-nums text-[#0f766e] dark:text-[#2DD4BF]">
                     {ahmadScore}%
                   </span>
                 </div>
                 <input
+                  id="battery-slider-ahmad"
                   type="range"
-                  min={45}
+                  min={0}
                   max={100}
                   value={ahmadScore}
-                  onChange={(e) => setAhmadScore(Number(e.target.value))}
-                  aria-label={isEn ? 'Dad Ahmad Energy' : 'طاقة بابا أحمد'}
+                  onChange={(e) => { markAssessmentDirty(); setAhmadScore(Number(e.target.value)); }}
+                  aria-label={isEn ? 'Dad Ahmad Energy (example)' : 'طاقة بابا أحمد (مثال)'}
                   className="h-11 w-full accent-[#0f766e] cursor-pointer"
                 />
               </div>
 
               <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                  <span>👩🏻 {isEn ? 'Mom Maryam Energy' : 'طاقة ماما مريم'}</span>
+                  <label htmlFor="battery-slider-maryam">👩🏻 {isEn ? 'Mom Maryam Energy (example)' : 'طاقة ماما مريم (مثال)'}</label>
                   <span className="tabular-nums text-rose-600 dark:text-rose-300">
                     {maryamScore}%
                   </span>
                 </div>
                 <input
+                  id="battery-slider-maryam"
                   type="range"
-                  min={45}
+                  min={0}
                   max={100}
                   value={maryamScore}
-                  onChange={(e) => setMaryamScore(Number(e.target.value))}
-                  aria-label={isEn ? 'Mom Maryam Energy' : 'طاقة ماما مريم'}
+                  onChange={(e) => { markAssessmentDirty(); setMaryamScore(Number(e.target.value)); }}
+                  aria-label={isEn ? 'Mom Maryam Energy (example)' : 'طاقة ماما مريم (مثال)'}
                   className="h-11 w-full accent-rose-600 cursor-pointer"
                 />
               </div>
@@ -394,22 +449,24 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               type="text"
               data-testid="battery-assessment-note-input"
               value={customNote}
-              onChange={(e) => setCustomNote(e.target.value)}
+              maxLength={240}
+              onChange={(e) => { markAssessmentDirty(); setCustomNote(e.target.value); }}
               placeholder={
                 isEn
                   ? 'Add a brief note...'
                   : 'أضف ملاحظة سريعة...'
               }
               aria-label={isEn ? 'Assessment note' : 'ملاحظة التقييم'}
-              className="flex-1 min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
+              className="min-w-0 flex-1 min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] dark:text-[#F8FAFC]"
             />
 
             <button
               type="button"
               data-testid="battery-save-assessment-btn"
-              disabled={isSaving}
+              aria-disabled={isSaving || undefined}
+              aria-busy={isSaving}
               onClick={handleSaveAssessment}
-              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] disabled:opacity-60 text-white text-xs font-black shadow-xs transition-all cursor-pointer shrink-0"
+              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] disabled:opacity-60 text-white text-xs font-black shadow-xs transition-all motion-reduce:transition-none cursor-pointer shrink-0"
             >
               {isSaving
                 ? isEn
@@ -423,8 +480,9 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
 
           {justSavedAt && (
             <div
+              role="status"
               data-testid="battery-saved-confirmation"
-              className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 px-3 py-2 text-xs font-extrabold text-emerald-800 dark:text-emerald-200"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 px-3 py-2 text-xs font-extrabold text-emerald-800 dark:text-emerald-200"
             >
               <span>
                 ✓{' '}
@@ -435,18 +493,22 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               {onAddRescueTask && (
                 <button
                   type="button"
-                  onClick={() =>
+                  aria-disabled={(savedKey !== null && rechargeAddedFor === savedKey) || undefined}
+                  onClick={() => {
+                    if (!savedKey || rechargeRef.current === savedKey) return;
+                    rechargeRef.current = savedKey;
+                    setRechargeAddedFor(savedKey);
                     onAddRescueTask(
                       isEn
                         ? '15-Min Calm Family Recharge'
                         : '١٥ دقيقة استرخاء وشحن طاقة البيت',
                       '07:30 م',
                       scope === 'family' ? null : scope
-                    )
-                  }
-                  className="min-h-11 px-3 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-black cursor-pointer"
+                    );
+                  }}
+                  className="min-h-11 shrink-0 px-3 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-black cursor-pointer disabled:opacity-60"
                 >
-                  + {isEn ? 'Add Recharge Task' : 'أضف مهمة شحن للروتين'}
+                  {savedKey !== null && rechargeAddedFor === savedKey ? (isEn ? '✓ Added to routine' : '✓ اتضافت للروتين') : `+ ${isEn ? 'Add Recharge Task' : 'أضف مهمة شحن للروتين'}`}
                 </button>
               )}
             </div>
@@ -478,7 +540,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               {([1, 2, 3] as const).map((cid) => {
                 const meta = CHILD_META[cid];
                 const diag = summary.childrenDiagnostics[cid];
-                const score = diag?.overallScore ?? 90;
+                const score = diag && Number.isFinite(diag.overallScore) ? Math.min(100, Math.max(0, Math.round(diag.overallScore))) : undefined;
                 return (
                   <div
                     key={cid}
@@ -501,22 +563,22 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => handleQuickPillarBoost(cid, 'mood')}
-                          aria-label={isEn ? `Boost ${meta.nameEn} mood score` : `تعزيز مؤشر مزاج ${meta.nameAr}`}
+                          onClick={() => switchScope(cid)}
+                          aria-label={isEn ? `Assess ${meta.nameEn}` : `تقييم ${meta.nameAr}`}
                           className="min-h-11 min-w-11 px-2.5 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-[#0f766e] dark:text-[#2DD4BF] text-[11px] font-black cursor-pointer"
                         >
-                          +4% ⚡
+                          {isEn ? 'Assess' : 'قيّموا'}
                         </button>
                         <span className="text-xs font-black tabular-nums text-[var(--color-text)] dark:text-[#F8FAFC]">
-                          {score}%
+                          {score === undefined ? '—' : `${score}%`}
                         </span>
                       </div>
                     </div>
 
-                    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-label={isEn ? `${meta.nameEn} readiness` : `جاهزية ${meta.nameAr}`} className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#142430] overflow-hidden">
+                    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-valuetext={score === undefined ? (isEn ? 'No reading yet' : 'لسه مفيش قراءة') : `${score}%`} aria-label={isEn ? `${meta.nameEn} readiness` : `جاهزية ${meta.nameAr}`} className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#142430] overflow-hidden">
                       <div
-                        className={`h-full rounded-full bg-gradient-to-r ${meta.barGradient} transition-all duration-300`}
-                        style={{ width: `${score}%` }}
+                        className={`h-full rounded-full bg-gradient-to-r ${meta.barGradient} transition-all duration-300 motion-reduce:transition-none`}
+                        style={{ width: `${score ?? 0}%` }}
                       />
                     </div>
 
@@ -545,12 +607,19 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-7 gap-1.5 items-end h-20 pt-2">
+            {historyPoints.length === 0 ? (
+              <p role="status" className="text-[11px] font-bold leading-5 text-[var(--color-muted)] dark:text-[#94A3B8]">
+                {isEn ? 'No saved readings yet — your first saved assessment will start this gentle trend.' : 'لسه مفيش قراءات محفوظة — أول تقييم تحفظوه هيبدأ الاتجاه الهادي ده.'}
+              </p>
+            ) : (
+            <div role="img" aria-label={isEn ? `Saved readings: ${historyPoints.map((snap) => `${Math.min(100, Math.max(0, Math.round(snap.familyAverageScore) || 0))}%`).join(', ')}` : `القراءات المحفوظة: ${historyPoints.map((snap) => `${Math.min(100, Math.max(0, Math.round(snap.familyAverageScore) || 0))}٪`).join('، ')}`} className="grid gap-1.5 items-end h-20 pt-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, historyPoints.length)}, minmax(0, 1fr))` }}>
               {historyPoints.map((snap, idx) => {
-                const pct = Math.min(100, Math.max(30, snap.familyAverageScore));
-                const timeShort = new Date(snap.timestamp).toLocaleTimeString(
+                const rawPct = Number.isFinite(snap.familyAverageScore) ? Math.round(snap.familyAverageScore) : 0;
+                const pct = Math.min(100, Math.max(0, rawPct));
+                const snapDate = new Date(snap.timestamp);
+                const timeShort = Number.isNaN(snapDate.getTime()) ? '—' : snapDate.toLocaleString(
                   isEn ? 'en-US' : 'ar-EG',
-                  { hour: '2-digit', minute: '2-digit' }
+                  { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
                 );
                 return (
                   <div
@@ -562,8 +631,8 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                     </span>
                     <div className="w-full bg-slate-200/70 dark:bg-[#0B131A] rounded-t-lg h-12 flex items-end overflow-hidden">
                       <div
-                        className="w-full bg-gradient-to-t from-[#0d9488] to-emerald-400 rounded-t-lg transition-all duration-300"
-                        style={{ height: `${pct}%` }}
+                        className="w-full bg-gradient-to-t from-[#0d9488] to-emerald-400 rounded-t-lg transition-all duration-300 motion-reduce:transition-none"
+                        style={{ height: `${Math.max(8, pct)}%` }}
                       />
                     </div>
                     <span className="max-w-full break-words text-center text-[11px] font-bold leading-tight text-[var(--color-muted)] dark:text-[#94A3B8]">
@@ -573,6 +642,7 @@ export const BatteryDiagnosticsView: React.FC<BatteryDiagnosticsViewProps> = ({
                 );
               })}
             </div>
+            )}
           </div>
         </div>
       </div>

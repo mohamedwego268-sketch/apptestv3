@@ -1,11 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CommercialCatalogItem,
   CurrencyCode,
   LanguageCode,
   convertCatalogPrice,
   formatCurrency,
+  isSupportedCurrencyCode,
 } from '../domain/familySpaceCore';
+import { NekbaarAgentAvatar, NekbaarAgentMoment, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 
 export interface MarketplaceCategory {
   id: string;
@@ -67,24 +69,82 @@ const REORDER_STORAGE_KEY = 'nekbaar-marketplace-reorder-v1';
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-teal-300 dark:focus-visible:ring-offset-[#142430]';
 const FOCUS_RING_INSET = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0F766E] dark:focus-visible:ring-teal-300';
 
-// Calm, joy-first store motion only: a light product tilt, one soft
-// add-to-cart pulse/fly dot, and a slow breath on the single offer badge.
+// Small, smart companion presence — welcome, daily needs, empty search and
+// the add-success moment only; never repeated on product cards. Profile and
+// motion come explicitly from Sara's shared context (mother = coral, others
+// teal). Daily-needs / empty-search / add-success use NekbaarAgentMoment
+// directly; this bubble remains only for the dark store header, where the
+// Moment's inline text colour would not read on the dark background.
+const StoreCompanion: React.FC<{ message: string }> = ({ message }) => {
+  const { profile, motionEnabled } = useNekbaarAgentProfile();
+  const isMother = profile === 'mother';
+  return (
+    <div className="flex min-w-0 items-center gap-3" data-profile={profile}>
+      <NekbaarAgentAvatar size={52} mood="welcome" lively profile={profile} motionEnabled={motionEnabled} />
+      <p className={'relative min-w-0 rounded-2xl rounded-ss-md px-3.5 py-2 text-[13px] font-extrabold leading-6 text-white border ' + (isMother
+        ? 'border-[#e86a3d]/50 bg-[#e86a3d]/20'
+        : 'border-white/20 bg-white/10')}>
+        {message} <span aria-hidden="true" className="text-amber-300">★</span>
+      </p>
+    </div>
+  );
+};
+
+// Calm, joy-first store motion only: a light product tilt and one soft
+// add-to-cart pulse (plus cart pop + success moment — no extra fly dot). Offer badges stay still — breathing on every
+// offer card at once was the opposite of calm.
 // Everything here is disabled under prefers-reduced-motion.
 const MARKETPLACE_MOTION_CSS = `
 .nekbaar-card-tilt{transition:transform .25s ease-out;transform-style:preserve-3d}
-.nekbaar-add-fly{animation:nekbaar-add-fly .65s ease-out forwards}
-@keyframes nekbaar-add-fly{0%{opacity:0;transform:translateY(0) scale(.7)}20%{opacity:1}100%{opacity:0;transform:translateY(-72px) scale(.45)}}
 .nekbaar-add-pulse{animation:nekbaar-add-pulse .5s ease-out 1}
 @keyframes nekbaar-add-pulse{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(15,118,110,.35)}55%{transform:scale(1.03)}100%{transform:scale(1);box-shadow:0 0 0 10px rgba(15,118,110,0)}}
-.nekbaar-offer-badge{animation:nekbaar-offer-breathe 2.6s ease-in-out infinite}
-@keyframes nekbaar-offer-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
 .nekbaar-cart-pop{animation:nekbaar-cart-pop .45s ease-out 1}
 @keyframes nekbaar-cart-pop{0%{transform:scale(.7)}55%{transform:scale(1.15)}100%{transform:scale(1)}}
 .nekbaar-feedback-in{animation:nekbaar-feedback-in .3s ease-out 1}
 @keyframes nekbaar-feedback-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion: reduce){
 .nekbaar-store *,.nekbaar-store *::before,.nekbaar-store *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-}`;
+.nekbaar-store *:active,.nekbaar-store .group:hover img{transform:none!important}
+}
+/* In-app motion-off (shared context) stops store motion too, not just the avatar. */
+.nekbaar-store.nekbaar-motion-off *,.nekbaar-store.nekbaar-motion-off *::before,.nekbaar-store.nekbaar-motion-off *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.nekbaar-store.nekbaar-motion-off *:active,.nekbaar-store.nekbaar-motion-off .group:hover img{transform:none!important}`;
+
+// Safe price display: stale/hand-edited catalog rows must not render NaN or
+// a negative amount, and an unknown price is shown as unknown, not zero.
+const safeCatalogPrice = (priceEGP: unknown, priceSAR: unknown, currency: CurrencyCode): number | null => {
+  const safe = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 999_999_999_999 ? value : null);
+  const egp = safe(priceEGP);
+  const sar = safe(priceSAR);
+  if (currency === 'EGP' && egp === null) return null;
+  if (currency === 'SAR' && sar === null) return null;
+  if (egp === null && sar === null) return null;
+  const converted = safe(convertCatalogPrice(egp ?? 0, sar ?? 0, currency));
+  // A positive price that rounds to zero is unknown, not free.
+  return converted === 0 && ((egp ?? 0) > 0 || (sar ?? 0) > 0) ? null : converted;
+};
+const formatSafeCatalogPrice = (item: CommercialCatalogItem, currency: CurrencyCode, language: LanguageCode): string => {
+  const price = safeCatalogPrice(item.priceEGP, item.priceSAR, currency);
+  return price === null ? '—' : formatCurrency(price, currency, language);
+};
+
+// Blank/duplicate size entries are not real choices: quick-add and the
+// "(+N more)" count only ever see trimmed, unique options.
+const cleanVariants = (item: CommercialCatalogItem): string[] => [...new Set(
+  (item.variants || []).filter((variant) => typeof variant === 'string' && variant.trim()).map((variant) => variant.trim()),
+)];
+// Demo imagery is served at w=800/900 even into ~160px cards. For Unsplash
+// URLs only, offer smaller widths so phones download card-sized images;
+// seller/partner URLs are never rewritten.
+const responsiveSrcSet = (url: string): string | undefined => {
+  // No w= parameter means no rewrite happened: never claim width
+  // descriptors for the identical file.
+  if (!/^https:\/\/images\.unsplash\.com\//i.test(url) || !/[?&]w=\d+/.test(url)) return undefined;
+  const widths = [320, 480, 800];
+  return widths.map((width) => `${url.replace(/([?&])w=\d+/, `$1w=${width}`)} ${width}w`).join(', ');
+};
+const formatCount = (value: number, language: LanguageCode): string =>
+  value.toLocaleString(language === 'en' ? 'en-US' : 'ar-SA');
 
 const readReorderEntries = (): ReorderEntry[] => {
   try {
@@ -92,13 +152,18 @@ const readReorderEntries = (): ReorderEntry[] => {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
+    const seen = new Set<number>();
     return parsed
       .filter((entry): entry is ReorderEntry => (
         typeof entry === 'object' && entry !== null
-        && Number.isFinite((entry as ReorderEntry).id)
+        && Number.isInteger((entry as ReorderEntry).id) && (entry as ReorderEntry).id > 0
         && Number.isFinite((entry as ReorderEntry).count)
         && Number.isFinite((entry as ReorderEntry).lastAddedAt)
       ))
+      // One row per product, sane counts only — a hand-edited or stale
+      // local list must not duplicate rows or claim absurd add counts.
+      .filter((entry) => !seen.has(entry.id) && seen.add(entry.id))
+      .map((entry) => ({ ...entry, count: Math.max(1, Math.min(99, Math.floor(entry.count))), lastAddedAt: Math.min(entry.lastAddedAt, Date.now()) }))
       .slice(0, 12);
   } catch {
     return [];
@@ -113,46 +178,57 @@ const writeReorderEntries = (entries: ReorderEntry[]) => {
   }
 };
 
-const MarketplaceProductCard: React.FC<{
+// Memoized: typing in search re-renders the storefront, but cards whose
+// item/price/compare state did not change should not re-render with it.
+// Handlers take the item so the parent can pass stable callbacks.
+const MarketplaceProductCard = React.memo(({
+  item, currency, language, image, isCompared, isDemoCatalog, motionEnabled,
+  onInspect, onAction, onSaveWish, onToggleCompare,
+}: {
   item: CommercialCatalogItem;
   currency: CurrencyCode;
   language: LanguageCode;
   image: string;
   isCompared: boolean;
   isDemoCatalog: boolean;
-  onInspect: () => void;
-  onAction: () => void;
-  onSaveWish: () => void;
-  onToggleCompare: () => void;
-}> = ({ item, currency, language, image, isCompared, isDemoCatalog, onInspect, onAction, onSaveWish, onToggleCompare }) => {
+  motionEnabled: boolean;
+  onInspect: (item: CommercialCatalogItem) => void;
+  onAction: (item: CommercialCatalogItem) => boolean | void;
+  onSaveWish: (item: CommercialCatalogItem) => void;
+  onToggleCompare: (item: CommercialCatalogItem) => void;
+}) => {
   const isEn = language === 'en';
-  const price = convertCatalogPrice(item.priceEGP, item.priceSAR, currency);
-  const original = item.originalPriceEGP && item.originalPriceSAR
-    ? convertCatalogPrice(item.originalPriceEGP, item.originalPriceSAR, currency)
-    : null;
+  const price = safeCatalogPrice(item.priceEGP, item.priceSAR, currency);
+  const original = safeCatalogPrice(item.originalPriceEGP, item.originalPriceSAR, currency);
   const isService = item.kind === 'service';
   const [justAdded, setJustAdded] = useState(false);
-  const [flyKey, setFlyKey] = useState(0);
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => { setImageFailed(false); }, [image]);
   const [tilt, setTilt] = useState<{ rx: number; ry: number } | null>(null);
   const addedTimer = useRef<number | null>(null);
   useEffect(() => () => { if (addedTimer.current) window.clearTimeout(addedTimer.current); }, []);
-  const discount = original && original > price ? Math.round((1 - price / original) * 100) : 0;
+  // A still-priced item is never "-100%": cap the rounded claim at 99.
+  const discount = original !== null && price !== null && original > price
+    ? Math.min(price > 0 ? 99 : 100, Math.floor((1 - price / original) * 100)) : 0;
   // Light 3D tilt (max ~3.5deg): follows mouse/pen, a gentle tap-tilt on
   // touch (no preventDefault, so scrolling is never blocked), and never
   // runs when the user prefers reduced motion.
   const updateTilt = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (!motionEnabled || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const x = Math.min(0.5, Math.max(-0.5, (event.clientX - rect.left) / rect.width - 0.5));
     const y = Math.min(0.5, Math.max(-0.5, (event.clientY - rect.top) / rect.height - 0.5));
-    setTilt({ rx: -y * 7, ry: x * 7 });
+    const next = { rx: -y * 7, ry: x * 7 };
+    // Pointermove fires constantly; skip sub-degree updates so the card
+    // does not re-render on every pixel of mouse travel.
+    if (tilt && Math.abs(tilt.rx - next.rx) < 0.6 && Math.abs(tilt.ry - next.ry) < 0.6) return;
+    setTilt(next);
   };
   const handleAction = () => {
-    onAction();
-    if (isService) return;
+    // A blocked double tap must not flash "added" for an add that never ran.
+    if (onAction(item) === false || isService) return;
     setJustAdded(true);
-    setFlyKey((key) => key + 1);
     if (addedTimer.current) window.clearTimeout(addedTimer.current);
     addedTimer.current = window.setTimeout(() => setJustAdded(false), 1600);
   };
@@ -165,7 +241,7 @@ const MarketplaceProductCard: React.FC<{
   const badge = item.isSponsored
     ? { label: isDemoCatalog ? (isEn ? 'Example paid ad' : 'مثال إعلان ممول') : (isEn ? 'Paid promotion' : 'إعلان ممول'), className: 'border border-slate-300 bg-white text-slate-800 dark:border-slate-500 dark:bg-slate-900 dark:text-white' }
     : !isDemoCatalog && discount > 0
-      ? { label: `-${discount}%`, className: 'bg-orange-700 text-white' }
+      ? { label: `-${formatCount(discount, language)}%`, className: 'bg-orange-700 text-white' }
       : isService
         ? { label: isEn ? 'Service' : 'خدمة', className: 'bg-teal-700 text-white' }
         : !isDemoCatalog && (item.collectionTag === 'deal' || item.kind === 'offer')
@@ -180,17 +256,19 @@ const MarketplaceProductCard: React.FC<{
     : item.ageStage === '0-2' ? (isEn ? 'Age 0–2 years' : 'العمر ٠–٢ سنة')
       : item.ageStage === '2-5' ? (isEn ? 'Age 2–5 years' : 'العمر ٢–٥ سنوات')
         : item.ageStage === '5-8' ? (isEn ? 'Age 5–8 years' : 'العمر ٥–٨ سنوات') : null;
-  const sizeCount = (item.variants || []).filter((variant) => /مقاس|size/i.test(variant)).length;
+  // Remaining choices after the quick-add one, whatever they are called.
+  const variants = cleanVariants(item);
+  const sizeCount = Math.max(0, variants.length - 1);
+  const quickAddSize = variants[0];
+  const safeDuration = typeof item.serviceDurationMinutes === 'number' && Number.isFinite(item.serviceDurationMinutes) && item.serviceDurationMinutes > 0 ? Math.round(item.serviceDurationMinutes) : null;
   const fitParts = (isService
-    ? [item.serviceDurationMinutes ? (isEn ? `${item.serviceDurationMinutes} min` : `المدة ${item.serviceDurationMinutes} دقيقة`) : null]
-    : [ageLabel, sizeCount > 0 ? (isEn ? (sizeCount === 1 ? '1 size available' : `${sizeCount} sizes available`) : `${sizeCount} مقاس متاح`) : null]
+    ? [safeDuration ? (isEn ? `${safeDuration} min` : `المدة ${safeDuration.toLocaleString('ar-SA')} دقيقة`) : null]
+    : [ageLabel, quickAddSize ? (isEn ? `${/مقاس|size/i.test(quickAddSize) ? 'Size' : 'Size / option'}: ${quickAddSize}${sizeCount > 0 ? ` (+${formatCount(sizeCount, language)} more)` : ''}` : `${/مقاس|size/i.test(quickAddSize) ? 'المقاس' : 'المقاس / الاختيار'}: ${quickAddSize}${sizeCount > 0 ? ` (+${formatCount(sizeCount, language)})` : ''}`) : null]
   ).filter(Boolean) as string[];
   const meta = fitParts.join(' · ') || item.categoryLabel;
-  const isOfferBadge = !item.isSponsored && !isDemoCatalog && (discount > 0 || item.collectionTag === 'deal' || item.kind === 'offer');
-
   return (
     <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-[20px] border border-slate-200/90 bg-white shadow-[0_2px_10px_rgba(15,23,42,.04)] transition-shadow duration-200 hover:shadow-[0_8px_22px_rgba(15,23,42,.08)] dark:border-slate-700/70 dark:bg-[#142430]">
-      <button type="button" onClick={onInspect} className={`block w-full rounded-t-[20px] text-start ${FOCUS_RING_INSET}`} aria-label={isEn ? `View ${item.nameEn}` : `عرض ${item.name}`}>
+      <button type="button" onClick={() => onInspect(item)} aria-label={isEn ? `Details for ${item.nameEn}` : `تفاصيل ${item.name}`} className={`block w-full rounded-t-[20px] text-start ${FOCUS_RING_INSET}`}>
         <div
           className="relative aspect-square overflow-hidden bg-slate-100 dark:bg-[#0D1D27]"
           onPointerDown={updateTilt}
@@ -199,63 +277,137 @@ const MarketplaceProductCard: React.FC<{
           onPointerUp={() => setTilt(null)}
           onPointerCancel={() => setTilt(null)}
         >
-          <div className="nekbaar-card-tilt h-full w-full" style={tilt ? { transform: `perspective(700px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale(1.03)` } : undefined}>
-            {image ? <img src={image} alt={isEn ? item.nameEn : item.name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl">{item.emoji || '🧸'}</div>}
+          <div className="nekbaar-card-tilt h-full w-full" style={motionEnabled && tilt ? { transform: `perspective(700px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale(1.03)` } : undefined}>
+            {image && !imageFailed ? <img src={image} srcSet={responsiveSrcSet(image)} sizes="(max-width: 640px) 46vw, 250px" alt="" aria-hidden="true" width={600} height={600} loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl" aria-hidden="true">{item.emoji || '🧸'}</div>}
           </div>
-          {badge && <span className={'absolute start-2.5 top-2.5 max-w-[calc(100%-1.25rem)] rounded-full px-3 py-1.5 text-xs font-extrabold leading-5 shadow-sm ' + (isOfferBadge ? 'nekbaar-offer-badge ' : '') + badge.className}>{badge.label}</span>}
+          {badge && <span className={'absolute start-2.5 top-2.5 max-w-[calc(100%-1.25rem)] rounded-full px-3 py-1.5 text-xs font-extrabold leading-5 shadow-sm ' + badge.className}>{badge.label}</span>}
         </div>
-        <div className="space-y-2 p-4 pb-3">
+        <div className="space-y-2 p-3 pb-2.5 sm:p-4 sm:pb-3">
           <h3 className="min-h-[3rem] line-clamp-2 text-sm font-extrabold leading-6 text-slate-900 dark:text-white">{isEn ? item.nameEn : item.name}</h3>
           {meta && (fitParts.length > 0
-            ? <p className="flex min-h-7 items-center"><span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-extrabold leading-5 text-teal-900 dark:bg-teal-950/50 dark:text-teal-100"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600 dark:bg-teal-300" /><span className="truncate">{meta}</span></span></p>
+            ? <p className="flex min-h-7 items-center gap-1.5 text-xs font-extrabold leading-5 text-teal-900 dark:text-teal-100"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600 dark:bg-teal-300" /><span className="min-w-0 break-words">{meta}</span></p>
             : <p className="line-clamp-2 min-h-5 text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200">{meta}</p>)}
           <div className="flex min-h-6 flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-0.5">
-            <span className="text-base font-black tabular-nums text-slate-950 dark:text-white">{formatCurrency(price, currency, language)}</span>
-            {!isDemoCatalog && original && original > price && <span className="text-xs font-bold text-slate-700 line-through dark:text-slate-200">{formatCurrency(original, currency, language)}</span>}
+            <span className="text-base font-black tabular-nums text-slate-950 dark:text-white">{price === null ? '—' : formatCurrency(price, currency, language)}</span>
+            {!isDemoCatalog && original !== null && price !== null && original > price && <span className="text-xs font-bold text-slate-700 line-through dark:text-slate-200"><span className="sr-only">{isEn ? 'was ' : 'كان '}</span>{formatCurrency(original, currency, language)}</span>}
           </div>
         </div>
       </button>
-      {justAdded && flyKey > 0 && <span key={flyKey} aria-hidden="true" className="nekbaar-add-fly pointer-events-none absolute bottom-28 end-8 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[#0F766E] text-sm font-black text-white shadow-lg">✓</span>}
-      <div className="mt-auto px-4 pb-2">
-        <button type="button" onClick={handleAction} aria-live="polite" className={'min-h-11 w-full rounded-xl px-2 text-[13px] font-extrabold text-white transition-colors duration-200 active:scale-[.97]  ' + FOCUS_RING + ' ' + (justAdded ? 'nekbaar-add-pulse bg-emerald-700' : 'bg-[#0F766E] hover:bg-[#115E59]')}>{isService ? (isEn ? 'Try booking' : 'جرّب الحجز') : justAdded ? (isEn ? 'Added ✓' : 'اتضاف ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-t border-slate-100 dark:border-slate-700/60">
-          <button type="button" onClick={onSaveWish} aria-label={isEn ? `Save ${item.nameEn} to wishlist` : `أضف ${item.name} للأمنيات`} className={`flex min-h-11 min-w-11 items-center gap-1.5 px-2 text-xs font-bold text-slate-700 transition-colors hover:text-teal-800 dark:text-slate-200 dark:hover:text-teal-200 ${FOCUS_RING}`}><span aria-hidden="true">♡</span> {isEn ? 'Wishlist' : 'الأمنيات'}</button>
-          <button type="button" onClick={onToggleCompare} aria-pressed={isCompared} aria-label={isEn ? `Compare ${item.nameEn}` : `قارن ${item.name}`} className={'flex min-h-11 min-w-11 items-center gap-1.5 px-2 text-xs font-bold transition-colors  ' + FOCUS_RING + ' ' + (isCompared ? 'text-teal-800 dark:text-teal-200' : 'text-slate-700 hover:text-teal-800 dark:text-slate-200 dark:hover:text-teal-200')}><span aria-hidden="true">⇄</span> {isCompared ? (isEn ? 'In compare' : 'في المقارنة') : (isEn ? 'Compare' : 'قارن')}</button>
+      <div className="mt-auto px-3 pb-2 sm:px-4">
+        <button type="button" onClick={handleAction} aria-label={(justAdded && !isService ? (isEn ? `${item.nameEn} added to cart` : `اتضاف ${item.name} للسلة`) : isService ? (isEn ? `Try booking ${item.nameEn}` : `جرّب حجز ${item.name}`) : isDemoCatalog ? (isEn ? `Add ${item.nameEn} to the preview cart` : `أضف ${item.name} لسلة المعاينة`) : (isEn ? `Add ${item.nameEn} to cart` : `أضف ${item.name} للسلة`)) + (!isService && quickAddSize ? (isEn ? `, size/option ${quickAddSize}` : `، مقاس/اختيار ${quickAddSize}`) : '')} className={'min-h-11 w-full rounded-xl px-2 text-[13px] font-extrabold text-white transition-colors duration-200 active:scale-[.97]  ' + FOCUS_RING + ' ' + (justAdded ? (motionEnabled ? 'nekbaar-add-pulse ' : '') + 'bg-emerald-700' : 'bg-[#0F766E] hover:bg-[#115E59]')}>{isService ? (isEn ? 'Try booking' : 'جرّب الحجز') : justAdded ? (isEn ? 'Added ✓' : 'اتضاف ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-1 border-t border-slate-100 dark:border-slate-700/60">
+          <button type="button" onClick={() => onSaveWish(item)} aria-label={isEn ? `Save ${item.nameEn} to wishlist` : `أضف ${item.name} للأمنيات`} className={`flex min-h-11 min-w-11 items-center gap-1 px-1.5 text-xs font-bold text-slate-700 transition-colors hover:text-teal-800 dark:text-slate-200 dark:hover:text-teal-200 ${FOCUS_RING}`}><span aria-hidden="true">♡</span> {isEn ? 'Wishlist' : 'الأمنيات'}</button>
+          <button type="button" onClick={() => onToggleCompare(item)} aria-pressed={isCompared} aria-label={isEn ? `Compare ${item.nameEn}` : `قارن ${item.name}`} className={'flex min-h-11 min-w-11 items-center gap-1 px-1.5 text-xs font-bold transition-colors  ' + FOCUS_RING + ' ' + (isCompared ? 'text-teal-800 dark:text-teal-200' : 'text-slate-700 hover:text-teal-800 dark:text-slate-200 dark:hover:text-teal-200')}><span aria-hidden="true">⇄</span> {isCompared ? (isEn ? 'In compare' : 'في المقارنة') : (isEn ? 'Compare' : 'قارن')}</button>
         </div>
       </div>
     </article>
   );
-};
+});
 
 export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperienceProps> = ({
-  language, currency, city, categories, activeCategory, items, searchQuery, onSearchChange,
+  language, currency: currencyProp, city, categories, activeCategory, items, searchQuery, onSearchChange,
   segment, onSegmentChange, sortBy, onSortChange, cartCount, onOpenCart, onOpenCategory, onBackToAll,
   onInspect, onAddToCart, onBookService, onSaveWish, compareIds, onToggleCompare, comparedItems,
   showComparePanel, onToggleComparePanel, getItemGallery, isDemoCatalog,
 }) => {
   const isEn = language === 'en';
-  const visibleItems = activeCategory
-    ? items.filter((item) => activeCategory.matchCategories.includes(item.category))
-    : items;
+  // A stale/hand-edited currency code falls back instead of labelling
+  // converted EGP amounts with a code they are not in.
+  const currency: CurrencyCode = isSupportedCurrencyCode(currencyProp)
+    ? currencyProp.trim().toUpperCase() as CurrencyCode : 'EGP';
+  const { profile: agentProfile, motionEnabled } = useNekbaarAgentProfile();
+  const safeCartCount = Number.isFinite(cartCount) ? Math.max(0, Math.floor(cartCount)) : 0;
+  const dedupedItems = useMemo(() => {
+    const seen = new Set<number>();
+    return items.filter((item) => !seen.has(item.id) && seen.add(item.id));
+  }, [items]);
+  const visibleItems = useMemo(() => activeCategory
+    ? dedupedItems.filter((item) => activeCategory.matchCategories.includes(item.category))
+    : dedupedItems, [dedupedItems, activeCategory]);
   // These tags only choose which listings fill the rail; in the preview
   // catalog the rail is labelled as examples, never as bestsellers,
   // favourites, or recommendations.
-  const featured = visibleItems.filter((item) => ['bestseller', 'deal', 'recommended'].includes(item.collectionTag || '')).slice(0, 8);
+  const featured = useMemo(() => visibleItems.filter((item) => ['bestseller', 'deal', 'recommended'].includes(item.collectionTag || '')).slice(0, 8), [visibleItems]);
   // Marketplace merchandising: show a curated rail only on the unfiltered storefront,
   // then keep those same listings out of the main grid to avoid repetitive cards.
   const showFeatured = !activeCategory && segment === 'all' && !searchQuery.trim() && featured.length > 0;
-  const featuredItems = showFeatured ? featured.slice(0, 4) : [];
-  const featuredIds = new Set(featuredItems.map((item) => item.id));
-  const gridItems = showFeatured ? visibleItems.filter((item) => !featuredIds.has(item.id)) : visibleItems;
-  const categoryCount = (category: MarketplaceCategory) => items.filter((item) => category.matchCategories.includes(item.category)).length;
+  const featuredItems = useMemo(() => showFeatured ? featured.slice(0, 4) : [], [showFeatured, featured]);
+  const featuredIds = useMemo(() => new Set(featuredItems.map((item) => item.id)), [featuredItems]);
+  const gridItems = useMemo(() => showFeatured ? visibleItems.filter((item) => !featuredIds.has(item.id)) : visibleItems, [showFeatured, visibleItems, featuredIds]);
+  const categoryCounts = useMemo(() => {
+    const byItemCategory = new Map<string, number>();
+    dedupedItems.forEach((item) => byItemCategory.set(item.category, (byItemCategory.get(item.category) || 0) + 1));
+    return new Map(categories.map((category) => [
+      category.id,
+      [...new Set(category.matchCategories)].reduce((sum, match) => sum + (byItemCategory.get(match) || 0), 0),
+    ]));
+  }, [categories, dedupedItems]);
+  const compareIdSet = useMemo(() => new Set(compareIds), [compareIds]);
+  const categoryImageByItemCategory = useMemo(() => {
+    const map = new Map<string, string>();
+    categories.forEach((category) => category.matchCategories.forEach((match) => {
+      if (!map.has(match) && /^https:\/\//i.test(category.imageUrl || '')) map.set(match, category.imageUrl);
+    }));
+    return map;
+  }, [categories]);
+  const categoryCount = (category: MarketplaceCategory) => categoryCounts.get(category.id) || 0;
   const [reorderEntries, setReorderEntries] = useState<ReorderEntry[]>(readReorderEntries);
+  // Mirror for synchronous read-modify-write: rapid adds/clear must build on
+  // the latest list, and storage writes stay out of state updaters.
+  const reorderEntriesRef = useRef(reorderEntries);
+  // Another tab adding/clearing remembered items must not be overwritten
+  // by this tab's stale copy on its next add.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== REORDER_STORAGE_KEY) return;
+      const next = readReorderEntries();
+      reorderEntriesRef.current = next;
+      setReorderEntries(next);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+  const reorderAllLockRef = useRef(0);
+  const lastAddRef = useRef(new Map<number, number>());
+  const lastWishRef = useRef(new Map<number, number>());
   const [showAllCategories, setShowAllCategories] = useState(false);
+  // Grid page size: never silently cap — the count line says how many of
+  // the total are on screen and "show more" reveals the next page. Sixteen
+  // cards at a time keeps images/DOM light on family phones.
+  const GRID_PAGE_SIZE = 16;
+  // Keyed by the active filter set: a search/segment/sort/category change
+  // collapses to one page in the same render, never flashing the expanded
+  // grid for a frame before an effect resets it.
+  const gridFilterKey = `${searchQuery}\u0000${segment}\u0000${sortBy}\u0000${activeCategory?.id || ''}`;
+  const [gridPage, setGridPage] = useState<{ key: string; count: number }>({ key: gridFilterKey, count: GRID_PAGE_SIZE });
+  if (gridPage.key !== gridFilterKey) setGridPage({ key: gridFilterKey, count: GRID_PAGE_SIZE });
+  const visibleGridCount = gridPage.key === gridFilterKey ? gridPage.count : GRID_PAGE_SIZE;
+  const setVisibleGridCount = (count: number) => setGridPage({ key: gridFilterKey, count });
   const [reorderFeedback, setReorderFeedback] = useState('');
   const [reorderFeedbackKey, setReorderFeedbackKey] = useState(0);
   const [reorderAddedId, setReorderAddedId] = useState<number | null>(null);
+  const [addCelebrationKey, setAddCelebrationKey] = useState(0);
+  const addCelebrationTimer = useRef<number | null>(null);
   const reorderAddedTimer = useRef<number | null>(null);
   const reorderFeedbackTimer = useRef<number | null>(null);
-  useEffect(() => () => { if (reorderFeedbackTimer.current) window.clearTimeout(reorderFeedbackTimer.current); if (reorderAddedTimer.current) window.clearTimeout(reorderAddedTimer.current); }, []);
+  const storeSectionRef = useRef<HTMLElement | null>(null);
+  const storeSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const storeHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const dailyNeedsHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const resultsCountRef = useRef<HTMLParagraphElement | null>(null);
+  const compareHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => () => { if (reorderFeedbackTimer.current) window.clearTimeout(reorderFeedbackTimer.current); if (reorderAddedTimer.current) window.clearTimeout(reorderAddedTimer.current); if (addCelebrationTimer.current) window.clearTimeout(addCelebrationTimer.current); }, []);
+  const previousCategoryIdRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const previous = previousCategoryIdRef.current;
+    const next = activeCategory?.id ?? null;
+    previousCategoryIdRef.current = next;
+    if (previous === undefined || previous === next) return;
+    const timer = window.setTimeout(() => {
+      if (document.activeElement === document.body) storeHeadingRef.current?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [activeCategory?.id]);
 
   const showReorderFeedback = (message: string) => {
     setReorderFeedback(message);
@@ -266,12 +418,12 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
 
   const rememberAddedItems = (addedItems: CommercialCatalogItem[]) => {
     const now = Date.now();
-    setReorderEntries((previous) => {
-      const next = [...previous];
+    {
+      const next = [...reorderEntriesRef.current];
       addedItems.forEach((item) => {
         const existingIndex = next.findIndex((entry) => entry.id === item.id);
         if (existingIndex >= 0) {
-          next[existingIndex] = { ...next[existingIndex], count: next[existingIndex].count + 1, lastAddedAt: now };
+          next[existingIndex] = { ...next[existingIndex], count: Math.min(99, next[existingIndex].count + 1), lastAddedAt: now };
         } else {
           next.unshift({ id: item.id, count: 1, lastAddedAt: now });
         }
@@ -279,26 +431,46 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
       const trimmed = next
         .sort((a, b) => b.count - a.count || b.lastAddedAt - a.lastAddedAt)
         .slice(0, 12);
+      reorderEntriesRef.current = trimmed;
       writeReorderEntries(trimmed);
-      return trimmed;
-    });
+      setReorderEntries(trimmed);
+    }
   };
 
-  const handleAddToCart = (item: CommercialCatalogItem) => {
+  const celebrateAdd = () => {
+    setAddCelebrationKey((key) => key + 1);
+    if (addCelebrationTimer.current) window.clearTimeout(addCelebrationTimer.current);
+    addCelebrationTimer.current = window.setTimeout(() => setAddCelebrationKey(0), 2400);
+  };
+
+  const handleAddToCart = (item: CommercialCatalogItem): boolean => {
+    const now = Date.now();
+    if (now - (lastAddRef.current.get(item.id) || 0) < 600) return false;
+    lastAddRef.current.set(item.id, now);
     onAddToCart(item);
     rememberAddedItems([item]);
+    celebrateAdd();
+    return true;
   };
 
   const handleReorderAll = (list: CommercialCatalogItem[]) => {
+    // One tap, one batch: an accidental double tap must not double every line.
+    const now = Date.now();
+    if (now - reorderAllLockRef.current < 900) return;
+    reorderAllLockRef.current = now;
+    list.forEach((item) => lastAddRef.current.set(item.id, now));
     list.forEach((item) => onAddToCart(item));
     rememberAddedItems(list);
-    showReorderFeedback(isEn ? 'Added ✓' : 'اتضاف ✓');
+    celebrateAdd();
   };
 
   const clearReorderList = () => {
+    reorderEntriesRef.current = [];
     setReorderEntries([]);
     writeReorderEntries([]);
     showReorderFeedback(isEn ? 'List cleared' : 'مسحنا القائمة');
+    // The clear button unmounts with the remembered list: keep focus in place.
+    window.setTimeout(() => (dailyNeedsHeadingRef.current || storeHeadingRef.current)?.focus({ preventScroll: true }), 0);
   };
 
   // Daily needs rail: only on the unfiltered storefront, where `items` is the
@@ -337,9 +509,39 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
     { id: 'offer' as const, ar: isDemoCatalog ? 'أمثلة العروض' : 'العروض', en: isDemoCatalog ? 'Example offers' : 'Offers' },
   ];
 
+  // Stable card callbacks (latest props via ref) so memoized cards skip
+  // re-renders while typing/filtering.
+  const cardHandlersRef = useRef({ onInspect, onBookService, onSaveWish, onToggleCompare, handleAddToCart });
+  cardHandlersRef.current = { onInspect, onBookService, onSaveWish, onToggleCompare, handleAddToCart };
+  const stableInspect = useCallback((item: CommercialCatalogItem) => cardHandlersRef.current.onInspect(item), []);
+  const stableAction = useCallback((item: CommercialCatalogItem) => {
+    if (item.kind === 'service') { cardHandlersRef.current.onBookService(item); return true; }
+    return cardHandlersRef.current.handleAddToCart(item);
+  }, []);
+  const stableSaveWish = useCallback((item: CommercialCatalogItem) => {
+    const now = Date.now();
+    if (now - (lastWishRef.current.get(item.id) || 0) < 600) return;
+    lastWishRef.current.set(item.id, now);
+    cardHandlersRef.current.onSaveWish(item);
+  }, []);
+  const stableToggleCompare = useCallback((item: CommercialCatalogItem) => cardHandlersRef.current.onToggleCompare(item), []);
+  // Gallery lookup cached per item object: the same listing appears in
+  // daily-needs, featured and grid, and re-renders on every keystroke.
+  const itemImageCacheRef = useRef(new WeakMap<CommercialCatalogItem, { demo: boolean; gallery: string[] | undefined; ownImage: string | undefined; categoryImage: string; image: string }>());
   const getItemImage = (item: CommercialCatalogItem) => {
-    const category = categories.find((entry) => entry.matchCategories.includes(item.category));
-    return getItemGallery(item)[0] || item.imageUrl || category?.imageUrl || '';
+    const categoryImage = isDemoCatalog ? categoryImageByItemCategory.get(item.category) || '' : '';
+    const cached = itemImageCacheRef.current.get(item);
+    if (cached && cached.demo === isDemoCatalog && cached.gallery === item.galleryImages
+      && cached.ownImage === item.imageUrl && cached.categoryImage === categoryImage) return cached.image;
+    const galleryImage = getItemGallery(item).find((url) => /^https:\/\//i.test(url || ''));
+    // A category stock photo is only an illustrative stand-in in the
+    // preview catalog; a real listing without its own image shows the
+    // neutral placeholder, never a photo of something else.
+    const image = galleryImage
+      || (item.imageUrl && /^https:\/\//i.test(item.imageUrl) ? item.imageUrl : '')
+      || categoryImage;
+    itemImageCacheRef.current.set(item, { demo: isDemoCatalog, gallery: item.galleryImages, ownImage: item.imageUrl, categoryImage, image });
+    return image;
   };
 
   const renderCard = (item: CommercialCatalogItem) => {
@@ -350,12 +552,13 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
       currency={currency}
       language={language}
       image={image}
-      isCompared={compareIds.includes(item.id)}
+      isCompared={compareIdSet.has(item.id)}
       isDemoCatalog={isDemoCatalog}
-      onInspect={() => onInspect(item)}
-      onAction={() => item.kind === 'service' ? onBookService(item) : handleAddToCart(item)}
-      onSaveWish={() => onSaveWish(item)}
-      onToggleCompare={() => onToggleCompare(item)}
+      motionEnabled={motionEnabled}
+      onInspect={stableInspect}
+      onAction={stableAction}
+      onSaveWish={stableSaveWish}
+      onToggleCompare={stableToggleCompare}
     />;
   };
 
@@ -363,7 +566,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
     ? {
         icon: '⌕',
         title: isEn ? 'Nothing matches that search' : 'ملقيناش حاجة بالاسم ده',
-        body: isEn ? 'Try a shorter word, or clear the search and see everything.' : 'جرّب كلمة أقصر، أو امسح البحث وشوف الكل.',
+        body: isEn ? 'No worries — try a shorter word and we will find it together, or clear the search and see everything.' : 'ولا يهمك! جرّب كلمة أقصر وهنلاقيها سوا، أو امسح البحث وشوف الكل.',
         action: isEn ? 'Clear search' : 'امسح البحث',
         onAction: () => onSearchChange(''),
       }
@@ -404,34 +607,34 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             };
 
   return (
-    <section data-testid="nekbaar-marketplace-v2" aria-label={isEn ? 'Nekbaar family marketplace' : 'متجر نكبر للأسرة والطفل'} className="nekbaar-store space-y-8 pb-6">
+    <section ref={storeSectionRef} data-testid="nekbaar-marketplace-v2" aria-label={isEn ? 'Nekbaar family marketplace' : 'متجر نكبر للأسرة والطفل'} className={'nekbaar-store space-y-8 pb-6' + (motionEnabled ? '' : ' nekbaar-motion-off')}>
       <style>{MARKETPLACE_MOTION_CSS}</style>
       <header className="relative isolate overflow-hidden rounded-[26px] bg-[#102A35] text-white shadow-[0_14px_38px_rgba(15,42,53,.14)]">
-        <img src={activeCategory?.imageUrl || categories[0]?.imageUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+        {(activeCategory?.imageUrl || categories[0]?.imageUrl) && <img src={activeCategory?.imageUrl || categories[0]?.imageUrl} srcSet={responsiveSrcSet(activeCategory?.imageUrl || categories[0]?.imageUrl || '')} sizes="100vw" alt="" aria-hidden="true" width={1440} height={720} loading="eager" fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover opacity-25" />}
         <div className="absolute inset-0 bg-gradient-to-br from-[#071B25]/95 via-[#0B2630]/90 to-[#0D554F]/65" />
         <div className="absolute -end-20 -top-24 h-64 w-64 rounded-full bg-teal-300/15 blur-3xl" />
         <div className="relative grid gap-6 p-5 sm:p-8 lg:grid-cols-[1fr_280px] lg:items-center">
           <div className="min-w-0 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white">📍 {city}</span>
+              {city?.trim() && <span className="text-xs font-bold text-white/90"><span aria-hidden="true">📍</span> {city}</span>}
               {isDemoCatalog && <span className="rounded-full border border-amber-200/40 bg-amber-300/15 px-3 py-1.5 text-xs font-bold text-amber-100">{isEn ? 'Preview — illustrative items & prices' : 'معاينة — منتجات وأسعار توضيحية'}</span>}
             </div>
             {activeCategory ? (
               <div className="space-y-2">
                 <button type="button" onClick={onBackToAll} className={`inline-flex min-h-11 items-center text-[13px] font-bold text-teal-100 hover:text-white ${FOCUS_RING}`}>← {isEn ? 'All departments' : 'كل الأقسام'}</button>
-                <div><h1 className="max-w-2xl text-3xl font-black leading-tight sm:text-4xl">{isEn ? activeCategory.titleEn : activeCategory.titleAr}</h1><p className="mt-2 max-w-xl text-sm leading-7 text-white/90">{isEn ? activeCategory.subtitleEn : activeCategory.subtitleAr}</p></div>
+                <div><h1 ref={storeHeadingRef} tabIndex={-1} className="max-w-2xl text-3xl font-black leading-tight outline-none sm:text-4xl">{isEn ? activeCategory.titleEn : activeCategory.titleAr}</h1><p className="mt-2 max-w-xl text-sm leading-7 text-white/90">{isEn ? activeCategory.subtitleEn : activeCategory.subtitleAr}</p></div>
               </div>
             ) : (
-              <div><h1 className="max-w-2xl text-[2rem] font-black leading-[1.2] sm:text-[2.8rem]">{isEn ? 'A little more joy in every family day.' : 'كل يوم أحلى… باختيارات تليق بأسرتك.'}</h1><p className="mt-2 max-w-xl text-sm leading-7 text-white/90">{isEn ? 'Discover products, services and experiences for every stage of childhood.' : 'اكتشف منتجات وخدمات وتجارب ترافق طفلك في كل مرحلة.'}</p></div>
+              <div className="space-y-4"><div><h1 ref={storeHeadingRef} tabIndex={-1} className="max-w-2xl text-[2rem] font-black leading-[1.2] outline-none sm:text-[2.8rem]">{isEn ? 'A little more joy in every family day.' : 'كل يوم أحلى… باختيارات تليق بأسرتك.'}</h1><p className="mt-2 max-w-xl text-sm leading-7 text-white/90">{isEn ? 'Discover products, services and experiences for every stage of childhood.' : 'اكتشف منتجات وخدمات وتجارب ترافق طفلك في كل مرحلة.'}</p></div>{!searchQuery.trim() && addCelebrationKey === 0 && <StoreCompanion message={isEn ? 'Welcome! Take your time — I am right here with you.' : 'أهلًا بيك! اختار على مهلك، وأنا معاك خطوة بخطوة.'} />}</div>
             )}
             <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-white p-2 shadow-lg sm:flex-row">
-              <div className="flex min-w-0 flex-1 items-center gap-2 px-2"><span aria-hidden="true" className="text-xl text-slate-600">⌕</span><input data-testid="storefront-search-input" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} type="search" placeholder={isEn ? 'Search products or services' : 'ابحث عن منتج أو خدمة'} aria-label={isEn ? 'Search marketplace' : 'ابحث في المتجر'} className={`h-11 min-w-0 flex-1 rounded-lg bg-transparent px-1 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-600 ${FOCUS_RING_INSET}`} />{searchQuery && <button type="button" onClick={() => onSearchChange('')} aria-label={isEn ? 'Clear search' : 'امسح البحث'} className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 ${FOCUS_RING}`}>×</button>}</div>
-              <button type="button" onClick={onOpenCart} className={`relative min-h-11 rounded-xl bg-[#0F766E] px-5 text-[13px] font-black text-white transition-colors hover:bg-[#115E59] ${FOCUS_RING}`}>{isEn ? 'Cart' : 'سلة المشتريات'} 🛒{cartCount > 0 && <span key={cartCount} className="ms-2 inline-block nekbaar-cart-pop rounded-full bg-white px-2 py-0.5 text-xs font-extrabold text-teal-800">{cartCount}</span>}</button>
+              <div className="flex min-w-0 flex-1 items-center gap-2 px-2"><span aria-hidden="true" className="text-xl text-slate-600">⌕</span><input ref={storeSearchInputRef} data-testid="storefront-search-input" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} type="search" placeholder={isEn ? 'Search products or services' : 'ابحث عن منتج أو خدمة'} aria-label={isEn ? 'Search marketplace' : 'ابحث في المتجر'} enterKeyHint="search" autoComplete="off" spellCheck={false} maxLength={80} className={`h-11 min-w-0 flex-1 rounded-lg bg-transparent px-1 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-600 ${FOCUS_RING_INSET}`} />{searchQuery && <button type="button" onClick={() => { onSearchChange(''); window.setTimeout(() => storeSearchInputRef.current?.focus(), 0); }} aria-label={isEn ? 'Clear search' : 'امسح البحث'} className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 ${FOCUS_RING}`}>×</button>}</div>
+              <button type="button" onClick={onOpenCart} aria-label={isEn ? `Cart, ${safeCartCount} item${safeCartCount === 1 ? '' : 's'}` : `سلة المشتريات، ${formatCount(safeCartCount, language)} منتج`} className={`relative min-h-11 rounded-xl bg-[#0F766E] px-5 text-[13px] font-black text-white transition-colors hover:bg-[#115E59] ${FOCUS_RING}`}>{isEn ? 'Cart' : 'سلة المشتريات'} <span aria-hidden="true">🛒</span>{safeCartCount > 0 && <span key={safeCartCount} className="ms-2 inline-block nekbaar-cart-pop rounded-full bg-white px-2 py-0.5 text-xs font-extrabold text-teal-800">{formatCount(safeCartCount, language)}</span>}</button>
             </div>
           </div>
           <div className="hidden lg:block">
             <div className="relative overflow-hidden rounded-[22px] border border-white/15 bg-white/10 p-2.5 backdrop-blur-sm">
-              <img src={activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl} alt="" className="h-[220px] w-full rounded-[16px] object-cover" />
+              {(activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl) && <img src={activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl} srcSet={responsiveSrcSet(activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl || '')} sizes="280px" alt="" aria-hidden="true" width={560} height={440} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-[220px] w-full rounded-[16px] object-cover" />}
             </div>
           </div>
         </div>
@@ -441,15 +644,15 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         <section data-testid="marketplace-daily-needs" className="space-y-3 rounded-[22px] border border-slate-200/90 bg-white p-4 sm:p-5 shadow-[0_3px_14px_rgba(15,23,42,.045)] dark:border-slate-700/70 dark:bg-[#142430]" aria-label={isEn ? 'Reorder and recurring needs' : 'إعادة الطلب والاحتياجات المتكررة'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">{hasReorder ? (isEn ? 'Add it again in one tap' : 'أضفه تاني بضغطة واحدة') : isDemoCatalog ? (isEn ? 'Everyday-needs examples' : 'أمثلة لاحتياجات يومية') : (isEn ? 'Needs that come back every day' : 'حاجات بتحتاجها على طول')}</h2>
-              <p className="mt-1 max-w-xl text-[13px] leading-6 text-slate-700 dark:text-slate-200">
+              <h2 ref={dailyNeedsHeadingRef} tabIndex={-1} className="text-lg font-black text-slate-900 outline-none dark:text-white">{hasReorder ? (isEn ? 'Add it again in one tap' : 'أضفه تاني بضغطة واحدة') : isDemoCatalog ? (isEn ? 'Everyday-needs examples' : 'أمثلة لاحتياجات يومية') : (isEn ? 'Needs that come back every day' : 'حاجات بتحتاجها على طول')}</h2>
+              <p className="mt-1.5 max-w-xl text-[13px] font-semibold leading-6 text-slate-700 dark:text-slate-200">
                 {hasReorder
-                  ? (isDemoCatalog
-                    ? (isEn ? 'Demo: items you added on this device — not past orders.' : 'تجريبي: حاجات ضفتها على الجهاز ده — مش طلبات سابقة.')
-                    : (isEn ? 'Items you added to the cart before on this device.' : 'حاجات ضفتها للسلة قبل كده على الجهاز ده.'))
-                  : (isDemoCatalog
-                    ? (isEn ? 'Suggestions from the demo catalog — not past orders.' : 'اقتراحات من الكتالوج التجريبي — مش طلبات سابقة.')
-                    : (isEn ? 'Daily care and nutrition picks from the current catalog.' : 'اختيارات عناية وتغذية يومية من الكتالوج الحالي.'))}
+                    ? (isDemoCatalog
+                      ? (isEn ? 'Demo: items you added on this device — not past orders.' : 'تجريبي: حاجات ضفتها على الجهاز ده — مش طلبات سابقة.')
+                      : (isEn ? 'Items you added to the cart before on this device.' : 'حاجات ضفتها للسلة قبل كده على الجهاز ده.'))
+                    : (isDemoCatalog
+                      ? (isEn ? 'Suggestions from the demo catalog — not past orders.' : 'اقتراحات من الكتالوج التجريبي — مش طلبات سابقة.')
+                      : (isEn ? 'Daily care and nutrition picks from the current catalog.' : 'اختيارات عناية وتغذية يومية من الكتالوج الحالي.'))}
               </p>
             </div>
             {hasReorder && (
@@ -459,28 +662,30 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
               </div>
             )}
           </div>
+          {hasReorder && reorderEntries.length > dailyNeedsItems.length && <p className="text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200">{isEn ? `Showing ${dailyNeedsItems.length} of ${reorderEntries.length} remembered items — “Add all” adds the ones shown.` : `بنعرض ${formatCount(dailyNeedsItems.length, language)} من ${formatCount(reorderEntries.length, language)} حاجة فاكرينها — «أضف الكل» بيضيف اللي ظاهرين بس.`}</p>}
           <div className="grid gap-2 sm:grid-cols-2">
             {dailyNeedsItems.map(({ item, addedCount }) => {
               const image = getItemImage(item);
               return (
                 <div key={item.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-700/60 dark:bg-slate-800/40">
-                  <button type="button" onClick={() => onInspect(item)} aria-label={isEn ? `View ${item.nameEn}` : `عرض ${item.name}`} className={`group flex min-h-11 min-w-[180px] flex-1 items-center gap-3 rounded-xl text-start ${FOCUS_RING}`}>
+                  <button type="button" onClick={() => onInspect(item)} aria-label={isEn ? `Details for ${item.nameEn}` : `تفاصيل ${item.name}`} className={`group flex min-h-11 min-w-[180px] flex-1 items-center gap-3 rounded-xl text-start ${FOCUS_RING}`}>
                     {image
-                      ? <img src={image} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover transition-transform duration-200 motion-safe:group-hover:scale-105" />
+                      ? <img src={image} srcSet={responsiveSrcSet(image)} sizes="48px" alt="" aria-hidden="true" width={48} height={48} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-xl object-cover transition-transform duration-200 motion-safe:group-hover:scale-105" />
                       : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-2xl dark:bg-[#142430]" aria-hidden="true">{item.emoji || '🧸'}</span>}
                     <span className="min-w-0">
                       <span className="line-clamp-2 text-[13px] font-extrabold leading-5 text-slate-900 dark:text-white">{isEn ? item.nameEn : item.name}</span>
                       <span className="mt-0.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                        {formatCurrency(convertCatalogPrice(item.priceEGP, item.priceSAR, currency), currency, language)}
+                        {formatSafeCatalogPrice(item, currency, language)}
+                        {cleanVariants(item)[0] ? ` · ${isEn ? 'Size / option' : 'المقاس / الاختيار'}: ${cleanVariants(item)[0]}${cleanVariants(item).length > 1 ? ` (+${formatCount(cleanVariants(item).length - 1, language)})` : ''}` : ''}
                         {addedCount > 1
-                          ? ` · ${isEn ? `added ${addedCount} times` : `ضفته ${addedCount} مرات`}`
+                          ? ` · ${isEn ? `added ${addedCount} times` : `ضفته ${formatCount(addedCount, language)} مرات`}`
                           : addedCount === 1
                             ? ` · ${isEn ? 'added before' : 'ضفته قبل كده'}`
                             : ''}
                       </span>
                     </span>
                   </button>
-                  <button type="button" onClick={() => { handleAddToCart(item); setReorderAddedId(item.id); if (reorderAddedTimer.current) window.clearTimeout(reorderAddedTimer.current); reorderAddedTimer.current = window.setTimeout(() => setReorderAddedId(null), 1600); showReorderFeedback(isEn ? 'Added ✓' : 'اتضاف ✓'); }} aria-label={hasReorder ? (isEn ? `Add ${item.nameEn} again` : `أضف ${item.name} تاني`) : (isEn ? `Add ${item.nameEn} to cart` : `أضف ${item.name} للسلة`)} className={`min-h-11 shrink-0 rounded-xl px-4 text-xs font-extrabold text-white transition hover:bg-[#115E59] active:scale-[.97] max-[420px]:w-full ${FOCUS_RING} ${reorderAddedId === item.id ? 'nekbaar-add-pulse bg-emerald-700' : 'bg-[#0F766E]'}`}>
+                  <button type="button" onClick={() => { if (!handleAddToCart(item)) return; setReorderAddedId(item.id); if (reorderAddedTimer.current) window.clearTimeout(reorderAddedTimer.current); reorderAddedTimer.current = window.setTimeout(() => setReorderAddedId(null), 1600); }} aria-label={(hasReorder ? (isEn ? `Add ${item.nameEn} again` : `أضف ${item.name} تاني`) : (isEn ? `Add ${item.nameEn} to cart` : `أضف ${item.name} للسلة`)) + (cleanVariants(item)[0] ? (isEn ? `, size/option ${cleanVariants(item)[0]}` : `، مقاس/اختيار ${cleanVariants(item)[0]}`) : '')} className={`min-h-11 shrink-0 rounded-xl px-4 text-xs font-extrabold text-white transition hover:bg-[#115E59] active:scale-[.97] max-[420px]:w-full ${FOCUS_RING} ${reorderAddedId === item.id ? (motionEnabled ? 'nekbaar-add-pulse ' : '') + 'bg-emerald-700' : 'bg-[#0F766E]'}`}>
                     {reorderAddedId === item.id ? (isEn ? 'Added ✓' : 'اتضاف ✓') : hasReorder ? (isEn ? 'Add again' : 'أضف تاني') : (isEn ? 'Add to cart' : 'أضف للسلة')}
                   </button>
                 </div>
@@ -491,22 +696,24 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         </section>
       )}
 
+      {reorderFeedback && !(showDailyNeeds && dailyNeedsItems.length > 0) && <p key={reorderFeedbackKey} role="status" className="nekbaar-feedback-in text-[13px] font-extrabold text-teal-800 dark:text-teal-200">{reorderFeedback}</p>}
+
       {!activeCategory && (
         <section className="space-y-3">
           <h2 className="text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Shop by need' : 'تسوّق حسب احتياجك'}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {(showAllCategories ? categories : categories.slice(0, 8)).map((category) => {
               const count = categoryCount(category);
-              return <button key={category.id} type="button" onClick={() => onOpenCategory(category.id)} className={`group relative min-h-[112px] overflow-hidden rounded-[18px] bg-slate-900 text-start shadow-sm transition-shadow duration-200 hover:shadow-lg sm:min-h-[128px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white`}>
-                <img src={category.imageUrl} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-300 motion-safe:group-hover:scale-[1.03]" />
+              return <button key={category.id} type="button" onClick={() => onOpenCategory(category.id)} aria-label={isEn ? `${category.badgeEn.replace(/^[^\p{L}\p{N}]+\s*/u, '')}, ${count} ${isDemoCatalog ? 'examples' : 'items'}` : `${category.badgeAr.replace(/^[^\p{L}\p{N}]+\s*/u, '')}، ${formatCount(count, language)} ${isDemoCatalog ? 'أمثلة' : 'اختيارات'}`} className={`group relative min-h-[112px] overflow-hidden rounded-[18px] bg-slate-900 text-start shadow-sm transition-shadow duration-200 hover:shadow-lg sm:min-h-[128px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white`}>
+                {category.imageUrl && <img src={category.imageUrl} srcSet={responsiveSrcSet(category.imageUrl)} sizes="(max-width: 640px) 46vw, 320px" alt="" aria-hidden="true" width={640} height={400} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-300 motion-safe:group-hover:scale-[1.03]" />}
                 <span className="absolute inset-0 bg-gradient-to-t from-[#07131B]/95 via-[#07131B]/40 to-transparent" />
-                <span className="relative flex h-full min-h-[112px] flex-col justify-end p-3.5 sm:min-h-[128px]"><span className="block text-sm font-black leading-6 text-white">{isEn ? category.badgeEn : category.badgeAr}</span><span className="mt-0.5 block text-xs font-semibold text-white">{count} {isDemoCatalog ? (isEn ? (count === 1 ? 'example' : 'examples') : count === 1 ? 'مثال' : 'أمثلة') : (isEn ? 'items' : count === 1 ? 'اختيار' : 'اختيارات')}</span></span>
+                <span className="relative flex h-full min-h-[112px] flex-col justify-end p-3.5 sm:min-h-[128px]"><span className="block text-sm font-black leading-6 text-white">{isEn ? category.badgeEn : category.badgeAr}</span><span className="mt-0.5 block text-xs font-semibold text-white">{formatCount(count, language)} {isDemoCatalog ? (isEn ? (count === 1 ? 'example' : 'examples') : count === 1 ? 'مثال' : 'أمثلة') : (isEn ? 'items' : count === 1 ? 'اختيار' : 'اختيارات')}</span></span>
               </button>;
             })}
           </div>
           {categories.length > 8 && (
             <button type="button" aria-expanded={showAllCategories} onClick={() => setShowAllCategories((value) => !value)} className={`min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 text-[13px] font-extrabold text-teal-800 transition hover:border-teal-500 dark:border-slate-600 dark:bg-[#142430] dark:text-teal-200 ${FOCUS_RING}`}>
-              {showAllCategories ? (isEn ? 'Show fewer departments' : 'أقسام أقل') : (isEn ? `Show all ${categories.length} departments` : `شوف كل الأقسام (${categories.length})`)}
+              {showAllCategories ? (isEn ? 'Show fewer departments' : 'أقسام أقل') : (isEn ? `Show all ${categories.length} departments` : `شوف كل الأقسام (${formatCount(categories.length, language)})`)}
             </button>
           )}
         </section>
@@ -524,7 +731,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         <div className="space-y-3">
           <h2 className="text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Browse the marketplace' : 'كل المنتجات والخدمات'}</h2>
           <div className="flex flex-col gap-3">
-            <div className="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-full bg-slate-100 p-1 dark:bg-slate-800">
+            <div role="group" aria-label={isEn ? 'Show products, services or offers' : 'اعرض المنتجات أو الخدمات أو العروض'} className="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-full bg-slate-100 p-1 dark:bg-slate-800">
               {segments.map((tab) => <button key={tab.id} type="button" onClick={() => onSegmentChange(tab.id)} aria-pressed={segment === tab.id} className={'min-h-11 rounded-full px-4 text-[13px] font-extrabold transition-colors  ' + FOCUS_RING + ' ' + (segment === tab.id ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white')}>{isEn ? tab.en : tab.ar}</button>)}
             </div>
             <div className="flex flex-col gap-1.5">
@@ -540,22 +747,30 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             </div>
           </div>
         </div>
-        <p className="border-b border-slate-200 pb-2 text-[13px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">{gridItems.length + featuredItems.length} {isEn ? 'results' : gridItems.length + featuredItems.length === 1 ? 'نتيجة' : 'نتائج'}</p>
-        {gridItems.length + featuredItems.length > 0 ? (gridItems.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">{gridItems.slice(0, 32).map(renderCard)}</div> : null) : <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center dark:border-slate-600 dark:bg-[#142430]"><span aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-teal-50 text-2xl text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">{emptyState.icon}</span><h3 className="mt-4 text-lg font-black text-slate-900 dark:text-white">{emptyState.title}</h3><p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-slate-700 dark:text-slate-200">{emptyState.body}</p><button type="button" onClick={emptyState.onAction} className={`mt-5 min-h-11 rounded-xl bg-[#0F766E] px-7 text-sm font-extrabold text-white transition hover:bg-[#115E59] active:scale-[.97] ${FOCUS_RING}`}>{emptyState.action}</button></div>}
+        <p ref={resultsCountRef} tabIndex={-1} aria-live="polite" className="border-b border-slate-200 pb-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] text-[13px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">{isEn ? `Showing ${featuredItems.length + Math.min(visibleGridCount, gridItems.length)} of ${gridItems.length + featuredItems.length} results` : `بنعرض ${formatCount(featuredItems.length + Math.min(visibleGridCount, gridItems.length), language)} من ${formatCount(gridItems.length + featuredItems.length, language)} نتيجة`}</p>
+        {gridItems.length + featuredItems.length > 0 ? (gridItems.length > 0 ? <><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">{gridItems.slice(0, visibleGridCount).map(renderCard)}</div>{gridItems.length > visibleGridCount && <button type="button" onClick={() => { const next = visibleGridCount + GRID_PAGE_SIZE; setVisibleGridCount(next); if (next >= gridItems.length) window.setTimeout(() => resultsCountRef.current?.focus({ preventScroll: true }), 0); }} aria-label={isEn ? `Show ${Math.min(GRID_PAGE_SIZE, gridItems.length - visibleGridCount)} more results, ${gridItems.length - visibleGridCount} remaining` : `شوف ${formatCount(Math.min(GRID_PAGE_SIZE, gridItems.length - visibleGridCount), language)} نتيجة كمان، فاضل ${formatCount(gridItems.length - visibleGridCount, language)}`} className={`min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 text-[13px] font-extrabold text-teal-800 transition hover:border-teal-500 dark:border-slate-600 dark:bg-[#142430] dark:text-teal-200 ${FOCUS_RING}`}>{isEn ? `Show more (${gridItems.length - visibleGridCount} remaining)` : `شوف المزيد (فاضل ${formatCount(gridItems.length - visibleGridCount, language)})`}</button>}</> : null) : <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center dark:border-slate-600 dark:bg-[#142430]">{searchQuery.trim() ? <div className="mx-auto max-w-md text-start"><NekbaarAgentMoment kind="empty" variant="inline" size={56} language={isEn ? 'en' : 'ar'} profile={agentProfile} motionEnabled={motionEnabled} message={emptyState.title} detail={emptyState.body} /></div> : <><span aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-teal-50 text-2xl text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">{emptyState.icon}</span><h3 className="mt-4 text-lg font-black text-slate-900 dark:text-white">{emptyState.title}</h3><p className="mx-auto mt-2 max-w-sm text-sm leading-7 text-slate-700 dark:text-slate-200">{emptyState.body}</p></>}<button type="button" onClick={() => { emptyState.onAction(); window.setTimeout(() => (searchQuery.trim() ? storeSearchInputRef.current : resultsCountRef.current)?.focus({ preventScroll: true }), 0); }} className={`mt-5 min-h-11 rounded-xl bg-[#0F766E] px-7 text-sm font-extrabold text-white transition hover:bg-[#115E59] active:scale-[.97] ${FOCUS_RING}`}>{emptyState.action}</button></div>}
       </section>
 
 
       {showComparePanel && (
         <section data-testid="marketplace-compare-tray" className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-base font-black text-slate-900 dark:text-white">{isEn ? 'Compare selected items' : 'مقارنة اختياراتك'}</h3><p className="mt-0.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200">{isEn ? 'Choose up to three items' : 'اختار لحد ٣ منتجات للمقارنة'}</p></div>
-            <button type="button" onClick={onToggleComparePanel} className={`min-h-11 rounded-lg border border-teal-300 px-3 text-[13px] font-bold text-teal-900 dark:border-teal-700 dark:text-teal-100 ${FOCUS_RING}`}>{isEn ? 'Hide' : 'إخفاء'}</button>
+            <div><h3 ref={compareHeadingRef} tabIndex={-1} className="text-base font-black text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] dark:text-white">{isEn ? 'Compare selected items' : 'مقارنة اختياراتك'}</h3><p className="mt-0.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200">{isEn ? 'Choose up to three items' : 'اختار لحد ٣ منتجات للمقارنة'}</p></div>
+            <button type="button" onClick={() => { onToggleComparePanel(); window.setTimeout(() => { const target = storeSectionRef.current?.querySelector<HTMLElement>('button[aria-label^="Compare"], button[aria-label^="In compare"], button[aria-label^="قارن"], button[aria-label^="في المقارنة"]') || resultsCountRef.current; target?.focus({ preventScroll: true }); }, 0); }} className={`min-h-11 rounded-lg border border-teal-300 px-3 text-[13px] font-bold text-teal-900 dark:border-teal-700 dark:text-teal-100 ${FOCUS_RING}`}>{isEn ? 'Hide' : 'إخفاء'}</button>
           </div>
-          {comparedItems.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{comparedItems.map((item) => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-white p-2 dark:bg-[#142430]"><span className="min-w-0 flex-1 break-words text-[13px] font-bold leading-5 text-slate-800 dark:text-slate-100">{isEn ? item.nameEn : item.name}</span><span className="shrink-0 text-[13px] font-black text-teal-800 dark:text-teal-200">{formatCurrency(convertCatalogPrice(item.priceEGP, item.priceSAR, currency), currency, language)}</span><button type="button" onClick={() => onToggleCompare(item)} aria-label={isEn ? `Remove ${item.nameEn} from comparison` : `إزالة ${item.name} من المقارنة`} className={`min-h-11 min-w-11 rounded-lg text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700 ${FOCUS_RING}`}>×</button></div>)}</div> : <p className="mt-3 text-[13px] leading-6 text-slate-700 dark:text-slate-200">{isEn ? 'Tap Compare on any product and it will show up here.' : 'دوس «قارن» على أي منتج وهيظهر هنا.'}</p>}
+          {comparedItems.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{comparedItems.slice(0, 3).map((item) => <div key={item.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-white p-2 dark:bg-[#142430]"><span className="min-w-0 flex-1 break-words text-[13px] font-bold leading-5 text-slate-800 dark:text-slate-100">{isEn ? item.nameEn : item.name}{cleanVariants(item)[0] ? <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300">{isEn ? 'Size / option' : 'المقاس / الاختيار'}: {cleanVariants(item)[0]}{cleanVariants(item).length > 1 ? ` (+${formatCount(cleanVariants(item).length - 1, language)})` : ''}</span> : null}</span><span className="min-w-0 break-words text-[13px] font-black tabular-nums text-teal-800 dark:text-teal-200">{formatSafeCatalogPrice(item, currency, language)}</span><button type="button" onClick={() => { onToggleCompare(item); window.setTimeout(() => { if (document.activeElement === document.body) compareHeadingRef.current?.focus({ preventScroll: true }); }, 0); }} aria-label={isEn ? `Remove ${item.nameEn} from comparison` : `إزالة ${item.name} من المقارنة`} className={`min-h-11 min-w-11 rounded-lg text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700 ${FOCUS_RING}`}>×</button></div>)}</div> : <p className="mt-3 text-[13px] leading-6 text-slate-700 dark:text-slate-200">{isEn ? 'Tap Compare on any product and it will show up here.' : 'دوس «قارن» على أي منتج وهيظهر هنا.'}</p>}
         </section>
       )}
 
-      {isDemoCatalog && <p className="rounded-xl border border-dashed border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">🧪 {isEn ? 'Preview only: items, imagery and prices are illustrative — no real payment, delivery, or booking here.' : 'معاينة فقط: المنتجات والصور والأسعار توضيحية، ومفيش دفع أو توصيل أو حجز فعلي هنا.'}</p>}
+      {addCelebrationKey > 0 && gridItems.length + featuredItems.length > 0 && (
+        <div key={addCelebrationKey} role="status" aria-live="polite" className={'nekbaar-feedback-in pointer-events-none fixed bottom-24 end-5 sm:bottom-5 z-40 max-w-[calc(100vw-2.5rem)] rounded-3xl border bg-white/95 p-3 shadow-[0_16px_40px_rgba(15,42,53,.22)] backdrop-blur-sm dark:bg-[#142430]/95 ' + (agentProfile === 'mother' ? 'border-[#e86a3d]/40 dark:border-[#e86a3d]/40' : 'border-teal-100 dark:border-teal-900/60')}>
+          <NekbaarAgentMoment kind="success" variant="inline" size={48} announce={false} language={isEn ? 'en' : 'ar'} profile={agentProfile} motionEnabled={motionEnabled} message={isDemoCatalog
+            ? (isEn ? 'Nice one! Added to the preview cart.' : 'برافو عليك! اتضاف لسلة المعاينة.')
+            : (isEn ? 'Nice one! Added to your cart.' : 'برافو عليك! اتضاف للسلة.')} />
+        </div>
+      )}
+
+      {isDemoCatalog && <p className="rounded-xl border border-dashed border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200"><span aria-hidden="true">🧪</span> {isEn ? 'Preview only: items, imagery and prices are illustrative — no real payment, delivery, or booking here.' : 'معاينة فقط: المنتجات والصور والأسعار توضيحية، ومفيش دفع أو توصيل أو حجز فعلي هنا.'}</p>}
     </section>
   );
 };

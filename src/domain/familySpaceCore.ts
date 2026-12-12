@@ -4102,6 +4102,20 @@ export function getDefaultPermissions(isCoreParent: boolean): GranularPermission
   };
 }
 
+/**
+ * الصلاحيات الفعلية وقت العرض/الوصول: تجميد الحماية بيقنّع الصحية
+ * والصور الخاصة من غير ما يمسح القيم الأصلية المخزنة، ففك التجميد
+ * يرجّعها زي ما كانت. أي مستهلك للصلاحيات لازم يعدّي من هنا (أو يفحص
+ * التجميد بنفسه) بدل قراءة القيمة المخزنة مباشرة.
+ */
+export function getEffectivePermissions(
+  permissions: GranularPermissions,
+  disputeFreezeActive: boolean
+): GranularPermissions {
+  if (!disputeFreezeActive) return { ...permissions };
+  return { ...permissions, health: false, privatePhotos: false };
+}
+
 export function validatePhoneForCountry(
   phoneRaw: string,
   country: CountryCode
@@ -4122,12 +4136,23 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
     return base;
   }
   const input = raw as Record<string, unknown>;
+  // نص عرض من تخزين/استيراد: حد طول وتنقية أحرف تحكم/اتجاهية،
+  // زي باقي حقول التطبيع — اسم/مدينة/دعوة ما يبقوش نصًا مفتوحًا.
+  const cleanBoundedText = (value: unknown, maxLength: number): string =>
+    typeof value === 'string'
+      ? value
+          .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, maxLength)
+          .trim()
+      : '';
 
   if (input.role === 'mom' || input.role === 'dad' || input.role === 'high-contrast') {
     base.role = input.role;
   }
   if (typeof input.parentName === 'string' && input.parentName.trim()) {
-    base.parentName = input.parentName.trim().slice(0, 80);
+    base.parentName = cleanBoundedText(input.parentName, 80) || base.parentName;
   }
   if (typeof input.country === 'string' && input.country.trim()) {
     base.country = resolveCountryCode(input.country, base.country);
@@ -4135,7 +4160,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
     base.currency = getSuggestedCurrencyFromRegistry(base.country);
   }
   if (typeof input.city === 'string' && input.city.trim()) {
-    base.city = input.city.trim();
+    base.city = cleanBoundedText(input.city, 120) || base.city;
   }
   if (input.language === 'ar' || input.language === 'en') {
     base.language = input.language;
@@ -4149,20 +4174,54 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   if (typeof input.disputeFreezeActive === 'boolean') {
     base.disputeFreezeActive = input.disputeFreezeActive;
   }
-  if (input.communityState && typeof input.communityState === 'object' && !Array.isArray(input.communityState)) {
-    base.communityState = input.communityState as Record<string, unknown>;
-  }
-  if (input.chatState && typeof input.chatState === 'object' && !Array.isArray(input.chatState)) {
-    base.chatState = input.chatState as Record<string, unknown>;
-  }
+  // مرحلة ١٨: community/chat كانوا بيعدّوا كما هما بلا حد — حمولة
+  // مشتركة ملعوب فيها بمئات آلاف العقد تجمّد العرض/الحفظ، ومفاتيح
+  // تلويث prototype ما تدخلش الحالة. نسخ محدود العقد/العمق،
+  // والشرعي الصغير بيعدي زي ما هو.
+  const boundedFreeState = (value: unknown): Record<string, unknown> | undefined => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const budget = { remaining: 50_000 };
+    const clone = (entry: unknown, depth: number): unknown => {
+      if (depth > 64 || budget.remaining <= 0) return undefined;
+      budget.remaining -= 1;
+      if (Array.isArray(entry)) {
+        const out: unknown[] = [];
+        for (const item of entry) {
+          if (budget.remaining <= 0) break;
+          out.push(clone(item, depth + 1));
+        }
+        return out;
+      }
+      if (entry && typeof entry === 'object') {
+        const out: Record<string, unknown> = {};
+        for (const [key, item] of Object.entries(entry as Record<string, unknown>)) {
+          if (budget.remaining <= 0) break;
+          if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+          out[key] = clone(item, depth + 1);
+        }
+        return out;
+      }
+      return entry;
+    };
+    return clone(value, 0) as Record<string, unknown>;
+  };
+  base.communityState = boundedFreeState(input.communityState);
+  base.chatState = boundedFreeState(input.chatState);
   if (typeof input.darkMode === 'boolean') {
     base.darkMode = input.darkMode;
   }
-  if (typeof input.verifiedFamilyId === 'string' && input.verifiedFamilyId.trim()) {
-    base.verifiedFamilyId = input.verifiedFamilyId.trim();
-  }
+  // «موثّق» يعني UUID أسرة حقيقي بس: نص ملعوب فيه ما يبقاش معرف
+  // أسرة يعدي لمستهلكين بيفحصوا الوجود بس.
+  base.verifiedFamilyId =
+    typeof input.verifiedFamilyId === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      input.verifiedFamilyId.trim()
+    )
+      ? input.verifiedFamilyId.trim()
+      : null;
   if (Array.isArray(input.savedMediaIds)) {
     base.savedMediaIds = input.savedMediaIds
+      .slice(0, 2000)
       .map((id) => Number(id))
       .filter((id) => Number.isFinite(id));
   }
@@ -4173,36 +4232,76 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
 
   if (input.parentAccounts && typeof input.parentAccounts === 'object') {
     const pa = input.parentAccounts as Record<string, unknown>;
-    if (pa.mother && typeof pa.mother === 'object') {
-      const mRaw = pa.mother as Partial<ParentAccountProfile>;
-      const mCountry = mRaw.country ? resolveCountryCode(mRaw.country, base.parentAccounts.mother.country) : base.parentAccounts.mother.country;
-      base.parentAccounts.mother = {
-        ...base.parentAccounts.mother,
-        ...mRaw,
-        country: mCountry,
-        phoneCode: mRaw.phoneCode || getCountryDialCode(mCountry),
-        city: typeof mRaw.city === 'string' && mRaw.city.trim() ? mRaw.city.trim() : getDefaultCityForCountry(mCountry),
+    const cleanParentText = (value: unknown, maxLength: number) =>
+      typeof value === 'string'
+        ? value
+            .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, maxLength)
+            .trim()
+        : '';
+    const cleanTime = (value: unknown, fallback: string) =>
+      typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim())
+        ? value.trim()
+        : fallback;
+    // قائمة سماح: حقول إضافية في ملف مستورد/حالة تالفة ما تدخلش
+    // حساب ولي الأمر، والنصوص والتحقق بحدود واقعية.
+    const normalizeParent = (
+      rawValue: unknown,
+      baseProfile: ParentAccountProfile,
+      id: 'mother' | 'father'
+    ): ParentAccountProfile => {
+      if (!rawValue || typeof rawValue !== 'object' || Array.isArray(rawValue)) {
+        return baseProfile;
+      }
+      const raw = rawValue as Partial<ParentAccountProfile>;
+      const country = raw.country
+        ? resolveCountryCode(raw.country, baseProfile.country)
+        : baseProfile.country;
+      const prefs =
+        raw.notificationPrefs && typeof raw.notificationPrefs === 'object'
+          ? raw.notificationPrefs
+          : ({} as Partial<ParentNotificationPrefs>);
+      const remoteUserId = cleanParentText(raw.remoteUserId, 128);
+      return {
+        ...baseProfile,
+        id,
+        ...(remoteUserId ? { remoteUserId } : { remoteUserId: undefined }),
+        fullName: cleanParentText(raw.fullName, 120) || baseProfile.fullName,
+        relationshipRole: id === 'mother' ? 'الأم' : 'الأب',
+        country,
+        city: cleanParentText(raw.city, 120) || getDefaultCityForCountry(country),
+        phoneCode: cleanParentText(raw.phoneCode, 8) || getCountryDialCode(country),
+        phoneNumber: cleanParentText(raw.phoneNumber, 32),
+        phoneVerified: raw.phoneVerified === true,
+        email: cleanParentText(raw.email, 254),
+        emailVerified: raw.emailVerified === true,
+        onboardingCompleted: raw.onboardingCompleted === true,
+        personalNotes: cleanParentText(raw.personalNotes, 2000) || undefined,
+        survivalModeActive: raw.survivalModeActive === true,
+        preferredContextMode:
+          raw.preferredContextMode === 'morning' ||
+          raw.preferredContextMode === 'noon' ||
+          raw.preferredContextMode === 'evening' ||
+          raw.preferredContextMode === 'auto'
+            ? raw.preferredContextMode
+            : baseProfile.preferredContextMode,
         notificationPrefs: {
-          ...base.parentAccounts.mother.notificationPrefs,
-          ...(mRaw.notificationPrefs || {}),
+          enabled: typeof prefs.enabled === 'boolean' ? prefs.enabled : baseProfile.notificationPrefs.enabled,
+          morningEnabled: typeof prefs.morningEnabled === 'boolean' ? prefs.morningEnabled : baseProfile.notificationPrefs.morningEnabled,
+          middayEnabled: typeof prefs.middayEnabled === 'boolean' ? prefs.middayEnabled : baseProfile.notificationPrefs.middayEnabled,
+          eveningEnabled: typeof prefs.eveningEnabled === 'boolean' ? prefs.eveningEnabled : baseProfile.notificationPrefs.eveningEnabled,
+          morningTime: cleanTime(prefs.morningTime, baseProfile.notificationPrefs.morningTime),
+          middayTime: cleanTime(prefs.middayTime, baseProfile.notificationPrefs.middayTime),
+          eveningTime: cleanTime(prefs.eveningTime, baseProfile.notificationPrefs.eveningTime),
+          quietHoursStart: cleanTime(prefs.quietHoursStart, baseProfile.notificationPrefs.quietHoursStart),
+          quietHoursEnd: cleanTime(prefs.quietHoursEnd, baseProfile.notificationPrefs.quietHoursEnd),
         },
       };
-    }
-    if (pa.father && typeof pa.father === 'object') {
-      const fRaw = pa.father as Partial<ParentAccountProfile>;
-      const fCountry = fRaw.country ? resolveCountryCode(fRaw.country, base.parentAccounts.father.country) : base.parentAccounts.father.country;
-      base.parentAccounts.father = {
-        ...base.parentAccounts.father,
-        ...fRaw,
-        country: fCountry,
-        phoneCode: fRaw.phoneCode || getCountryDialCode(fCountry),
-        city: typeof fRaw.city === 'string' && fRaw.city.trim() ? fRaw.city.trim() : getDefaultCityForCountry(fCountry),
-        notificationPrefs: {
-          ...base.parentAccounts.father.notificationPrefs,
-          ...(fRaw.notificationPrefs || {}),
-        },
-      };
-    }
+    };
+    base.parentAccounts.mother = normalizeParent(pa.mother, base.parentAccounts.mother, 'mother');
+    base.parentAccounts.father = normalizeParent(pa.father, base.parentAccounts.father, 'father');
   }
 
   const validThemes = new Set<AvatarAccessoryTheme>([
@@ -4215,28 +4314,35 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   ]);
 
   if (Array.isArray(input.kids)) {
-    const validRawKids = input.kids.filter(
-      (k): k is Record<string, unknown> =>
-        Boolean(k && typeof k === 'object' && !Array.isArray(k))
-    );
+    // حد واقعي سخي (التسجيل نفسه بيقف عند ١٢): ملف مستورد/تالف فيه
+    // آلاف الأطفال ما يجمّدش التطبيع ولا يدهس حالة الأسرة.
+    const validRawKids = input.kids
+      .filter(
+        (k): k is Record<string, unknown> =>
+          Boolean(k && typeof k === 'object' && !Array.isArray(k))
+      )
+      .slice(0, 24);
     if (validRawKids.length > 0 || input.kids.length === 0) {
       base.kids = validRawKids.map((k, idx) => {
         const gender = k.gender === 'girl' ? 'girl' : 'boy';
         const rawTheme = k.avatarTheme as AvatarAccessoryTheme;
         const kidId = Number.isFinite(Number(k.id)) && Number(k.id) > 0 ? Number(k.id) : idx + 1;
         const remoteId =
-          typeof k.remoteId === 'string' || typeof k.remoteId === 'number'
+          typeof k.remoteId === 'string' && k.remoteId.trim().length <= 128
+            ? k.remoteId.trim()
+            : typeof k.remoteId === 'number' && Number.isSafeInteger(k.remoteId) && k.remoteId > 0
             ? k.remoteId
-            : typeof k.id === 'string' && !Number.isFinite(Number(k.id))
+            : typeof k.id === 'string' && k.id.trim().length <= 128 && !Number.isFinite(Number(k.id))
             ? k.id.trim()
             : undefined;
-        const trimmedName = String(k.name ?? '').trim() || `طفل ${idx + 1}`;
+        const trimmedName = String(k.name ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').trim().slice(0, 80) || `طفل ${idx + 1}`;
         const seedKid = DEFAULT_SEED.kids.find(
           (sk) => sk.id === kidId && sk.name === trimmedName
         );
         const rawVoiceMoments = Array.isArray(k.voiceMoments)
           ? k.voiceMoments
               .filter((vm): vm is Record<string, unknown> => Boolean(vm && typeof vm === 'object'))
+              .slice(0, 50)
               .map((vm, vIdx) => ({
                 id: typeof vm.id === 'string' && vm.id ? vm.id : `vm-${kidId}-${vIdx + 1}`,
                 title: typeof vm.title === 'string' && vm.title.trim() ? vm.title.trim() : 'لقطة صوتية مسجلة',
@@ -4247,15 +4353,19 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
                 tag: typeof vm.tag === 'string' && vm.tag ? vm.tag : 'ذكرى صوتية 🎙️',
                 recordedBy: (vm.recordedBy === 'father' ? 'father' : 'mother') as 'mother' | 'father',
                 melodyHz: Array.isArray(vm.melodyHz)
-                  ? vm.melodyHz.map((n) => Number(n)).filter((n) => Number.isFinite(n))
+                  ? vm.melodyHz.slice(0, 200).map((n) => Number(n)).filter((n) => Number.isFinite(n))
                   : undefined,
               }))
           : seedKid?.voiceMoments
           ? structuredClone(seedKid.voiceMoments)
           : [];
-        const normalizedProfileDetails =
+        const rawProfileDetails =
           k.profileDetails && typeof k.profileDetails === 'object' && !Array.isArray(k.profileDetails)
             ? (k.profileDetails as ChildProfileDetails)
+            : undefined;
+        const normalizedProfileDetails =
+          rawProfileDetails && JSON.stringify(rawProfileDetails).length <= 32_000
+            ? rawProfileDetails
             : seedKid?.profileDetails
             ? structuredClone(seedKid.profileDetails)
             : undefined;
@@ -4287,18 +4397,35 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
           ...(remoteId !== undefined ? { remoteId } : {}),
           name: trimmedName,
           gender,
-          birth: typeof k.birth === 'string' ? k.birth : '',
-          interests: typeof k.interests === 'string' ? k.interests : '',
+          birth: (() => {
+            if (typeof k.birth !== 'string') return '';
+            const birth = k.birth.trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return '';
+            const time = new Date(`${birth}T12:00:00Z`).getTime();
+            return Number.isFinite(time) &&
+              new Date(time).toISOString().slice(0, 10) === birth &&
+              time <= Date.now() &&
+              time >= Date.now() - 25 * 365.25 * 24 * 60 * 60 * 1000
+              ? birth
+              : '';
+          })(),
+          interests: typeof k.interests === 'string' ? k.interests.slice(0, 500) : '',
           ...(mergedProfileDetails ? { profileDetails: mergedProfileDetails } : {}),
-          emoji: typeof k.emoji === 'string' && k.emoji ? k.emoji : gender === 'girl' ? '👧🏻' : '👦🏻',
-          bloodType: typeof k.bloodType === 'string' ? k.bloodType : undefined,
-          vaccinationsNote: typeof k.vaccinationsNote === 'string' ? k.vaccinationsNote : undefined,
-          healthNotePrivate: typeof k.healthNotePrivate === 'string' ? k.healthNotePrivate : undefined,
-          growthHeightCm: Number.isFinite(Number(k.growthHeightCm)) ? Number(k.growthHeightCm) : undefined,
-          growthWeightKg: Number.isFinite(Number(k.growthWeightKg)) ? Number(k.growthWeightKg) : undefined,
+          emoji: typeof k.emoji === 'string' && k.emoji ? k.emoji.slice(0, 16) : gender === 'girl' ? '👧🏻' : '👦🏻',
+          bloodType: typeof k.bloodType === 'string' ? k.bloodType.slice(0, 16) : undefined,
+          vaccinationsNote: typeof k.vaccinationsNote === 'string' ? k.vaccinationsNote.slice(0, 1000) : undefined,
+          healthNotePrivate: typeof k.healthNotePrivate === 'string' ? k.healthNotePrivate.slice(0, 1000) : undefined,
+          growthHeightCm: Number.isFinite(Number(k.growthHeightCm)) && Number(k.growthHeightCm) >= 30 && Number(k.growthHeightCm) <= 220 ? Number(k.growthHeightCm) : undefined,
+          growthWeightKg: Number.isFinite(Number(k.growthWeightKg)) && Number(k.growthWeightKg) >= 1 && Number(k.growthWeightKg) <= 200 ? Number(k.growthWeightKg) : undefined,
           avatarTheme: validThemes.has(rawTheme) ? rawTheme : gender === 'girl' ? 'artist' : 'astronaut',
           ...(resolvedExplicitColor ? { colorTheme: resolvedExplicitColor } : {}),
-          photoDataUrl: typeof k.photoDataUrl === 'string' && k.photoDataUrl ? k.photoDataUrl : undefined,
+          // صورة الطفل data URL صورة حقيقية بس؛ رابط خارجي/سكربت/حجم
+          // متطرف من ملف مستورد ما يوصلش لوسم صورة ولا للتخزين.
+          photoDataUrl:
+            typeof k.photoDataUrl === 'string' &&
+            validateAndSanitizeImageDataUrl(k.photoDataUrl).valid
+              ? k.photoDataUrl.trim()
+              : undefined,
           useIllustratedAvatar: typeof k.useIllustratedAvatar === 'boolean' ? k.useIllustratedAvatar : true,
           voiceMoments: rawVoiceMoments,
         };
@@ -4318,6 +4445,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
     const todayLocalISO = dateLocalISO(new Date());
     base.tasks = input.tasks
       .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))
+      .slice(0, 1000)
       .map((t, idx) => {
         const rawKid = t.kidId ? Number(t.kidId) : null;
         const resolvedKidId =
@@ -4373,7 +4501,9 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
                   .filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.trim()))
                   .map((d) => d.trim())
               )
-            ).sort()
+            )
+              .sort()
+              .slice(-1000)
           : undefined;
         const lastCompletedDate =
           typeof t.lastCompletedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.lastCompletedDate.trim())
@@ -4389,7 +4519,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
         return {
           id: Number.isFinite(Number(t.id)) ? Number(t.id) : idx + 1,
           ...(remoteId !== undefined ? { remoteId } : {}),
-          name: String(t.name ?? '').trim() || `مهمة ${idx + 1}`,
+          name: String(t.name ?? '').trim().slice(0, 200) || `مهمة ${idx + 1}`,
           time: typeof t.time === 'string' ? t.time : '',
           done: resolvedDone,
           kidId: resolvedKidId,
@@ -4410,6 +4540,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   if (Array.isArray(input.events)) {
     base.events = input.events
       .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === 'object'))
+      .slice(0, 1000)
       .map((e, idx) => {
         const rawChild = e.childId ? Number(e.childId) : null;
         const resolvedChildId =
@@ -4439,14 +4570,14 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
         return {
           id: Number.isFinite(Number(e.id)) ? Number(e.id) : idx + 1,
           ...(remoteId !== undefined ? { remoteId } : {}),
-          title: String(e.title ?? '').trim() || `حدث ${idx + 1}`,
+          title: String(e.title ?? '').trim().slice(0, 200) || `حدث ${idx + 1}`,
           date: typeof e.date === 'string' && e.date ? e.date : dateLocalISO(new Date()),
           time: typeof e.time === 'string' ? e.time : '',
           type: typeof e.type === 'string' && e.type ? e.type : 'موعد عائلي',
           childId: resolvedChildId,
           ...(remoteChildId ? { remoteChildId } : {}),
           repeat,
-          note: typeof e.note === 'string' ? e.note : '',
+          note: typeof e.note === 'string' ? e.note.slice(0, 1000) : '',
           createdAt: typeof e.createdAt === 'string' ? e.createdAt : new Date().toISOString(),
         };
       });
@@ -4455,6 +4586,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   if (Array.isArray(input.wishes)) {
     base.wishes = input.wishes
       .filter((w): w is Record<string, unknown> => Boolean(w && typeof w === 'object'))
+      .slice(0, 500)
       .map((w, idx) => {
         const rawKid = Number(w.kid);
         const resolvedKid =
@@ -4486,7 +4618,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
         return {
           id: Number.isFinite(Number(w.id)) ? Number(w.id) : idx + 1,
           ...(remoteId !== undefined ? { remoteId } : {}),
-          name: String(w.name ?? '').trim() || `أمنية ${idx + 1}`,
+          name: String(w.name ?? '').trim().slice(0, 200) || `أمنية ${idx + 1}`,
           kid: resolvedKid,
           ...(remoteChildId ? { remoteChildId } : {}),
           price: Number.isFinite(Number(w.price)) && Number(w.price) >= 0 ? Number(w.price) : 0,
@@ -4502,8 +4634,9 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   if (Array.isArray(input.family)) {
     base.family = input.family
       .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === 'object'))
+      .slice(0, 100)
       .map((f, idx) => {
-        const roleStr = typeof f.role === 'string' && f.role ? f.role : 'فرد آخر';
+        const roleStr = cleanBoundedText(f.role, 80) || 'فرد آخر';
         const isCore = roleStr === 'الأب' || roleStr === 'الأم';
         const rawPerms =
           f.permissions && typeof f.permissions === 'object'
@@ -4524,16 +4657,25 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
         return {
           id: Number.isFinite(Number(f.id)) ? Number(f.id) : idx + 1,
           ...(remoteId !== undefined ? { remoteId } : {}),
-          name: String(f.name ?? '').trim() || `فرد ${idx + 1}`,
+          name: cleanBoundedText(f.name, 120) || `فرد ${idx + 1}`,
           role: roleStr,
-          side: typeof f.side === 'string' && f.side ? f.side : 'الأسرة الأساسية',
+          side: cleanBoundedText(f.side, 120) || 'الأسرة الأساسية',
           wishes: wishesFlag,
           events: eventsFlag,
-          emoji: typeof f.emoji === 'string' && f.emoji ? f.emoji : '👤',
-          roleCategory: (f.roleCategory as ExtendedRoleCategory) || (isCore ? 'father' : 'grandparent'),
+          emoji: cleanBoundedText(f.emoji, 16) || '👤',
+          // فئة دور من قائمة معروفة بس؛ نص حر ما يعدّيش كفئة صلاحيات.
+          roleCategory: (
+            ['mother', 'father', 'grandparent', 'uncle_aunt', 'nanny', 'nursery', 'teacher', 'other'] as const
+          ).includes(f.roleCategory as ExtendedRoleCategory)
+            ? (f.roleCategory as ExtendedRoleCategory)
+            : isCore
+            ? roleStr === 'الأم'
+              ? 'mother'
+              : 'father'
+            : 'grandparent',
           phoneCountry: resolveCountryCode(f.phoneCountry, base.country),
-          phoneNumber: typeof f.phoneNumber === 'string' ? f.phoneNumber : undefined,
-          email: typeof f.email === 'string' ? f.email : undefined,
+          phoneNumber: cleanBoundedText(f.phoneNumber, 32) || undefined,
+          email: cleanBoundedText(f.email, 254) || undefined,
           assignedKidIds: assignedKids,
           accessExpiresAt: typeof f.accessExpiresAt === 'string' ? f.accessExpiresAt : undefined,
           permissions: {
@@ -4542,17 +4684,13 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
             calendar: typeof rawPerms?.calendar === 'boolean' ? rawPerms.calendar : eventsFlag,
             wishes: typeof rawPerms?.wishes === 'boolean' ? rawPerms.wishes : wishesFlag,
             growth: typeof rawPerms?.growth === 'boolean' ? rawPerms.growth : defaults.growth,
-            // Least-privilege enforcement: if disputeFreezeActive is true, sensitive categories are locked
-            health: base.disputeFreezeActive
-              ? false
-              : typeof rawPerms?.health === 'boolean'
-              ? rawPerms.health
-              : false,
-            privatePhotos: base.disputeFreezeActive
-              ? false
-              : typeof rawPerms?.privatePhotos === 'boolean'
-              ? rawPerms.privatePhotos
-              : false,
+            // التطبيع بيحفظ القيم الأصلية حتى لو التجميد شغال وقت
+            // التحميل/الاستيراد — التصفير هنا كان بيضيّعها نهائيًا.
+            // القفل الفعلي وقت التجميد في getEffectivePermissions
+            // والعرض المقنّع، مش في مسح المخزّن. غياب/نص ما يمنحش.
+            health: typeof rawPerms?.health === 'boolean' ? rawPerms.health : false,
+            privatePhotos:
+              typeof rawPerms?.privatePhotos === 'boolean' ? rawPerms.privatePhotos : false,
             receiveReminders:
               typeof rawPerms?.receiveReminders === 'boolean'
                 ? rawPerms.receiveReminders
@@ -4581,6 +4719,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   if (Array.isArray(input.invitations)) {
     base.invitations = input.invitations
       .filter((inv): inv is Record<string, unknown> => Boolean(inv && typeof inv === 'object'))
+      .slice(0, 200)
       .map((inv, idx) => {
         const assigned = Array.isArray(inv.assignedKidIds)
           ? inv.assignedKidIds.map((id) => Number(id)).filter((id) => validKidIds.has(id))
@@ -4594,18 +4733,45 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
             : 'pending';
         return {
           id: Number.isFinite(Number(inv.id)) ? Number(inv.id) : 500 + idx + 1,
-          recipientName: String(inv.recipientName ?? '').trim() || `مدعو ${idx + 1}`,
-          roleLabel: String(inv.roleLabel ?? 'مقدم رعاية'),
-          roleCategory: (inv.roleCategory as ExtendedRoleCategory) || 'nursery',
-          side: String(inv.side ?? 'الحضانة والمدرسة'),
+          recipientName: cleanBoundedText(inv.recipientName, 120) || `مدعو ${idx + 1}`,
+          roleLabel: cleanBoundedText(inv.roleLabel, 80) || 'مقدم رعاية',
+          roleCategory: (
+            ['mother', 'father', 'grandparent', 'uncle_aunt', 'nanny', 'nursery', 'teacher', 'other'] as const
+          ).includes(inv.roleCategory as ExtendedRoleCategory)
+            ? (inv.roleCategory as ExtendedRoleCategory)
+            : 'nursery',
+          side: cleanBoundedText(inv.side, 120) || 'الحضانة والمدرسة',
           phoneCountry: resolveCountryCode(inv.phoneCountry, base.country),
-          phoneNumber: String(inv.phoneNumber ?? ''),
-          email: typeof inv.email === 'string' ? inv.email : undefined,
+          phoneNumber: cleanBoundedText(inv.phoneNumber, 32),
+          email: cleanBoundedText(inv.email, 254) || undefined,
           assignedKidIds: assigned,
-          permissions: {
-            ...getDefaultPermissions(false),
-            ...((inv.permissions as Partial<GranularPermissions>) || {}),
-          },
+          permissions: (() => {
+            // صلاحيات دعوة من ملف/حالة: قيم boolean صريحة بس (نص
+            // «true» ما يمنحش). التجميد ما يصفّرش الأصلي هنا زي أفراد
+            // الأسرة — القفل الفعلي في getEffectivePermissions والعرض
+            // المقنّع — ووصول الطوارئ الصريح يفضل لسلامة الطفل.
+            const raw =
+              inv.permissions && typeof inv.permissions === 'object'
+                ? (inv.permissions as Record<string, unknown>)
+                : {};
+            const defaults = getDefaultPermissions(false);
+            const pick = (key: keyof GranularPermissions): boolean =>
+              typeof raw[key] === 'boolean' ? (raw[key] as boolean) : Boolean(defaults[key]);
+            return {
+              profile: pick('profile'),
+              routine: pick('routine'),
+              calendar: pick('calendar'),
+              wishes: pick('wishes'),
+              growth: pick('growth'),
+              health: pick('health'),
+              privatePhotos: pick('privatePhotos'),
+              receiveReminders: pick('receiveReminders'),
+              submitCareUpdates: pick('submitCareUpdates'),
+              emergencyAccess: pick('emergencyAccess'),
+              viewEducational: pick('viewEducational'),
+              uploadReports: pick('uploadReports'),
+            };
+          })(),
           status,
           createdAt: typeof inv.createdAt === 'string' ? inv.createdAt : new Date().toISOString(),
           expiresAt: typeof inv.expiresAt === 'string' ? inv.expiresAt : '2026-12-31',
@@ -4617,6 +4783,7 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   if (Array.isArray(input.cart)) {
     base.cart = input.cart
       .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+      .slice(0, 200)
       .map((c) => ({
         productId: Number(c.productId) || 201,
         quantity: Math.max(1, Math.min(20, Number(c.quantity) || 1)),
@@ -4625,16 +4792,17 @@ export function normalizeAppData(raw: unknown): FamilySpaceState {
   }
 
   if (Array.isArray(input.readNotificationIds)) {
-    base.readNotificationIds = input.readNotificationIds.map((id) => String(id));
+    base.readNotificationIds = input.readNotificationIds.slice(0, 2000).map((id) => String(id).slice(0, 128));
   }
 
   if (Array.isArray(input.orders)) {
-    base.orders = input.orders as DemoOrder[];
+    base.orders = input.orders.slice(0, 500) as DemoOrder[];
   }
 
   if (Array.isArray(input.serviceBookings)) {
     base.serviceBookings = input.serviceBookings
       .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object' && !Array.isArray(entry)))
+      .slice(0, 500)
       .map((entry) => ({
         id: typeof entry.id === 'string' ? entry.id.slice(0, 64) : '',
         createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : dateLocalISO(new Date()),
@@ -5254,6 +5422,246 @@ export function validateWishInput(
   return { valid: true };
 }
 
+/** نفس حد حالة الأسرة المحفوظة: ملف أضخم ما يتفكش JSON أصلًا. */
+export const MAX_IMPORTED_FAMILY_JSON_CHARS = 4_000_000;
+
+/**
+ * ملف مستورد مش مصدر ثقة: مفاتيح سرية/تلويث prototype بتتشال قبل
+ * التطبيع (طبقة الحفظ بتعمل التنقية الكاملة للقيم بعدين)، و
+ * verifiedFamilyId اللي في الملف مش إثبات ملكية أسرة أبدًا.
+ */
+const IMPORTED_SECRET_VALUE_PATTERN =
+  /(?:\bsk-[A-Za-z0-9_-]{16,}|\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|\bwhsec_[A-Za-z0-9]{16,}|\bglpat-[A-Za-z0-9_-]{16,}|\bhf_[A-Za-z0-9]{20,}|\bnpm_[A-Za-z0-9]{20,}|\b(?:xai|gsk)_[A-Za-z0-9_-]{20,}|\bghp_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bAKIA[A-Z0-9]{16}|\bsbp_[A-Za-z0-9_-]{20,}|\bsb_secret_[A-Za-z0-9_-]{10,}|\bxox[baprs]-[A-Za-z0-9-]{10,}|\bAIza[0-9A-Za-z_-]{35}|\bGOCSPX-[A-Za-z0-9_-]{20,}|\bya29\.[A-Za-z0-9_-]{20,}|\bshpat_[A-Za-z0-9]{20,}|\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|\b\d{8,10}:AA[A-Za-z0-9_-]{30,}|\bdop_v1_[A-Za-z0-9]{20,}|\bpypi-[A-Za-z0-9_-]{20,}|-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----|\bbearer\s+[A-Za-z0-9._-]{12,}|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}|\b[A-Za-z]{2}\d{2}(?:[ -]?[A-Za-z0-9]{4}){3,7}(?:[ -]?[A-Za-z0-9]{1,3})?\b|\b[a-z][a-z0-9+.-]*:\/\/[^\s/@:]+:[^\s/@:]*[A-Za-z][^\s/@:]*@|\bbasic\s+[A-Za-z0-9+/]{12,}={0,2}(?![A-Za-z0-9+/=])|hooks\.slack\.com\/services\/[A-Za-z0-9/]{20,}|discord(?:app)?\.com\/api\/webhooks\/\d{10,}\/[A-Za-z0-9_-]{20,}|\bAccountKey=[A-Za-z0-9+/=]{20,}|[?&#](?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|apikey|client[_-]?secret|password|passwd|secret|auth[_-]?token|session[_-]?token)=[A-Za-z0-9._~-]{8,}|[?&#]token=[A-Za-z0-9._~-]{16,}|\bauthorization\s*:\s*(?!(?:required|optional|missing)\b)\S{8,}|\b(?:set-cookie|cookie)\s*:\s*[^=\s;]+=[^;\s]{8,}|\b(?:sessionid|session_id|auth_token|access_token)=[A-Za-z0-9._~-]{12,})/i;
+
+// مرحلة ١٧: تكافؤ الاستيراد مع الحفظ المحلي — سر معنون في نص حر
+// («otp is 482913»/«password: …»/«رمز التحقق: …») كان بيعدي من
+// الاستيراد ويدخل الحالة/المزامنة، مع إن الحفظ المحلي بيشيله.
+// كلام عن السر من غير قيمة («كلمة السر عند ماما») يفضل.
+const IMPORTED_LABELED_SECRET_VALUE_PATTERN =
+  /(?:\b(?:password|passwd|pwd|passcode|pin(?:\s+code)?|otp|verification\s+code|api\s+key|secret\s+key|access\s+token)\b|باسورد|كلمة\s+السر|كلمه\s+السر|كلمة\s+المرور|كلمه\s+المرور|رمز\s+التحقق|كود\s+التحقق|الرقم\s+السري)\s*(?:is|:|=|هي|هو)?\s*(?:[0-9٠-٩۰-۹]{4,8}\b|\S*\d\S*)/i;
+const IMPORTED_LABELED_SECRET_ASSIGNMENT_PATTERN =
+  /(?:\b(?:password|passwd|pwd|passcode|api\s+key|secret\s+key|access\s+token)\b|باسورد|كلمة\s+السر|كلمه\s+السر|كلمة\s+المرور|كلمه\s+المرور)\s*(?:is|:|=|هي|هو)\s*\S{12,}/i;
+const IMPORTED_LABELED_SECRET_COLON_PATTERN =
+  /(?:[\"']?\b(?:password|passwd|pwd|passcode|pin(?:\s+code)?|otp|verification\s+code|one[-\s]?time\s+code|api\s+key|secret\s+key|access\s+token)\b[\"']?|باسورد|كلمة\s+السر|كلمه\s+السر|كلمة\s+المرور|كلمه\s+المرور|رمز\s+التحقق|كود\s+التحقق|رمز\s+الدخول|كود\s+الدخول|الرقم\s+السري)\s*[:=]\s*[\"']?(?![\"']?(?:required|optional|missing|changed|expired|invalid|incorrect|مطلوبة|مطلوب|اختيارية)\b)\S{6,}/i;
+// مرحلة ١٨: نفس قيمة «is/هو/هي» المعنونة بتاعة الحفظ المحلي.
+const IMPORTED_LABELED_SECRET_IS_PATTERN =
+  /(?:\b(?:password|passwd|pwd|passcode|pin(?:\s+code)?|otp|verification\s+code|one[-\s]?time\s+code|api\s+key|secret\s+key|access\s+token)\b|باسورد|كلمة\s+السر|كلمه\s+السر|كلمة\s+المرور|كلمه\s+المرور|رمز\s+التحقق|كود\s+التحقق|رمز\s+الدخول|كود\s+الدخول|الرقم\s+السري)\s+(?:is|هو|هي)\s+(?!(?:required|optional|missing|changed|expired|invalid|incorrect|strong|weak|secret|important|very|too|not|never|always|coming|arriving|ready|wrong|correct|same|different|مطلوبة|مطلوب|اختيارية|قوية|قوي|ضعيفة|ضعيف|مهمة|مهم|سرية|سري)(?:\s|$))\S{3,}/i;
+
+function isImportedSecretText(value: string): boolean {
+  // مرحلة ١٩: نفس تطبيع الكشف بتاع الحفظ المحلي (خفي/تشكيل/عرض كامل).
+  const normalized = value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+    .replace(/[ً-ٰٟـ]/g, '');
+  const check = (text: string) =>
+    IMPORTED_SECRET_VALUE_PATTERN.test(text) ||
+    IMPORTED_LABELED_SECRET_VALUE_PATTERN.test(text) ||
+    IMPORTED_LABELED_SECRET_ASSIGNMENT_PATTERN.test(text) ||
+    IMPORTED_LABELED_SECRET_COLON_PATTERN.test(text) ||
+    IMPORTED_LABELED_SECRET_IS_PATTERN.test(text) ||
+    containsImportedPaymentCardNumber(text);
+  return check(value) || (normalized !== value && check(normalized));
+}
+
+/** رقم بطاقة دفع حقيقي (Luhn) تحت مفتاح بريء في ملف مستورد. */
+function containsImportedPaymentCardNumber(value: string): boolean {
+  const normalized = value
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  const candidates =
+    normalized.match(/\b\d{4}(?:[ ._\r\n-]\d{4}){2,3}(?:[ ._\r\n-]\d{1,4})?\b|\b\d{4}[ -]\d{6}[ -]\d{5}\b|\b[3456]\d{14,18}\b/g) ?? [];
+  return candidates.some((candidate) => {
+    const digits = candidate.replace(/\D/g, '');
+    if (digits.length < 15 || digits.length > 19) return false;
+    let sum = 0;
+    for (let i = 0; i < digits.length; i += 1) {
+      let digit = Number(digits[digits.length - 1 - i]);
+      if (i % 2 === 1) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      sum += digit;
+    }
+    return sum % 10 === 0;
+  });
+}
+
+// مرحلة ١٧: مفاتيح مركبة/متنكرة (otpValue/authCode/passw0rd/
+// cookieValue/oneTimeCode/masterKey) كانت بتعدي من الاستيراد مع إن
+// الحفظ المحلي بيشيلها بالمقاطع — نفس الأزواج والمقاطع بالظبط،
+// والمشابه الشرعي (tokenCount/otpVerified/homeKey) يفضل.
+function isImportedSecretKeyBySegments(key: string): boolean {
+  const segments = key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (segments.length === 0) return false;
+  const alwaysSecret = new Set([
+    'cvv', 'cvc', 'iban', 'bearer', 'password', 'passwd', 'pwd',
+    'secret', 'passcode', 'passphrase', 'credentials', 'mnemonic',
+  ]);
+  if (segments.some((segment) => alwaysSecret.has(segment))) return true;
+  const pairs = new Set([
+    'card number', 'card no', 'card cvv', 'card cvc', 'card pin',
+    'pin code', 'pin value', 'pin number',
+    'api key', 'private key', 'encryption key', 'signing key',
+    'session cookie', 'session id', 'session key', 'session token', 'session value',
+    'auth token', 'auth cookie', 'auth header', 'auth value',
+    'access token', 'refresh token', 'id token', 'token value',
+    'verification code', 'security code', 'recovery code', 'backup code',
+    'account number', 'routing number', 'swift code', 'cookie value',
+    'otp value', 'otp code', 'otp number', 'otp digits', 'otp pin',
+    'auth code', 'login code', 'mfa code', 'totp code', 'factor code',
+    'user pass', 'login pass', 'account pass', 'wifi pass',
+    'seed phrase', 'recovery phrase', 'wallet seed', 'bank account',
+    'time code', 'master key',
+  ]);
+  for (let i = 0; i + 1 < segments.length; i += 1) {
+    if (pairs.has(`${segments[i]} ${segments[i + 1]}`)) return true;
+  }
+  const last = segments[segments.length - 1];
+  return last === 'otp' || last === 'pin' || last === 'token' || last === 'cookie';
+}
+
+const IMPORTED_HOMOGLYPH_FOLD: Record<string, string> = {
+  'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x',
+  'і': 'i', 'ј': 'j', 'ѕ': 's', 'һ': 'h', 'α': 'a', 'ο': 'o', 'ρ': 'p',
+  'τ': 't', 'υ': 'u', 'χ': 'x', 'ι': 'i', 'κ': 'k', 'ν': 'v',
+};
+
+function isImportedFoldedSecretKey(key: string): boolean {
+  const folded = key
+    .toLowerCase()
+    .replace(/./gu, (ch) => IMPORTED_HOMOGLYPH_FOLD[ch] ?? ch)
+    .replace(/@/g, 'a')
+    .replace(/\$/g, 's')
+    .replace(/!/g, 'i')
+    .replace(/0/g, 'o')
+    .replace(/3/g, 'e')
+    .replace(/[^a-z]/g, '');
+  return (
+    folded.includes('password') ||
+    folded.includes('passcode') ||
+    folded.includes('passphrase') ||
+    folded.includes('apikey')
+  );
+}
+
+function stripImportedSecretKeys(
+  value: unknown,
+  depth = 0,
+  budget: { remaining: number } = { remaining: 50_000 }
+): unknown {
+  // مرحلة ١٨: نفس حد عقد الحفظ المحلي — ملف مستورد بمئات آلاف
+  // العناصر جوه حد الأحرف ما يجمّدش الاستيراد.
+  if (depth > 64 || budget.remaining <= 0) return undefined;
+  budget.remaining -= 1;
+  // قيمة سرية تحت مفتاح بريء (note مثلًا) ما تدخلش الحالة أصلًا:
+  // الحالة المستوردة بتتزامن سحابيًا قبل ما طبقة الحفظ المحلي تنقيها.
+  if (typeof value === 'string') {
+    return isImportedSecretText(value) ? '' : value;
+  }
+  // بطاقة دفع كرقم JSON تحت مفتاح بريء: نفس بوابة الحفظ المحلي.
+  if (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value > 0 &&
+    /^[3456]\d{14,18}$/.test(String(value)) &&
+    containsImportedPaymentCardNumber(String(value))
+  ) {
+    return 0;
+  }
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    for (const item of value) {
+      if (budget.remaining <= 0) break;
+      out.push(stripImportedSecretKeys(item, depth + 1, budget));
+    }
+    return out;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      if (budget.remaining <= 0) break;
+      const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+      // مرحلة ١٩: نفس حد المفتاح بتاع الحفظ المحلي — سر كمفتاح أو
+      // مفتاح أطول من ٢٥٦ حرف ما يدخلش من الاستيراد.
+      if (key.length > 256 || isImportedSecretText(key)) continue;
+      const arabicKey = key
+        .replace(/[ً-ٰٟـ]/g, '')
+        .replace(/[إأآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/[ىی]/g, 'ي')
+        .replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي');
+      const arabicOnly = arabicKey.replace(/[^\u0600-\u06ff]/g, '');
+      if (
+        key === '__proto__' || key === 'constructor' || key === 'prototype' ||
+        isImportedSecretKeyBySegments(key) ||
+        isImportedFoldedSecretKey(key) ||
+        // نفس أسماء مفاتيح الحفظ المحلي بالظبط: الاستيراد ما يبقاش
+        // الباب الأضعف (authorization/pwd/session_key/card_no...).
+        [
+          'password', 'passwd', 'pwd', 'otp', 'otpcode', 'verificationcode',
+          'sessiontoken', 'accesstoken', 'refreshtoken', 'idtoken', 'token',
+          'apikey', 'secret', 'clientsecret', 'authorization', 'authheader',
+          'cardnumber', 'cardno', 'cvv', 'cvc', 'cvv2', 'pin', 'pincode', 'cardpin',
+          'passcode', 'passphrase', 'securitycode', 'recoverycode', 'backupcode',
+          'seedphrase', 'mnemonic', 'iban', 'swiftcode', 'routingnumber',
+          'bankaccount', 'accountnumber', 'privatekey', 'encryptionkey',
+          'signingkey', 'cookie', 'bearer', 'sessionid', 'sessionkey',
+          'servicerolekey', 'auth', 'session', 'credentials',
+        ].includes(normalizedKey) ||
+        normalizedKey.includes('encryptionkey') ||
+        normalizedKey.includes('signingkey') ||
+        normalizedKey.includes('sessionkey') ||
+        normalizedKey.includes('password') ||
+        normalizedKey.includes('passcode') ||
+        normalizedKey.includes('secret') ||
+        normalizedKey.includes('apikey') ||
+        normalizedKey.includes('accesstoken') ||
+        normalizedKey.includes('refreshtoken') ||
+        normalizedKey.includes('sessiontoken') ||
+        normalizedKey.includes('otpcode') ||
+        normalizedKey.includes('verificationcode') ||
+        normalizedKey.includes('backupcode') ||
+        normalizedKey.includes('recoverycode') ||
+        normalizedKey.includes('securitycode') ||
+        normalizedKey.endsWith('token') ||
+        normalizedKey.endsWith('otp') ||
+        normalizedKey === 'auth' || normalizedKey === 'session' ||
+        normalizedKey === 'credentials' || normalizedKey === 'cookie' ||
+        normalizedKey === 'cvv' || normalizedKey === 'cvc' ||
+        normalizedKey === 'pin' || normalizedKey === 'pincode' ||
+        normalizedKey.includes('passphrase') ||
+        normalizedKey.includes('seedphrase') ||
+        normalizedKey.includes('mnemonic') ||
+        normalizedKey.includes('swiftcode') ||
+        normalizedKey.includes('routingnumber') ||
+        normalizedKey.includes('accountnumber') ||
+        normalizedKey.includes('sessionid') ||
+        normalizedKey.includes('authheader') ||
+        normalizedKey.includes('servicerole') ||
+        normalizedKey.includes('cardnumber') ||
+        normalizedKey.includes('bankaccount') ||
+        normalizedKey.endsWith('iban') ||
+        normalizedKey.includes('privatekey') ||
+        arabicOnly === 'سر' || arabicOnly === 'السر' ||
+        arabicOnly === 'اسرار' || arabicOnly === 'الاسرار' ||
+        (arabicOnly === 'مفتاح' && normalizedKey.includes('api')) ||
+        /كلمهالسر|كلمهسر|كلماتالسر|كلمهالمرور|باسورد|توكن|الرقمالسري|رقمسري|رمزالتحقق|كودالتحقق|رمزسري|كودسري|رمزالامان|كودالامان|مفتاحسري|المفتاحالسري|مفتاحالوصول|بياناتالبطاقه|رقمالبطاقه|رقمبطاقه|بطاقهايتمان|بياناتالدخول|بياناتتسجيلالدخول|حساببنكي|الحسابالبنكي|رقمالحسابالبنكي|بياناتبنكيه|بياناتالبنك|رقمايبان|الايبان|رمزالدخول|كودالدخول|بياناتالدفع|مفتاحالتشفير|المفتاحالخاص|مفتاحخاص/.test(
+          arabicOnly
+        )
+      ) continue;
+      out[key] = stripImportedSecretKeys(entry, depth + 1, budget);
+    }
+    return out;
+  }
+  return value;
+}
+
 export function validateImportedJson(jsonText: string): {
   valid: boolean;
   data?: FamilySpaceState;
@@ -5266,6 +5674,9 @@ export function validateImportedJson(jsonText: string): {
   error?: string;
 } {
   try {
+    if (typeof jsonText !== 'string' || jsonText.length > MAX_IMPORTED_FAMILY_JSON_CHARS) {
+      return { valid: false, error: 'ملف JSON كبير جدًا للاستيراد الآمن.' };
+    }
     const parsed = JSON.parse(jsonText);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { valid: false, error: 'ملف JSON غير صالح: يجب أن يحتوي على كائن بيانات الأسرة.' };
@@ -5283,17 +5694,40 @@ export function validateImportedJson(jsonText: string): {
     if (!hasRecognizedKey) {
       return { valid: false, error: 'الملف المختار لا يبدو كنسخة احتياطية أو ملف جلسة من مساحة الأسرة.' };
     }
-    const normalized = normalizeAppData(candidate);
+    const cleanCandidate = stripImportedSecretKeys(candidate) as Record<string, unknown>;
+    const normalized = normalizeAppData({ ...cleanCandidate, verifiedFamilyId: null });
+    // أعلام «موثّق» في ملف مستورد مش إثبات تحقق، زي verifiedFamilyId
+    // بالظبط: التحقق الحقيقي من جلسة Auth بس.
+    normalized.parentAccounts = {
+      mother: { ...normalized.parentAccounts.mother, phoneVerified: false, emailVerified: false },
+      father: { ...normalized.parentAccounts.father, phoneVerified: false, emailVerified: false },
+    };
+    const cleanMetaText = (value: unknown, maxLength: number) => {
+      if (typeof value !== 'string') return undefined;
+      const cleaned = value
+        .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+        .trim()
+        .slice(0, maxLength);
+      // ملاحظات الجلسة في الملف ممكن تحمل توكن/بطاقة ملزوقة بالغلط:
+      // نفس بوابة القيم السرية، مش نص خام يرجع للواجهة.
+      return cleaned && !isImportedSecretText(cleaned) ? cleaned : undefined;
+    };
     const sessionMeta =
       parsed.appState && typeof parsed.appState === 'object'
         ? {
-            sessionNumber: typeof parsed.sessionNumber === 'number' ? parsed.sessionNumber : undefined,
-            sessionNotes: typeof parsed.sessionNotes === 'string' ? parsed.sessionNotes : undefined,
-            lastUpdatedISO: typeof parsed.lastUpdatedISO === 'string' ? parsed.lastUpdatedISO : undefined,
-            version: typeof parsed.version === 'string' ? parsed.version : undefined,
+            sessionNumber:
+              typeof parsed.sessionNumber === 'number' &&
+              Number.isInteger(parsed.sessionNumber) &&
+              parsed.sessionNumber >= 0 &&
+              parsed.sessionNumber <= 100_000
+                ? parsed.sessionNumber
+                : undefined,
+            sessionNotes: cleanMetaText(parsed.sessionNotes, 500),
+            lastUpdatedISO: cleanMetaText(parsed.lastUpdatedISO, 64),
+            version: cleanMetaText(parsed.version, 64),
           }
         : undefined;
-    return { valid: true, data: normalized, sessionMeta };
+    return { valid: true, data: { ...normalized, verifiedFamilyId: null }, sessionMeta };
   } catch {
     return { valid: false, error: 'تعذر قراءة ملف JSON. تأكد من سلامة صيغة الملف.' };
   }

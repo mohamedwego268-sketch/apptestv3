@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { AgeStage, LanguageCode } from '../domain/familySpaceCore';
+import { NourAgentMoment, nourLocalDateKey } from './NourDailyDelight';
 
 interface HomeValuesTrackSectionProps {
   language: LanguageCode;
@@ -112,7 +113,23 @@ export const HomeValuesTrackSection: React.FC<HomeValuesTrackSectionProps> = ({
   const isEn = language === 'en';
   const activities = ACTIVITIES_BY_AGE[ageStage] || ACTIVITIES_BY_AGE.all;
   const [faithPath, setFaithPath] = useState<'shared' | 'islam' | 'christian'>('shared');
+  // «اتضافت» بـaria-disabled مش disabled: التركيز ما يقعش على أول الصفحة بعد الإضافة.
+  // إضافة واحدة لكل نشاط وطفل في اليوم: الضغطة المزدوجة ما تعملش مهمتين,
+  // وبكرة الزر يرجع متاح بدل «اتضافت» للأبد من جلسة قديمة.
+  const [addedTaskKeys, setAddedTaskKeys] = useState<Record<string, boolean>>({});
+  const scopedAddedKey = (key: string) => `${nourLocalDateKey()}|${childId ?? 'shared'}|${key}`;
+  const isAdded = (key: string) => Boolean(addedTaskKeys[scopedAddedKey(key)]);
+  const addTaskOnce = (key: string, taskName: string) => {
+    const scopedKey = scopedAddedKey(key);
+    if (!onAddRoutineTask || addedTaskKeys[scopedKey]) return;
+    setAddedTaskKeys((previous) => ({ ...previous, [scopedKey]: true }));
+    onAddRoutineTask?.(taskName, '07:30 م', childId);
+  };
   const [selectedScenario, setSelectedScenario] = useState<number | null>(null);
+  // إجابة طفل في سيناريو ما تفضلش معروضة كأنها إجابة طفل تاني.
+  useEffect(() => {
+    setSelectedScenario(null);
+  }, [childId]);
   const storyLibrary = {
     shared: [
       { icon: '🧸', titleAr: 'اللعبة اللي ضاعت', titleEn: 'The missing toy', storyAr: 'لاحظت ليلى إن صاحبها بيدوّر على لعبته المفضلة. كان ممكن تكمل لعب، لكنها قررت تساعده يدور عليها. وبعد شوية لقوها تحت الكرسي.', storyEn: 'Maya noticed her friend searching for a favorite toy. She paused her game to help, and together they found it under a chair.', questionAr: 'إيه أحسن حاجة نعملها لما حد يكون محتاج مساعدة؟', questionEn: 'What can we do when someone needs help?', choicesAr: ['نتجاهله ونكمل لعب', 'نسأله محتاج إيه ونساعد لو نقدر', 'ناخد لعبته'], choicesEn: ['Ignore them and keep playing', 'Ask what they need and help if we can', 'Take their toy'], correct: 1, lessonAr: 'المساعدة تبدأ بالسؤال، ونحترم كمان لو الشخص مش محتاج مساعدة.', lessonEn: 'Helping starts by asking, while respecting it if someone does not want help.', activityAr: 'ساعدوا شخصًا في مهمة صغيرة اليوم', activityEn: 'Help someone with one small task today' },
@@ -159,32 +176,35 @@ export const HomeValuesTrackSection: React.FC<HomeValuesTrackSectionProps> = ({
     <section
       data-testid="home-values-track"
       dir={isEn ? 'ltr' : 'rtl'}
-      className="space-y-3"
+      aria-label={isEn ? 'Values track' : 'مسار القيم'}
+      className="space-y-3 [&_button:focus-visible]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-amber-600"
     >
-      <div className="rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-50/80 to-white p-4 shadow-sm dark:border-amber-900/40 dark:from-[#29251D] dark:to-[#211F1A]">
-        <p className="text-xs font-black text-amber-900 dark:text-amber-100">
-          {isEn ? `Small everyday values for ${childName}` : `قيم صغيرة نعيشها كل يوم مع ${childName}`}
-        </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-amber-950/80 dark:text-amber-100/80">
-          {isEn
-            ? 'Values grow through example, conversation and repeated moments — not lectures or pressure.'
-            : 'القيم بتكبر بالقدوة والحوار والمواقف المتكررة، مش بالمواعظ أو الضغط.'}
-        </p>
-      </div>
+      {/* حضور الشخصية في أول خطوة بالرئيسية مرة واحدة؛ هنا الرسالة بس. */}
+      <NourAgentMoment
+        showAvatar={false}
+        testId="values-agent-moment"
+        isEn={isEn}
+        size={36}
+        mood={selectedScenario !== null ? 'celebrate' : 'welcome'}
+        textAr={
+          selectedScenario !== null
+            ? 'حلو إنكم فكرتوا سوا، التفكير نفسه خطوة تستاهل التقدير'
+            : `قيمة صغيرة يعيشها ${childName} النهارده أبلغ من كلام كتير`
+        }
+        textEn={
+          selectedScenario !== null
+            ? 'Thinking it through together is itself worth noticing'
+            : `One small value ${childName} lives today says more than a long talk`
+        }
+      />
 
       <div data-testid="values-practice-map" className="rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-50 via-white to-orange-50/70 p-3.5 dark:from-[#29251D] dark:via-[#211F1A] dark:to-[#2B211B]">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-black text-amber-950 dark:text-amber-100">{isEn ? 'How values become habits' : 'إزاي نخلي التصرف الحلو عادة؟'}</p>
-            <p className="mt-1 text-[12px] text-amber-900 dark:text-amber-100">{isEn ? 'Children learn values through lived moments, not lectures.' : 'الطفل بيتعلم القيم من المواقف اللي بيعيشها، مش من الكلام بس.'}</p>
-          </div>
-          <span className="text-2xl">🌱</span>
-        </div>
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
+        <p className="text-xs font-black text-amber-950 dark:text-amber-100">{isEn ? 'How values become habits' : 'إزاي نخلي التصرف الحلو عادة؟'}</p>
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 min-[380px]:grid-cols-4">
           {(isEn ? [{e:'👀',t:'See it'},{e:'💬',t:'Talk'},{e:'🤲',t:'Practice'},{e:'✨',t:'Notice'}] : [{e:'👀',t:'يشوفها'},{e:'💬',t:'يفهمها'},{e:'🤲',t:'يمارسها'},{e:'✨',t:'نقدّرها'}]).map((step,index)=>(
             <div key={step.t} className="min-w-0 rounded-xl border border-amber-500/10 bg-white/80 px-1 py-2 text-center dark:border-white/10 dark:bg-white/5">
-              <span className="block text-lg">{step.e}</span>
-              <span className="mt-1 block text-[11px] font-black text-amber-950 dark:text-amber-100">{step.t}</span>
+              <span className="block text-lg" aria-hidden="true">{step.e}</span>
+              <span className="mt-1 block break-words text-[11px] font-black leading-tight text-amber-950 dark:text-amber-100">{step.t}</span>
               <span className="mt-1 block text-[11px] font-bold text-amber-700 dark:text-amber-200">{index+1}</span>
             </div>
           ))}
@@ -202,15 +222,11 @@ export const HomeValuesTrackSection: React.FC<HomeValuesTrackSectionProps> = ({
             </p>
             <button
               type="button"
-              onClick={() => onAddRoutineTask?.(
-                isEn ? activity.taskEn : activity.taskAr,
-                '07:30 م',
-                childId
-              )}
-              disabled={!onAddRoutineTask}
-              className="mt-4 min-h-[46px] w-full rounded-xl bg-amber-700 px-3 py-2.5 text-[11px] font-extrabold text-white shadow-sm transition-all hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => addTaskOnce(activity.id, isEn ? activity.taskEn : activity.taskAr)}
+              disabled={!onAddRoutineTask} aria-disabled={isAdded(activity.id) || undefined}
+              className="mt-4 min-h-[46px] w-full rounded-xl bg-amber-700 px-3 py-2.5 text-[11px] font-extrabold text-white shadow-sm transition-colors motion-reduce:transition-none hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 motion-safe:active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-default"
             >
-              {isEn ? 'Add to family routine' : 'أضفها لروتين الأسرة'}
+              {isAdded(activity.id) ? (isEn ? 'Added to routine ✓' : 'اتضافت للروتين ✓') : (isEn ? 'Add to family routine' : 'أضفها لروتين الأسرة')}
             </button>
           </article>
         ))}
@@ -226,7 +242,7 @@ export const HomeValuesTrackSection: React.FC<HomeValuesTrackSectionProps> = ({
           </div>
         </div>
         <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white/70 p-1 dark:bg-black/15">
-          {([{id:'shared',ar:'قيم مشتركة',en:'Shared values',icon:'💛'},{id:'islam',ar:'المسار الإسلامي',en:'Islamic path',icon:'☪️'},{id:'christian',ar:'المسار المسيحي',en:'Christian path',icon:'✝️'}] as const).map((item) => <button key={item.id} type="button" onClick={() => { setFaithPath(item.id); setSelectedScenario(null); }} aria-pressed={faithPath === item.id} className={`min-h-[58px] rounded-xl px-1.5 py-2 text-center transition ${faithPath === item.id ? 'bg-sky-700 text-white shadow-sm' : 'text-[var(--color-text)] hover:bg-sky-50 dark:text-slate-200 dark:hover:bg-white/10'}`}><span className="block text-base">{item.icon}</span><span className="mt-1 block text-[12px] font-extrabold leading-4">{isEn ? item.en : item.ar}</span></button>)}
+          {([{id:'shared',ar:'قيم مشتركة',en:'Shared values',icon:'💛'},{id:'islam',ar:'المسار الإسلامي',en:'Islamic path',icon:'☪️'},{id:'christian',ar:'المسار المسيحي',en:'Christian path',icon:'✝️'}] as const).map((item) => <button key={item.id} type="button" onClick={() => { setFaithPath(item.id); setSelectedScenario(null); }} aria-pressed={faithPath === item.id} className={`min-h-[58px] rounded-xl px-1.5 py-2 text-center transition-colors motion-reduce:transition-none ${faithPath === item.id ? 'bg-sky-700 text-white shadow-sm' : 'text-[var(--color-text)] hover:bg-sky-50 dark:text-slate-200 dark:hover:bg-white/10'}`}><span className="block text-base">{item.icon}</span><span className="mt-1 block text-[12px] font-extrabold leading-4">{isEn ? item.en : item.ar}</span></button>)}
         </div>
         <div className="rounded-xl border border-sky-100/80 bg-sky-50/70 px-3 py-2.5 dark:border-sky-900/50 dark:bg-sky-950/25"><p className="text-[12px] font-black text-sky-800 dark:text-sky-200">{isEn ? 'A gentle guide for this age' : 'طريقة مناسبة للمرحلة العمرية'}</p><p className="mt-1 text-[12px] leading-relaxed text-sky-950 dark:text-sky-100">{ageStage === '0-2' ? (isEn ? '0–2 years: let the child observe loving family rituals, hear calm words and join only through safe, simple imitation.' : 'من ٠ إلى سنتين: الطفل يلاحظ طقوس الأسرة بمحبة، ويسمع الكلمات الهادئة، ويشارك فقط بتقليد بسيط وآمن.') : ageStage === '2-5' ? (isEn ? '2–5 years: use short stories, playful demonstrations and tiny shared moments. Keep instructions simple and never turn practice into a test.' : 'من سنتين إلى ٥ سنوات: استخدموا الحكايات القصيرة والتوضيح باللعب واللحظات المشتركة. خلي التعليمات بسيطة ومن غير تحويل الممارسة لاختبار.') : ageStage === '5-8' ? (isEn ? '5–8 years: explain the meaning behind each practice, invite questions and let the child take small steps with patient guidance.' : 'من ٥ إلى ٨ سنوات: اشرحوا معنى كل ممارسة، وافتحوا باب الأسئلة، وسيبوا الطفل يتقدم بخطوات صغيرة مع التوجيه والصبر.') : (isEn ? 'Adapt every activity to the child’s age, ability, questions and family tradition.' : 'كيّفوا كل نشاط حسب عمر الطفل وقدرته وأسئلته وتقليد الأسرة.')}</p></div>
         {faithPath !== 'shared' && <div className="rounded-2xl border border-sky-100 bg-white/85 p-3 dark:border-sky-900/60 dark:bg-[#101D26]/80"><div className="flex items-center justify-between gap-2"><h4 className="text-xs font-black text-[var(--color-text)] dark:text-white">{faithPath === 'islam' ? (isEn ? 'A gentle introduction to salah' : 'نتعلم الصلاة واحدة واحدة') : (isEn ? 'A simple family prayer rhythm' : 'ترتيب بسيط للصلاة العائلية')}</h4><span className="text-lg">{faithPath === 'islam' ? '🕌' : '🙏'}</span></div><div className="mt-2 flex gap-2 overflow-x-auto pb-1 snap-x">{(faithPath === 'islam' ? (isEn ? [{e:'💧',t:'Prepare',d:'Wudu, a clean place and facing the qibla.'},{e:'🧍',t:'Stand & begin',d:'Learn the opening takbir with a parent.'},{e:'📖',t:'Recite',d:'Hear Al-Fatiha and a short surah gradually.'},{e:'🤲',t:'Bow & prostrate',d:'Imitate the movements gently and safely.'},{e:'🌙',t:'Finish',d:'Learn sitting and salam as part of the sequence.'}] : [{e:'💧',t:'الاستعداد',d:'الوضوء والمكان النظيف واستقبال القبلة.'},{e:'🧍',t:'القيام والبداية',d:'التعرّف على تكبيرة الإحرام مع أحد الوالدين.'},{e:'📖',t:'القراءة',d:'سماع الفاتحة وسورة قصيرة بالتدريج.'},{e:'🤲',t:'الركوع والسجود',d:'تقليد الحركات برفق وبطريقة آمنة.'},{e:'🌙',t:'الختام',d:'التعرّف على الجلوس والتسليم ضمن ترتيب الصلاة.'}]) : (isEn ? [{e:'🕯️',t:'Be still',d:'Find a calm moment and settle together.'},{e:'💛',t:'Give thanks',d:'Name one thing the child is grateful for.'},{e:'💬',t:'Share',d:'Talk about a hope, worry or someone to remember.'},{e:'📖',t:'Pray together',d:'Use a family prayer or the Lord’s Prayer if it belongs to your tradition.'},{e:'🕊️',t:'Close',d:'Finish in the familiar way your family practices.'}] : [{e:'🕯️',t:'نهدأ سوا',d:'نختار لحظة هادئة ونستعد للصلاة.'},{e:'💛',t:'نشكر',d:'كل واحد يذكر نعمة أو حاجة ممتن لها.'},{e:'💬',t:'نشارك',d:'نحكي طلب أو قلق أو شخص نحب نفتكره في الصلاة.'},{e:'📖',t:'نصلي معًا',d:'نستخدم صلاة الأسرة أو الصلاة الربانية إذا كانت ضمن تقليدكم.'},{e:'🕊️',t:'نختم',d:'نختم بالطريقة المعتادة في الأسرة والكنيسة.'}])).map((step,index) => <article key={step.t} className="min-w-[132px] max-w-[155px] flex-1 snap-start rounded-xl border border-sky-100 bg-sky-50/65 p-2.5 dark:border-sky-900/50 dark:bg-sky-950/20"><span className="text-lg">{step.e}</span><p className="mt-1 text-[12px] font-black text-[var(--color-text)] dark:text-white">{index+1}. {step.t}</p><p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-slate-300">{step.d}</p></article>)}</div><p className="mt-2 text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-slate-400">{faithPath === 'islam' ? (isEn ? 'This is a child-friendly learning sequence, not a complete jurisprudential guide. Follow your family’s trusted teaching tradition.' : 'ده تسلسل تعليمي مبسّط للأطفال، مش دليل فقهي كامل. اتبعوا طريقة التعليم الموثوقة في أسرتكم.') : (isEn ? 'Christian prayer forms differ across churches and families; adapt the examples to your own tradition.' : 'طريقة الصلاة بتختلف بين الكنائس والأسر؛ اختاروا اللي يناسب أسرتكم وكنيستكم.')}</p></div>}
@@ -235,7 +251,7 @@ export const HomeValuesTrackSection: React.FC<HomeValuesTrackSectionProps> = ({
           <p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-slate-300">{faithPath === 'shared' ? (isEn ? 'Mercy, honesty, gratitude, generosity, respect and helping others are practiced through everyday family life.' : 'الرحمة والصدق والامتنان والعطاء والاحترام ومساعدة الآخرين قيم بنبنيها بالمواقف اليومية.') : faithPath === 'islam' ? (isEn ? 'Explore prayer, wudu and Qur’an meanings gradually, following your family’s practice and the child’s readiness.' : 'اكتشفوا الصلاة والوضوء ومعاني القرآن بالتدريج، وفق ممارسة الأسرة واستعداد الطفل.') : (isEn ? 'Explore family prayer, Bible stories and Christian values in a way that respects your church tradition.' : 'اكتشفوا الصلاة العائلية وحكايات الكتاب المقدس والقيم المسيحية بما يحترم تقليد أسرتكم وكنيستكم.')}</p>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {faithActivities.map((activity) => <article key={activity.titleAr} className="flex flex-col rounded-2xl border border-sky-100 bg-white/90 p-3 dark:border-[#304052] dark:bg-[#142430]"><span className="text-xl">{activity.icon}</span><h5 className="mt-1 text-[11px] font-black text-[var(--color-text)] dark:text-white">{isEn ? activity.titleEn : activity.titleAr}</h5><p className="mt-1 flex-1 text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-slate-300">{isEn ? activity.bodyEn : activity.bodyAr}</p><button type="button" disabled={!onAddRoutineTask} onClick={() => onAddRoutineTask?.(isEn ? activity.taskEn : activity.taskAr, '07:30 م', childId)} className="mt-3 min-h-11 rounded-xl bg-sky-700 px-2.5 py-2 text-[12px] font-extrabold text-white transition hover:bg-sky-800 disabled:opacity-50">{isEn ? 'Add to routine' : 'أضفها للروتين'}</button></article>)}
+          {faithActivities.map((activity) => <article key={activity.titleAr} className="flex flex-col rounded-2xl border border-sky-100 bg-white/90 p-3 dark:border-[#304052] dark:bg-[#142430]"><span className="text-xl">{activity.icon}</span><h5 className="mt-1 text-[11px] font-black text-[var(--color-text)] dark:text-white">{isEn ? activity.titleEn : activity.titleAr}</h5><p className="mt-1 flex-1 text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-slate-300">{isEn ? activity.bodyEn : activity.bodyAr}</p><button type="button" disabled={!onAddRoutineTask} aria-disabled={isAdded(`faith-${activity.titleAr}`) || undefined} onClick={() => addTaskOnce(`faith-${activity.titleAr}`, isEn ? activity.taskEn : activity.taskAr)} className="mt-3 min-h-11 rounded-xl bg-sky-700 px-2.5 py-2 text-[12px] font-extrabold text-white transition-colors motion-reduce:transition-none hover:bg-sky-800 disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-default">{isAdded(`faith-${activity.titleAr}`) ? (isEn ? 'Added ✓' : 'اتضافت ✓') : (isEn ? 'Add to routine' : 'أضفها للروتين')}</button></article>)}
         </div>
         <p className="text-[12px] leading-relaxed text-sky-900 dark:text-sky-200">{isEn ? 'No child should be shamed, frightened or compared over prayer, belief, memorization or participation. Follow age, ability and family tradition; for detailed religious rulings, consult a trusted faith educator.' : 'ممنوع إحراج الطفل أو تخويفه أو مقارنته بسبب الصلاة أو الإيمان أو الحفظ أو المشاركة. راعوا العمر والقدرة وتقليد الأسرة؛ وللتفاصيل الدينية المتخصصة ارجعوا لمعلّم موثوق في تقليدكم الديني.'}</p>
       </section>
@@ -245,14 +261,14 @@ export const HomeValuesTrackSection: React.FC<HomeValuesTrackSectionProps> = ({
           <div><p className="text-[12px] font-black tracking-wide text-orange-700 dark:text-orange-300">{isEn ? 'STORIES • TALK • TRY TOGETHER' : 'حكاية • حوار • تجربة سوا'}</p><h3 className="mt-1 text-sm font-black text-[var(--color-text)] dark:text-white">{isEn ? 'A little story, a real-life moment' : 'حكاية صغيرة.. وأثر نعيشه'}</h3><p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Read, pause for the question, then choose one small activity together.' : 'اقروا الحكاية بصوت هادي، وقفوا عند السؤال، وبعدها اختاروا نشاط صغير تنفذوه سوا.'}</p><p className="mt-2 rounded-xl bg-orange-100/70 px-2.5 py-2 text-[12px] font-bold leading-relaxed text-orange-950 dark:bg-orange-950/30 dark:text-orange-100">{ageStage === '0-2' ? (isEn ? 'For ages 0–2: keep it to pictures, warm voice, gestures and safe imitation. No questions or choices are expected.' : 'من ٠–٢ سنة: اكتفوا بالصور والصوت الهادي والإشارات والتقليد الآمن؛ مش مطلوب من الطفل يجاوب أو يختار.') : ageStage === '2-5' ? (isEn ? 'For ages 2–5: read the choices aloud, let the child point or answer freely, and accept more than one thoughtful response.' : 'من ٢–٥ سنوات: اقرأوا الاختيارات بصوت واضح، وسيبوا الطفل يشاور أو يجاوب بطريقته، واقبلوا التفكير المختلف.') : (isEn ? 'For ages 5–8: invite the child to explain why, imagine another ending and suggest a real-life action.' : 'من ٥–٨ سنوات: اسألوا الطفل ليه اختار الإجابة، وتخيلوا نهاية تانية، واقترحوا تصرفًا حقيقيًا يطبقه.')}</p></div>
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-2xl shadow-sm dark:bg-white/10">📚</span>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 min-[560px]:grid-cols-2 gap-2">
           {storyLibrary.map((story,index) => <article key={story.titleAr} className="flex min-w-0 flex-col rounded-2xl border border-orange-100 bg-white/90 p-3 dark:border-orange-900/60 dark:bg-[#172536]">
             <span className="text-2xl">{story.icon}</span><h4 className="mt-1 text-[11px] font-black leading-5 text-[var(--color-text)] dark:text-white">{isEn ? story.titleEn : story.titleAr}</h4>
             <p className="mt-1 flex-1 text-[12px] leading-relaxed text-[var(--color-muted)]">{isEn ? story.storyEn : story.storyAr}</p>
-            {ageStage !== '0-2' && <div className="mt-2 rounded-xl bg-orange-50/80 p-2 dark:bg-orange-950/25"><p className="text-[12px] font-black text-orange-900 dark:text-orange-200">{isEn ? story.questionEn : story.questionAr}</p><div className="mt-1.5 space-y-1">{(isEn ? story.choicesEn : story.choicesAr).map((choice,choiceIndex) => <button key={choice} type="button" onClick={() => setSelectedScenario(index * 10 + choiceIndex)} aria-pressed={selectedScenario === index * 10 + choiceIndex} className={`min-h-11 w-full rounded-lg border px-2 py-1.5 text-start text-[12px] font-bold transition ${selectedScenario === index * 10 + choiceIndex ? 'border-orange-700 bg-orange-100 text-orange-950 dark:bg-orange-900/40 dark:text-white' : 'border-transparent bg-white/80 text-[var(--color-text)] dark:bg-white/5 dark:text-slate-200'}`}>{choice}</button>)}</div>
+            {ageStage !== '0-2' && <div className="mt-2 rounded-xl bg-orange-50/80 p-2 dark:bg-orange-950/25"><p className="text-[12px] font-black text-orange-900 dark:text-orange-200">{isEn ? story.questionEn : story.questionAr}</p><div className="mt-1.5 space-y-1">{(isEn ? story.choicesEn : story.choicesAr).map((choice,choiceIndex) => <button key={choice} type="button" onClick={() => setSelectedScenario(index * 10 + choiceIndex)} aria-pressed={selectedScenario === index * 10 + choiceIndex} className={`min-h-11 w-full rounded-lg border px-2 py-1.5 text-start text-[12px] font-bold transition-colors motion-reduce:transition-none ${selectedScenario === index * 10 + choiceIndex ? 'border-orange-700 bg-orange-100 text-orange-950 dark:bg-orange-900/40 dark:text-white' : 'border-transparent bg-white/80 text-[var(--color-text)] dark:bg-white/5 dark:text-slate-200'}`}>{choice}</button>)}</div>
               {selectedScenario !== null && Math.floor(selectedScenario / 10) === index && <p role="status" className="mt-2 text-[12px] font-bold leading-relaxed text-emerald-800 dark:text-emerald-200">{selectedScenario % 10 === story.correct ? (isEn ? 'Good thinking! ' : 'اختيار جميل! ') : (isEn ? 'Let’s think again. ' : 'تعالوا نفكر تاني. ')}{isEn ? story.lessonEn : story.lessonAr}</p>}
             </div>}
-            <button type="button" disabled={!onAddRoutineTask} onClick={() => onAddRoutineTask?.(isEn ? story.activityEn : story.activityAr,'07:30 م',childId)} className="mt-2 min-h-11 rounded-xl bg-orange-700 px-2 py-2 text-[12px] font-extrabold text-white transition hover:bg-orange-800 disabled:opacity-50">{isEn ? 'Add activity to routine' : 'أضف النشاط للروتين'}</button>
+            <button type="button" disabled={!onAddRoutineTask} aria-disabled={isAdded(`story-${story.titleAr}`) || undefined} onClick={() => addTaskOnce(`story-${story.titleAr}`, isEn ? story.activityEn : story.activityAr)} className="mt-2 min-h-11 rounded-xl bg-orange-700 px-2 py-2 text-[12px] font-extrabold text-white transition-colors motion-reduce:transition-none hover:bg-orange-800 disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-default">{isAdded(`story-${story.titleAr}`) ? (isEn ? 'Added ✓' : 'اتضافت ✓') : (isEn ? 'Add activity to routine' : 'أضف النشاط للروتين')}</button>
           </article>)}
         </div>
         {ageStage !== '0-2' && <div className="rounded-2xl border border-sky-200/80 bg-white/85 p-3 dark:border-sky-900/60 dark:bg-[#101D26]/80">

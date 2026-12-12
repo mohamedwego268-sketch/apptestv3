@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { calculateChildAge, ChildProfile, LanguageCode, locText } from '../domain/familySpaceCore';
 import type { RecommendationProfile } from '../domain/contentRecommendationEngine';
 import {
@@ -14,6 +14,7 @@ import {
   ParentSupportRole,
   PositiveParentingFocusId,
 } from '../domain/familyWellbeingEngine';
+import { NekbaarAgentAvatar, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 
 const CHILD_MOODS: Array<{
   id: ChildMoodId;
@@ -134,7 +135,7 @@ export interface ParentingSupportCenterProps {
 }
 
 export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
-  kids,
+  kids: rawKids,
   language,
   onSaveChildMood,
   onAddRoutineTask,
@@ -147,6 +148,11 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
   recentRecordsByKid,
 }) => {
   const isEn = language === 'en';
+  // جمهور السطح: أهل فقط (طاقة البيت ومشاعر الطفل بعيون الأهل) —
+  // ما يتركبش في وضع طفل. الدور معروف من اختيار دعم الأم/الأب نفسه؛
+  // من السياق بناخد إيقاف الحركة بس.
+  const { motionEnabled } = useNekbaarAgentProfile();
+  const kids = rawKids.slice(0, 50).filter((kid, index, list) => list.findIndex((item) => item.id === kid.id) === index);
   const [activeKidId, setActiveKidId] = useState<number | null>(initialKidId ?? kids[0]?.id ?? null);
 
   useEffect(() => {
@@ -161,35 +167,92 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
   useEffect(() => {
     setSelectedParentRole(activeParentRole);
   }, [activeParentRole]);
+  // احتياج ولي أمر شخصي: تبديل الأم/الأب أو الأسرة ما يورّثش اختياره لغيره.
+  const familyIdentity = `${String(motherName || '').slice(0, 60)}:${String(fatherName || '').slice(0, 60)}:${kids.map((kid) => `${kid.id}:${kid.remoteId || kid.birth || ''}`).join('|')}`;
+  const [previousSupportIdentity, setPreviousSupportIdentity] = useState(`${activeParentRole}:${familyIdentity}`);
+  const familyIdentityRef = useRef(familyIdentity);
+  useEffect(() => { familyIdentityRef.current = familyIdentity; }, [familyIdentity]);
 
   const [selectedParentCardIdx, setSelectedParentCardIdx] = useState<number>(0);
-  const [selectedMoodByKid, setSelectedMoodByKid] = useState<Record<number, ChildMoodId>>({});
-  const [savedMoodByKid, setSavedMoodByKid] = useState<Record<number, ChildMoodId>>({});
+  // مفتاح المزاج بهوية الطفل (معرف بعيد/ميلاد) مش الرقم بس: أسرة تانية
+  // بنفس الرقم ما تورّثش مزاج طفل غيرها.
+  const kidKey = (kid: { id: number; remoteId?: string | number; birth?: string }) => `${kid.id}:${kid.remoteId || kid.birth || ''}`;
+  const [selectedMoodByKid, setSelectedMoodByKid] = useState<Record<string, ChildMoodId>>({});
+  const [savedMoodByKid, setSavedMoodByKid] = useState<Record<string, ChildMoodId>>({});
   const [savingMood, setSavingMood] = useState(false);
-  const [moodSaveError, setMoodSaveError] = useState<string | null>(null);
+  const [moodSaveError, setMoodSaveError] = useState<{ kidKey: string; kind: 'not_saved' | 'connection' } | null>(null);
+  const savingMoodTokenRef = useRef(0);
+  const activeSavingMoodTokenRef = useRef(0);
+  const addedRoutineRef = useRef<Set<string>>(new Set());
   const [selectedScenario, setSelectedScenario] = useState<(typeof PARENTING_SCENARIOS)[number]['id']>('big-feelings');
-  const [householdEnergy, setHouseholdEnergy] = useState<HouseholdEnergy>('steady');
-  const [householdCoordination, setHouseholdCoordination] = useState<HouseholdCoordination>('shared');
+  const [householdEnergy, setHouseholdEnergy] = useState<HouseholdEnergy | null>(null);
+  const [householdCoordination, setHouseholdCoordination] = useState<HouseholdCoordination | null>(null);
   const [selectedPositiveFocus, setSelectedPositiveFocus] = useState<PositiveParentingFocusId>('confidence');
   const [selectedBondingMode, setSelectedBondingMode] = useState<FamilyBondingModeId>('dialogue');
-  const [parentNeed, setParentNeed] = useState<'rest' | 'listening' | 'shared_load' | 'reassurance'>('rest');
+  const [parentNeed, setParentNeed] = useState<'rest' | 'listening' | 'shared_load' | 'reassurance' | null>(null);
   const [parentResetStep, setParentResetStep] = useState(0);
   const [childSupportStep, setChildSupportStep] = useState(0);
+  // مهمة الروتين الواحدة تتضاف مرة واحدة بس من الشاشة دي، بمفتاح ثابت
+  // ما بيتغيرش مع اللغة أو إعادة الرسم.
+  const [addedRoutineKeys, setAddedRoutineKeys] = useState<string[]>([]);
+  // تصفير قبل الرسم: احتياج/مزاج ولي أمر أو أسرة سابقة ما يبانش لحظة لغيره.
+  const supportIdentity = `${activeParentRole}:${familyIdentity}`;
+  if (previousSupportIdentity !== supportIdentity) {
+    const familyChanged = previousSupportIdentity.split(':').slice(1).join(':') !== familyIdentity;
+    setPreviousSupportIdentity(supportIdentity);
+    setParentNeed(null);
+    setParentResetStep(0);
+    if (familyChanged) {
+      setHouseholdEnergy(null);
+      setHouseholdCoordination(null);
+      setSelectedMoodByKid({});
+      setSavedMoodByKid({});
+      setMoodSaveError(null);
+      activeSavingMoodTokenRef.current = 0;
+      setSavingMood(false);
+      setAddedRoutineKeys([]);
+      addedRoutineRef.current.clear();
+      setChildSupportStep(0);
+    }
+  }
+  const addRoutineOnce = (key: string, taskName: string, time: string, kidId: number | null) => {
+    if (!onAddRoutineTask || addedRoutineRef.current.has(key) || addedRoutineKeys.includes(key)) return;
+    addedRoutineRef.current.add(key);
+    try {
+      onAddRoutineTask(taskName, time, kidId);
+      setAddedRoutineKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    } catch {
+      addedRoutineRef.current.delete(key);
+      // ما نعلّمش «اتضافت» لو الإضافة نفسها فشلت.
+    }
+  };
+  const routineAddedLabel = isEn ? '✓ Added to routine' : '✓ اتضافت للروتين';
   const parentNeedContent = {
     rest: { ar: 'محتاج/ة أهدى وأستعيد طاقتي', en: 'I need a pause and some energy back', promptAr: 'خدوا دقيقة بعيد عن الضوضاء لو ده آمن، اشربوا مياه، واختاروا مهمة واحدة ممكن تستنى.', promptEn: 'Take a quiet minute if it is safe, drink some water, and choose one task that can wait.', taskAr: 'استراحة قصيرة للأب أو الأم بدون مهام', taskEn: 'A short no-task break for a parent' },
     listening: { ar: 'محتاج/ة حد يسمعني من غير حلول', en: 'I need someone to listen without fixing', promptAr: 'قولوا لشخص موثوق: محتاج/ة عشر دقايق تحكيلي فيها من غير نصايح، وبعدها نشوف محتاجين إيه.', promptEn: 'Tell someone you trust: I need ten minutes to be heard without advice; then we can decide what helps.', taskAr: 'وقت استماع متبادل بين الوالدين', taskEn: 'A listening check-in between parents' },
     shared_load: { ar: 'محتاج/ة الحمل يتقسم بشكل أوضح', en: 'I need the load shared more clearly', promptAr: 'حوّلوا الطلب لمهمة محددة بموعد واضح: مين هيعمل إيه وإمتى؟ وابدأوا بالأكثر إلحاحًا فقط.', promptEn: 'Turn the request into one specific task and time: who will do what, and when? Start with only what is urgent.', taskAr: 'مراجعة توزيع مهمة واحدة بين الوالدين', taskEn: 'Review and share one household task' },
     reassurance: { ar: 'محتاج/ة أفتكر إن مش لازم أكون مثالي', en: 'I need reassurance that I do not have to be perfect', promptAr: 'اختاروا معيار نجاح صغير لليوم: أمان الطفل، احتياج أساسي، ولحظة تواصل. الباقي ممكن يستنى.', promptEn: 'Choose a small definition of success today: child safety, one basic need, and one moment of connection. The rest can wait.', taskAr: 'تحديد أولوية واقعية واحدة لليوم', taskEn: 'Choose one realistic priority for today' },
-  }[parentNeed];
+  }[parentNeed ?? 'rest'];
 
+
+  const activeKidIdentity = (() => {
+    const kid = kids.find((item) => item.id === activeKidId) || kids[0];
+    return kid ? kidKey(kid) : 'none';
+  })();
+  const [previousActiveKidIdentity, setPreviousActiveKidIdentity] = useState(activeKidIdentity);
+  if (previousActiveKidIdentity !== activeKidIdentity) {
+    setPreviousActiveKidIdentity(activeKidIdentity);
+    // خطوة دعم طفل ما تتنقلش لطفل تاني حتى لو نفس الرقم، ولا لحظة واحدة.
+    setChildSupportStep(0);
+  }
 
   const activeKid = useMemo(
     () => kids.find((kid) => kid.id === activeKidId) || kids[0] || null,
     [kids, activeKidId]
   );
-  const activeKidRecords = activeKid ? recentRecordsByKid?.[activeKid.id] ?? [] : [];
-  const activeMood = activeKid ? CHILD_MOODS.find((mood) => mood.id === selectedMoodByKid[activeKid.id]) : null;
-  const savedMood = activeKid ? CHILD_MOODS.find((mood) => mood.id === savedMoodByKid[activeKid.id]) : null;
+  const activeKidRecords = activeKid ? (recentRecordsByKid?.[activeKid.id] ?? []).slice(0, 50) : [];
+  const activeMood = activeKid ? CHILD_MOODS.find((mood) => mood.id === selectedMoodByKid[kidKey(activeKid)]) : null;
+  const savedMood = activeKid ? CHILD_MOODS.find((mood) => mood.id === savedMoodByKid[kidKey(activeKid)]) : null;
   const scenario = PARENTING_SCENARIOS.find((item) => item.id === selectedScenario) || PARENTING_SCENARIOS[0];
   const ageLabel = activeKid ? calculateChildAge(activeKid.birth, language).label : '';
 
@@ -306,29 +369,40 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
       : 'لاحظوا الحاجات اللي ماشية كويس، واستمروا في السؤال عن احتياجات بعض قبل ما الضغط يتراكم.');
 
   const handleSaveMood = async () => {
-    if (!activeKid || !activeMood || savingMood) return;
+    if (!activeKid || !activeMood || activeSavingMoodTokenRef.current) return;
+    const savingToken = ++savingMoodTokenRef.current;
+    activeSavingMoodTokenRef.current = savingToken;
+    const kidId = activeKid.id;
+    const savedKidKey = kidKey(activeKid);
+    const savedFamilyIdentity = familyIdentity;
+    const mood = activeMood;
     setSavingMood(true);
     setMoodSaveError(null);
     try {
-      const saved = await onSaveChildMood(activeKid.id, activeMood);
+      const saved = await onSaveChildMood(kidId, mood);
+      if (familyIdentityRef.current !== savedFamilyIdentity) return;
       if (saved) {
-        setSavedMoodByKid((previous) => ({ ...previous, [activeKid.id]: activeMood.id }));
+        setSavedMoodByKid((previous) => ({ ...previous, [savedKidKey]: mood.id }));
       } else {
-        setMoodSaveError(isEn
-          ? 'This check-in was not saved. Please make sure the child profile is saved to the family account, then try again.'
-          : 'المتابعة ما اتحفظتش. اتأكدوا إن ملف الطفل محفوظ في حساب الأسرة، وبعدها حاولوا تاني.');
+        // الخطأ مربوط بطفله: تبديل الطفل أثناء الحفظ ما ينقلوش لغيره.
+        setMoodSaveError({ kidKey: savedKidKey, kind: 'not_saved' });
       }
     } catch {
-      setMoodSaveError(isEn
-        ? 'A connection issue prevented saving. Your check-in is still available here; please try again.'
-        : 'حصلت مشكلة في الاتصال ومنقدرناش نحفظ المتابعة. الحالة لم تُحفظ، جرّبوا مرة تانية.');
+      if (familyIdentityRef.current !== savedFamilyIdentity) return;
+      setMoodSaveError({ kidKey: savedKidKey, kind: 'connection' });
     } finally {
-      setSavingMood(false);
+      if (activeSavingMoodTokenRef.current === savingToken) {
+        activeSavingMoodTokenRef.current = 0;
+        setSavingMood(false);
+      }
     }
   };
 
   return (
-    <div className="space-y-4" dir={isEn ? 'ltr' : 'rtl'} data-testid="parenting-support-center">
+    <div className={`space-y-4 ${motionEnabled ? '' : 'nk-section-still'}`} dir={isEn ? 'ltr' : 'rtl'} data-testid="parenting-support-center">
+      {!motionEnabled && (
+        <style>{`.nk-section-still, .nk-section-still * { animation: none !important; transition: none !important; }`}</style>
+      )}
       {/* =====================================================================
           1. EMOTIONAL SUPPORT FOR PARENTS (MOTHERS & FATHERS) + HOUSEHOLD CHECK-IN
           ===================================================================== */}
@@ -338,7 +412,8 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-500/12 text-2xl">🏡</span>
+            {/* الشخصية بتتبع اختيار دعم الأم/الأب فعلًا: مرجانية للأم وتيل للأب. */}
+            <NekbaarAgentAvatar size={48} profile={selectedParentRole} mood="welcome" />
             <div className="min-w-0">
               <h3 className="text-sm font-black text-[var(--color-text)] dark:text-white">
                 {isEn ? 'The whole household · Parents first' : 'البيت كله · الأب والأم أولًا'}
@@ -357,6 +432,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               data-testid="parent-support-role-mother"
               aria-pressed={selectedParentRole === 'mother'}
               onClick={() => {
+                if (selectedParentRole !== 'mother') { setParentNeed(null); setParentResetStep(0); }
                 setSelectedParentRole('mother');
                 setSelectedParentCardIdx(0);
               }}
@@ -373,6 +449,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               data-testid="parent-support-role-father"
               aria-pressed={selectedParentRole === 'father'}
               onClick={() => {
+                if (selectedParentRole !== 'father') { setParentNeed(null); setParentResetStep(0); }
                 setSelectedParentRole('father');
                 setSelectedParentCardIdx(0);
               }}
@@ -400,6 +477,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                 <button
                   key={card.id}
                   type="button"
+                  aria-pressed={idx === selectedParentCardIdx}
                   data-testid={`parent-support-card-tab-${idx}`}
                   onClick={() => setSelectedParentCardIdx(idx)}
                   className={`min-h-11 rounded-lg px-2.5 py-1 text-[11px] font-extrabold border transition-all cursor-pointer ${
@@ -426,8 +504,10 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button
               type="button"
+              disabled={!onAddRoutineTask} aria-disabled={addedRoutineKeys.includes(`parent-card:${selectedParentRole}:${activeParentCard.id}`)}
               onClick={() =>
-                onAddRoutineTask?.(
+                addRoutineOnce(
+                  `parent-card:${selectedParentRole}:${activeParentCard.id}`,
                   isEn ? activeParentCard.routineTaskEn : activeParentCard.routineTaskAr,
                   activeParentCard.routineTime,
                   null
@@ -435,14 +515,14 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               }
               className="min-h-[44px] rounded-xl bg-rose-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-800 transition-colors cursor-pointer"
             >
-              + {isEn ? 'Schedule parent recharge in routine' : 'ضيفوا وقت راحة ليكم للروتين'}
+              {addedRoutineKeys.includes(`parent-card:${selectedParentRole}:${activeParentCard.id}`) ? routineAddedLabel : `+ ${isEn ? 'Schedule parent recharge in routine' : 'ضيفوا وقت راحة ليكم للروتين'}`}
             </button>
           </div>
         </div>
 
         <section data-testid="parent-reset-practice" className="rounded-2xl border border-orange-300/50 bg-gradient-to-br from-orange-50/90 via-white to-rose-50/60 p-3.5 space-y-3 dark:border-orange-900/50 dark:from-[#2A211D] dark:via-[#142430] dark:to-[#241B26]">
           <div className="flex items-start justify-between gap-2">
-            <div><p className="text-[12px] font-black tracking-wide text-orange-800 dark:text-orange-200">{isEn ? 'A MOMENT FOR YOU' : 'دقيقة ليكم كأب أو أم'}</p><h4 className="mt-1 text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'What would help you right now?' : 'إيه اللي ممكن يساعدكم دلوقتي؟'}</h4><p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Choose honestly. This is a private reflection on this screen, not a diagnosis or a saved record.' : 'اختاروا بصدق ومن غير لوم. دي مساحة تفكير على الشاشة فقط، مش تشخيص ولا سجل محفوظ.'}</p></div>
+            <div><h4 className="text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'What would help you right now?' : 'إيه اللي ممكن يساعدكم دلوقتي؟'}</h4><p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Choose honestly. This is a private reflection on this screen, not a diagnosis or a saved record.' : 'اختاروا بصدق ومن غير لوم. دي مساحة تفكير على الشاشة فقط، مش تشخيص ولا سجل محفوظ.'}</p></div>
             <span className="text-2xl">🧡</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -453,54 +533,30 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               ['reassurance','🌱',isEn ? 'Reassurance' : 'طمأنة'],
             ] as const).map(([id,emoji,label]) => <button key={id} type="button" aria-pressed={parentNeed === id} onClick={() => {setParentNeed(id);setParentResetStep(0);}} className={`min-h-11 rounded-xl border px-2 py-2 text-[12px] font-extrabold transition ${parentNeed === id ? 'border-orange-500 bg-orange-100 text-orange-950 dark:bg-orange-900/40 dark:text-orange-100' : 'border-[var(--color-border)] bg-white/80 text-[var(--color-text)] dark:border-[#29404D] dark:bg-[#0B131A]/70'}`}>{emoji} {label}</button>)}
           </div>
+          {!parentNeed ? (
+            <p className="rounded-xl bg-white/85 p-3 text-xs font-bold leading-relaxed text-[var(--color-muted)] dark:bg-[#0B131A]/70">{isEn ? 'Pick the closest one — there is no right answer, and nothing is chosen for you.' : 'اختاروا الأقرب ليكم، مفيش إجابة صح ومفيش حاجة متعلمة من قبل ما تختاروا.'}</p>
+          ) : (
           <div className="rounded-xl bg-white/85 p-3 dark:bg-[#0B131A]/70">
             <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{isEn ? parentNeedContent.promptEn : parentNeedContent.promptAr}</p>
             <div className="mt-3 flex items-center justify-between gap-2"><p className="text-[12px] font-black text-orange-800 dark:text-orange-200">{isEn ? 'A 3-step reset' : 'وقفة من ٣ خطوات'}</p><span className="text-[12px] text-[var(--color-muted)]">{parentResetStep + 1}/3</span></div>
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
+            <div className="mt-2 grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5">
               {(isEn ? ['Pause safely','Name the need','Choose one step'] : ['قفوا بأمان','سمّوا احتياجكم','اختاروا خطوة']).map((label,index) => <button key={label} type="button" aria-pressed={parentResetStep === index} onClick={() => setParentResetStep(index)} className={`min-h-11 rounded-lg px-1.5 py-2 text-[12px] font-extrabold ${parentResetStep === index ? 'bg-orange-600 text-white' : parentResetStep > index ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100' : 'bg-orange-50 text-orange-900 dark:bg-orange-950/30 dark:text-orange-100'}`}>{index+1}. {label}</button>)}
             </div>
             <p className="mt-2 text-[12px] leading-relaxed text-[var(--color-muted)]">{parentResetStep === 0 ? (isEn ? 'If the child is with you, first make sure they are in a safe place with a trusted adult before stepping away.' : 'لو الطفل معاكم، اتأكدوا الأول إنه في مكان آمن ومع شخص كبير موثوق قبل ما تبعدوا.') : parentResetStep === 1 ? (isEn ? 'Name the need without judging yourself: rest, listening, help or reassurance.' : 'سمّوا الاحتياج من غير حكم على نفسكم: راحة، استماع، مساعدة أو طمأنة.') : (isEn ? 'Ask for one specific, realistic action. Small support is still support.' : 'اطلبوا مساعدة واحدة محددة وواقعية. المساندة الصغيرة برضه مساندة.')}</p>
-            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setParentResetStep((step) => (step + 1) % 3)} className="min-h-11 rounded-xl bg-orange-700 px-3 py-2 text-[12px] font-extrabold text-white">{isEn ? 'Next step' : 'الخطوة اللي بعدها'}</button><button type="button" onClick={() => onAddRoutineTask?.(isEn ? parentNeedContent.taskEn : parentNeedContent.taskAr,'08:00 م',null)} className="min-h-11 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-[12px] font-extrabold text-orange-900 dark:text-orange-100">+ {isEn ? 'Add to family routine' : 'ضيفوا لروتين الأسرة'}</button></div>
+            <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setParentResetStep((step) => (step + 1) % 3)} className="min-h-11 rounded-xl bg-orange-700 px-3 py-2 text-[12px] font-extrabold text-white">{isEn ? 'Next step' : 'الخطوة اللي بعدها'}</button><button type="button" disabled={!onAddRoutineTask} aria-disabled={addedRoutineKeys.includes(`parent-need:${selectedParentRole}:${parentNeed}`)} onClick={() => addRoutineOnce(`parent-need:${selectedParentRole}:${parentNeed}`, isEn ? parentNeedContent.taskEn : parentNeedContent.taskAr,'08:00 م',null)} className="min-h-11 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-[12px] font-extrabold text-orange-900 dark:text-orange-100 disabled:opacity-60">{addedRoutineKeys.includes(`parent-need:${selectedParentRole}:${parentNeed}`) ? routineAddedLabel : `+ ${isEn ? 'Add to family routine' : 'ضيفوا لروتين الأسرة'}`}</button></div>
           </div>
+          )}
         </section>
-
-        <div
-          data-testid="household-balance-visual"
-          className="rounded-2xl border border-rose-500/15 bg-gradient-to-br from-white via-rose-50/50 to-teal-50/60 p-3.5 dark:from-[#18232D] dark:via-[#241B26] dark:to-[#122A2B]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'A small map for a calmer home' : 'خريطة صغيرة لبيت أهدى'}</p>
-              <p className="mt-1 text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? 'Notice the load, talk together, then choose one realistic step.' : 'لاحظوا الحمل، اتكلموا سوا، وبعدها اختاروا خطوة واقعية واحدة.'}</p>
-            </div>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-500/10 text-xl">⚖️</span>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-1.5">
-            {[
-              { n: '١', icon: '🌡️', ar: householdEnergy === 'steady' ? 'الطاقة مستقرة' : householdEnergy === 'tired' ? 'محتاجين راحة' : 'الضغط كبير', en: householdEnergy === 'steady' ? 'Energy is steady' : householdEnergy === 'tired' ? 'Rest is needed' : 'Pressure is high' },
-              { n: '٢', icon: '🤝', ar: householdCoordination === 'shared' ? 'المسؤوليات مشتركة' : householdCoordination === 'uneven' ? 'الحمل محتاج يتوزع' : 'محتاجين نتفق', en: householdCoordination === 'shared' ? 'Shared responsibilities' : householdCoordination === 'uneven' ? 'Rebalance the load' : 'Agree together' },
-              { n: '٣', icon: '🌱', ar: 'خطوة واحدة صغيرة', en: 'One small next step' },
-            ].map((step, index) => (
-              <React.Fragment key={step.n}>
-                <div className="min-w-0 rounded-xl border border-white/80 bg-white/80 px-1.5 py-2 text-center shadow-sm dark:border-white/10 dark:bg-white/5">
-                  <span className="mx-auto grid h-7 w-7 place-items-center rounded-full bg-rose-500/10 text-sm">{step.icon}</span>
-                  <p className="mt-1 text-[12px] font-black leading-relaxed text-[var(--color-text)] dark:text-white">{isEn ? step.en : step.ar}</p>
-                </div>
-              </React.Fragment>
-            ))}
-          </div>
-          <p className="mt-2 text-[12px] text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'A private reflection on this screen only — not saved or sent.' : 'مساحة تفكير خاصة على الشاشة دي فقط — الاختيارات مش محفوظة ولا مُرسلة.'}</p>
-        </div>
 
         <div className="space-y-2">
           <p className="text-xs font-extrabold text-[var(--color-text)] dark:text-white">{isEn ? 'How is the household energy today?' : 'طاقة البيت والأب والأم عاملة إيه النهارده؟'}</p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
             {([
               ['steady', '🙂', 'مستقرين', 'Steady'],
               ['tired', '😮‍💨', 'محتاجين راحة', 'Need a break'],
               ['overloaded', '🫶', 'الضغط كبير', 'Overloaded'],
             ] as const).map(([id, emoji, ar, en]) => (
-              <button key={id} type="button" aria-pressed={householdEnergy === id} onClick={() => setHouseholdEnergy(id)} className={`min-h-[68px] rounded-2xl border px-2 py-2 text-center text-[11px] font-extrabold shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 active:scale-[.98] ${householdEnergy === id ? 'border-rose-500 bg-rose-500/12 text-rose-800 dark:text-rose-200' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
+              <button key={id} type="button" aria-pressed={householdEnergy === id} onClick={() => setHouseholdEnergy(id)} className={`min-h-[68px] rounded-2xl border px-2 py-2 text-center text-[11px] font-extrabold shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 motion-safe:active:scale-[.98] ${householdEnergy === id ? 'border-rose-500 bg-rose-500/12 text-rose-800 dark:text-rose-200' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
                 <span className="block text-xl">{emoji}</span><span>{isEn ? en : ar}</span>
               </button>
             ))}
@@ -514,17 +570,19 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               ['uneven', 'فيه حمل على طرف أكتر', 'Uneven load'],
               ['not_discussed', 'محتاجين نتكلم ونتفق', 'Need to discuss'],
             ] as const).map(([id, ar, en]) => (
-              <button key={id} type="button" aria-pressed={householdCoordination === id} onClick={() => setHouseholdCoordination(id)} className={`min-h-[46px] rounded-2xl border px-3 py-2.5 text-xs font-bold shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 active:scale-[.98] ${householdCoordination === id ? 'border-teal-500 bg-teal-500/10 text-teal-800 dark:text-teal-200' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>{isEn ? en : ar}</button>
+              <button key={id} type="button" aria-pressed={householdCoordination === id} onClick={() => setHouseholdCoordination(id)} className={`min-h-[46px] rounded-2xl border px-3 py-2.5 text-xs font-bold shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 motion-safe:active:scale-[.98] ${householdCoordination === id ? 'border-teal-500 bg-teal-500/10 text-teal-800 dark:text-teal-200' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>{isEn ? en : ar}</button>
             ))}
           </div>
         </div>
+        {(householdEnergy || householdCoordination) && (
         <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-3.5 shadow-sm space-y-2.5 dark:border-[#29404D] dark:bg-[#0B131A]/65">
-          <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{householdGuidance}</p>
-          <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{coordinationGuidance}</p>
-          <button type="button" onClick={() => onAddRoutineTask?.(isEn ? '10-minute parent check-in and task sharing' : 'جلسة تنسيق وراحة للأب والأم لمدة ١٠ دقائق', '08:30 م', null)} className="min-h-[44px] rounded-xl bg-teal-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-teal-800">
-            + {isEn ? 'Add a family check-in to the routine' : 'ضيفوا وقت تنسيق للأسرة للروتين'}
+          {householdEnergy && <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{householdGuidance}</p>}
+          {householdCoordination && <p className="text-xs font-bold leading-relaxed text-[var(--color-text)] dark:text-[#E2E8F0]">{coordinationGuidance}</p>}
+          <button type="button" disabled={!onAddRoutineTask || addedRoutineKeys.includes('family-check-in')} onClick={() => addRoutineOnce('family-check-in', isEn ? '10-minute parent check-in and task sharing' : 'جلسة تنسيق وراحة للأب والأم لمدة ١٠ دقائق', '08:30 م', null)} className="min-h-[44px] rounded-xl bg-teal-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-teal-800">
+            {addedRoutineKeys.includes('family-check-in') ? routineAddedLabel : `+ ${isEn ? 'Add a family check-in to the routine' : 'ضيفوا وقت تنسيق للأسرة للروتين'}`}
           </button>
         </div>
+        )}
         <p className="text-[12px] leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? 'This is a supportive reflection, not a mental-health assessment or diagnosis. Household answers stay in this screen and are not saved.' : 'دي مساحة مساندة للتفكير، مش تقييم أو تشخيص نفسي. اختيارات البيت هنا لا تُحفظ ولا تُرسل.'}</p>
       </section>
 
@@ -545,13 +603,13 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
         {kids.length > 0 ? (
           <>
             {!hideChildSelector && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex max-w-full gap-2 overflow-x-auto pb-1" role="group" aria-label={isEn ? 'Choose a child' : 'اختاروا طفل'}>
                 {kids.map((kid) => (
                   <button key={kid.id} type="button" aria-pressed={activeKid?.id === kid.id} onClick={() => {
                       setActiveKidId(kid.id);
                       onActiveKidChange?.(kid.id);
-                    }} className={`min-h-[44px] rounded-2xl border px-3 py-2 text-xs font-extrabold shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 ${activeKid?.id === kid.id ? 'border-sky-600 bg-sky-600 text-white' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
-                    {kid.emoji} {locText(kid.name, language)}
+                    }} className={`min-h-[44px] max-w-[70vw] shrink-0 break-words rounded-2xl border px-3 py-2 text-xs font-extrabold shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 ${activeKid?.id === kid.id ? 'border-sky-600 bg-sky-600 text-white' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
+                    {String(kid.emoji || '').slice(0, 16)} {locText(kid.name, language).slice(0, 60)}
                   </button>
                 ))}
               </div>
@@ -559,7 +617,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             {activeKid && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">{locText(activeKid.name, language)} · {ageLabel || (isEn ? 'Age not recorded' : 'لسه ما سجلتوش عمره')}</p>
+                  <p className="text-xs font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">{locText(activeKid.name, language).slice(0, 60)} · {ageLabel || (isEn ? 'Age not recorded' : 'لسه ما سجلتوش عمره')}</p>
                   <span className="text-[11px] font-bold text-[var(--color-muted)]">{isEn ? 'Saved in this child’s profile' : 'بيتسجل في ملف الطفل'}</span>
                 </div>
 
@@ -580,12 +638,12 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
 
                 {activeMood && (
                   <div data-testid="child-co-regulation-practice" className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-50/80 via-white to-sky-50/70 p-3 dark:from-[#132B35] dark:via-[#101D26] dark:to-[#172D3A]">
-                    <div className="flex items-start justify-between gap-2"><div><p className="text-[12px] font-black text-cyan-900 dark:text-cyan-200">{isEn ? 'CALMING HELP FOR EVERY AGE' : 'إزاي نساعد الطفل يهدأ حسب سنه'}</p><h4 className="mt-1 text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'How can I help my child right now?' : 'أساعد طفلي إزاي دلوقتي؟'}</h4></div><span className="text-xl">🫶</span></div>
-                    <div className="mt-3 grid grid-cols-3 gap-1.5">
+                    <div className="flex items-start justify-between gap-2"><div><h4 className="text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'How can I help my child right now?' : 'أساعد طفلي إزاي دلوقتي؟'}</h4></div><span className="text-xl">🫶</span></div>
+                    <div className="mt-3 grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5">
                       {childRegulationPlan.map((step,index) => <button key={step} type="button" aria-pressed={childSupportStep === index} onClick={() => setChildSupportStep(index)} className={`min-h-[54px] rounded-xl border px-2 py-2 text-start text-[12px] font-extrabold leading-relaxed ${childSupportStep === index ? 'border-cyan-600 bg-cyan-100 text-cyan-950 dark:bg-cyan-900/40 dark:text-cyan-100' : 'border-cyan-200/70 bg-white/80 text-[var(--color-text)] dark:border-cyan-900/60 dark:bg-[#0B131A]/60 dark:text-slate-200'}`}>{index+1}. {isEn ? ['Notice','Connect','Support'][index] : ['لاحظ','اتواصل','اسند'][index]}</button>)}
                     </div>
                     <p className="mt-2 rounded-xl bg-white/85 p-3 text-[11px] font-bold leading-relaxed text-[var(--color-text)] dark:bg-[#0B131A]/70 dark:text-[#E2E8F0]">{childRegulationPlan[childSupportStep]}</p>
-                    <button type="button" onClick={() => onAddRoutineTask?.(isEn ? '10-minute calm connection and co-regulation with child' : '١٠ دقائق تواصل وتهدئة مشتركة مع الطفل', '05:30 م', activeKid?.id ?? null)} className="mt-2 min-h-11 rounded-xl bg-cyan-800 px-3 py-2 text-[12px] font-extrabold text-white hover:bg-cyan-900">+ {isEn ? 'Add a calm connection moment' : 'ضيفوا وقت هادي مع طفلكم للروتين'}</button>
+                    <button type="button" disabled={!onAddRoutineTask} aria-disabled={addedRoutineKeys.includes(`calm-connection:${activeKid ? kidKey(activeKid) : 'family'}`)} onClick={() => addRoutineOnce(`calm-connection:${activeKid ? kidKey(activeKid) : 'family'}`, isEn ? '10-minute calm connection and co-regulation with child' : '١٠ دقائق تواصل وتهدئة مشتركة مع الطفل', '05:30 م', activeKid?.id ?? null)} className="mt-2 min-h-11 rounded-xl bg-cyan-800 px-3 py-2 text-[12px] font-extrabold text-white hover:bg-cyan-900">{addedRoutineKeys.includes(`calm-connection:${activeKid ? kidKey(activeKid) : 'family'}`) ? routineAddedLabel : `+ ${isEn ? 'Add a calm connection moment' : 'ضيفوا وقت هادي مع طفلكم للروتين'}`}</button>
                     <p className="mt-2 text-[12px] leading-relaxed text-[var(--color-muted)]">{isEn ? 'Follow the child’s cues and safety needs. Never force touch, eye contact, breathing exercises or talking.' : 'خدوا بالكم من إشارات طفلكم وراحته. ما تجبروهوش على الحضن أو النظر في العين أو التنفس بطريقة معينة أو الكلام.'}</p>
                   </div>
                 )}
@@ -595,7 +653,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                       <p className="text-xs font-black text-sky-950 dark:text-sky-100">{isEn ? 'From feeling to connection' : 'نفهم إحساسه ونقرب منه'}</p>
                       <span className="rounded-full bg-sky-600/10 px-2 py-1 text-[11px] font-black text-sky-800 dark:text-sky-200">{activeMood.emoji} {isEn ? activeMood.labelEn : activeMood.labelAr}</span>
                     </div>
-                    <div className="mt-3 grid grid-cols-4 gap-1.5">
+                    <div className="mt-3 grid grid-cols-2 min-[420px]:grid-cols-4 gap-1.5">
                       {(isEn ? ['Notice', 'Name', 'Listen', 'Support'] : ['لاحظ', 'سمّي', 'اسمع', 'اسند']).map((label, index) => (
                         <div key={label} className="min-w-0 text-center">
                           <span className="mx-auto grid h-8 w-8 place-items-center rounded-full border border-sky-500/20 bg-white text-xs font-black text-sky-800 shadow-sm dark:bg-[#0B131A] dark:text-sky-200">{index + 1}</span>
@@ -608,10 +666,10 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                 )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {CHILD_MOODS.map((mood) => (
-                    <button key={mood.id} type="button" aria-pressed={selectedMoodByKid[activeKid.id] === mood.id} onClick={() => {
-                        setSelectedMoodByKid((previous) => ({ ...previous, [activeKid.id]: mood.id }));
+                    <button key={mood.id} type="button" aria-pressed={selectedMoodByKid[kidKey(activeKid)] === mood.id} onClick={() => {
+                        setSelectedMoodByKid((previous) => ({ ...previous, [kidKey(activeKid)]: mood.id }));
                         setMoodSaveError(null);
-                      }} className={`min-h-[68px] rounded-2xl border px-2 py-2.5 text-center shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 active:scale-[.98] ${selectedMoodByKid[activeKid.id] === mood.id ? 'border-sky-600 bg-sky-500/15 text-sky-900 dark:text-sky-100' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
+                      }} className={`min-h-[68px] rounded-2xl border px-2 py-2.5 text-center shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 motion-safe:active:scale-[.98] ${selectedMoodByKid[kidKey(activeKid)] === mood.id ? 'border-sky-600 bg-sky-500/15 text-sky-900 dark:text-sky-100' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
                       <span className="block text-xl">{mood.emoji}</span><span className="text-[11px] font-extrabold">{isEn ? mood.labelEn : mood.labelAr}</span>
                     </button>
                   ))}
@@ -623,13 +681,15 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                       🌱 {isEn ? childStageGuidance.moodFollowUpEn : childStageGuidance.moodFollowUpAr}
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" disabled={savingMood} onClick={() => void handleSaveMood()} className="min-h-[44px] rounded-xl bg-sky-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">
-                        {savingMood ? (isEn ? 'Saving…' : 'جاري الحفظ…') : (isEn ? 'Save to this child’s record' : 'احفظوا في ملف الطفل')}
+                      <button type="button" aria-disabled={savingMood || savedMood?.id === activeMood.id} aria-busy={savingMood} onClick={() => { if (!savingMood && savedMood?.id !== activeMood.id) void handleSaveMood(); }} className="min-h-[44px] rounded-xl bg-sky-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">
+                        {savingMood ? (isEn ? 'Saving…' : 'جاري الحفظ…') : savedMood?.id === activeMood.id ? (isEn ? '✓ Saved' : '✓ اتحفظت') : (isEn ? 'Save to this child’s record' : 'احفظوا في ملف الطفل')}
                       </button>
                       <button
                         type="button"
+                        disabled={!onAddRoutineTask} aria-disabled={addedRoutineKeys.includes(`mood-connection:${kidKey(activeKid)}:${activeMood?.id ?? 'stage'}`)}
                         onClick={() =>
-                          onAddRoutineTask?.(
+                          addRoutineOnce(
+                            `mood-connection:${kidKey(activeKid)}:${activeMood?.id ?? 'stage'}`,
                             isEn ? childStageGuidance.suggestedRoutineTaskEn : childStageGuidance.suggestedRoutineTaskAr,
                             '05:30 م',
                             activeKid.id
@@ -637,11 +697,19 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
                         }
                         className="min-h-[44px] rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2 text-xs font-extrabold text-sky-800 dark:text-sky-200"
                       >
-                        + {isEn ? 'Add connection step to routine' : 'ضيفوا وقت هادي مع طفلكم للروتين'}
+                        {addedRoutineKeys.includes(`mood-connection:${kidKey(activeKid)}:${activeMood?.id ?? 'stage'}`) ? routineAddedLabel : `+ ${isEn ? 'Add connection step to routine' : 'ضيفوا وقت هادي مع طفلكم للروتين'}`}
                       </button>
                     </div>
-                    {savedMood?.id === activeMood.id && <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">✓ {isEn ? 'Saved to the child record.' : 'اتحفظت مشاعره في ملفه.'}</p>}
-                    {moodSaveError && <p role="alert" className="text-[11px] font-bold leading-relaxed text-rose-700 dark:text-rose-300">{moodSaveError}</p>}
+                    {savedMood?.id === activeMood.id && (
+                      // سطح أهل والرسالة للأهل، وشخصية القسم ظاهرة فوق أصلًا:
+                      // تأكيد هادي واحد من غير جرعة شخصية تانية ولا دور طفل.
+                      <p role="status" className="rounded-xl bg-sky-500/10 px-3 py-2 text-xs font-bold leading-relaxed text-sky-900 dark:text-sky-100">
+                        {isEn ? 'Saved to the child record. Listening is already a big step.' : 'اتحفظت مشاعره في ملفه، وإننا نسمعه دي خطوة كبيرة.'}
+                      </p>
+                    )}
+                    {moodSaveError && moodSaveError.kidKey === kidKey(activeKid) && <p role="alert" className="text-[11px] font-bold leading-relaxed text-rose-700 dark:text-rose-300">{moodSaveError.kind === 'connection'
+                        ? (isEn ? 'A connection issue prevented saving. Your check-in is still available here; please try again.' : 'حصلت مشكلة في الاتصال ومنقدرناش نحفظ المتابعة. الحالة لم تُحفظ، جرّبوا مرة تانية.')
+                        : (isEn ? 'This check-in was not saved. Please make sure the child profile is saved to the family account, then try again.' : 'المتابعة ما اتحفظتش. اتأكدوا إن ملف الطفل محفوظ في حساب الأسرة، وبعدها حاولوا تاني.')}</p>}
                   </div>
                 )}
               </>
@@ -668,7 +736,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)] dark:text-[#CBD5E1]">
               {isEn
-                ? 'Four distinct, non-repetitive pillars tailored to your child’s stage and interests.'
+                ? 'Simple ways to understand your child and respond calmly, by age and the things they enjoy.'
                 : '٤ طرق بسيطة تساعدكم تفهموا طفلكم وتتعاملوا معاه بهدوء، حسب سنه والحاجات اللي بيحبها.'}
             </p>
           </div>
@@ -682,7 +750,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               data-testid={`positive-parenting-focus-${item.id}`}
               aria-pressed={selectedPositiveFocus === item.id}
               onClick={() => setSelectedPositiveFocus(item.id)}
-              className={`min-h-[60px] rounded-2xl border px-3 py-2 text-start text-xs font-extrabold shadow-xs transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 cursor-pointer ${
+              className={`min-h-[60px] rounded-2xl border px-3 py-2 text-start text-xs font-extrabold shadow-xs transition-all motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 cursor-pointer ${
                 selectedPositiveFocus === item.id
                   ? 'border-teal-600 bg-teal-500/15 text-teal-900 dark:text-teal-100'
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'
@@ -711,8 +779,10 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           </div>
           <button
             type="button"
+            disabled={!onAddRoutineTask} aria-disabled={addedRoutineKeys.includes(`positive:${activePositiveAdvice.id}:${activeKid ? kidKey(activeKid) : 'family'}`)}
             onClick={() =>
-              onAddRoutineTask?.(
+              addRoutineOnce(
+                `positive:${activePositiveAdvice.id}:${activeKid ? kidKey(activeKid) : 'family'}`,
                 isEn ? activePositiveAdvice.routineTaskEn : activePositiveAdvice.routineTaskAr,
                 activePositiveAdvice.routineTime,
                 activeKid?.id ?? null
@@ -720,7 +790,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             }
             className="min-h-[44px] rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-teal-800 transition-colors cursor-pointer"
           >
-            + {isEn ? 'Add practice to daily routine' : 'ضيفوا الخطوة دي لروتين اليوم'}
+            {addedRoutineKeys.includes(`positive:${activePositiveAdvice.id}:${activeKid ? kidKey(activeKid) : 'family'}`) ? routineAddedLabel : `+ ${isEn ? 'Add practice to daily routine' : 'ضيفوا الخطوة دي لروتين اليوم'}`}
           </button>
         </div>
       </section>
@@ -741,7 +811,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {PARENTING_SCENARIOS.map((item) => (
-            <button key={item.id} type="button" aria-pressed={selectedScenario === item.id} onClick={() => setSelectedScenario(item.id)} className={`min-h-[68px] rounded-2xl border px-3 py-2.5 text-start text-xs font-extrabold shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 active:scale-[.98] ${selectedScenario === item.id ? 'border-amber-600 bg-amber-500/15 text-amber-900 dark:text-amber-100' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
+            <button key={item.id} type="button" aria-pressed={selectedScenario === item.id} onClick={() => setSelectedScenario(item.id)} className={`min-h-[68px] rounded-2xl border px-3 py-2.5 text-start text-xs font-extrabold shadow-[0_3px_12px_-10px_rgba(15,23,42,0.3)] transition-all motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 motion-safe:active:scale-[.98] ${selectedScenario === item.id ? 'border-amber-600 bg-amber-500/15 text-amber-900 dark:text-amber-100' : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'}`}>
               <span className="block text-lg">{item.emoji}</span>{isEn ? item.titleEn : item.titleAr}
             </button>
           ))}
@@ -781,8 +851,10 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           </div>
           <button
             type="button"
+            disabled={!onAddRoutineTask} aria-disabled={addedRoutineKeys.includes(`scenario:${selectedScenario}:${activeKid ? kidKey(activeKid) : 'family'}`)}
             onClick={() =>
-              onAddRoutineTask?.(
+              addRoutineOnce(
+                `scenario:${selectedScenario}:${activeKid ? kidKey(activeKid) : 'family'}`,
                 isEn ? scenarioPersonalization.preventiveTaskEn : scenarioPersonalization.preventiveTaskAr,
                 scenarioPersonalization.preventiveTime,
                 activeKid?.id ?? null
@@ -790,7 +862,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             }
             className="min-h-[44px] rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-amber-800 transition-colors cursor-pointer"
           >
-            + {isEn ? 'Add preventive step to routine' : 'ضيفوا خطوة وقائية للروتين'}
+            {addedRoutineKeys.includes(`scenario:${selectedScenario}:${activeKid ? kidKey(activeKid) : 'family'}`) ? routineAddedLabel : `+ ${isEn ? 'Add preventive step to routine' : 'ضيفوا خطوة وقائية للروتين'}`}
           </button>
         </div>
       </section>
@@ -824,7 +896,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
               data-testid={`family-bonding-mode-${ritual.id}`}
               aria-pressed={selectedBondingMode === ritual.id}
               onClick={() => setSelectedBondingMode(ritual.id)}
-              className={`min-h-[54px] rounded-2xl border px-3 py-2 text-start text-xs font-extrabold shadow-xs transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 cursor-pointer ${
+              className={`min-h-[54px] rounded-2xl border px-3 py-2 text-start text-xs font-extrabold shadow-xs transition-all motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 cursor-pointer ${
                 selectedBondingMode === ritual.id
                   ? 'border-sky-700 bg-sky-500/15 text-sky-900 dark:text-sky-100'
                   : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] text-[var(--color-text)]'
@@ -853,8 +925,10 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
           </div>
           <button
             type="button"
+            disabled={!onAddRoutineTask} aria-disabled={addedRoutineKeys.includes(`bonding:${activeBondingRitual.id}:${activeKid ? kidKey(activeKid) : 'family'}`)}
             onClick={() =>
-              onAddRoutineTask?.(
+              addRoutineOnce(
+                `bonding:${activeBondingRitual.id}:${activeKid ? kidKey(activeKid) : 'family'}`,
                 isEn ? activeBondingRitual.routineTaskEn : activeBondingRitual.routineTaskAr,
                 activeBondingRitual.routineTime,
                 activeKid?.id ?? null
@@ -862,7 +936,7 @@ export const ParentingSupportCenter: React.FC<ParentingSupportCenterProps> = ({
             }
             className="min-h-[44px] rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-sky-800 transition-colors cursor-pointer"
           >
-            + {isEn ? 'Add family time to routine' : 'ضيفوا وقتكم الحلو لروتين الأسرة'}
+            {addedRoutineKeys.includes(`bonding:${activeBondingRitual.id}:${activeKid ? kidKey(activeKid) : 'family'}`) ? routineAddedLabel : `+ ${isEn ? 'Add family time to routine' : 'ضيفوا وقتكم الحلو لروتين الأسرة'}`}
           </button>
         </div>
       </section>

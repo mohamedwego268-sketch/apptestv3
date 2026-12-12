@@ -6,6 +6,11 @@
  * وبنرجّع الصورة المُطبّعة من URL parser نفسه مش النص الخام، عشان
  * مسافات/ترميزات ملتبسة ما تعدّيش للمتصفح.
  * أي حاجة غير كده (http, javascript:, data:, blob:, //host, نص تالف) = undefined.
+ *
+ * قائمة مضيفين مسموحة مش مفروضة هنا عن قصد: جرد مرحلة ٩ غطى
+ * مضيفات الكود الثابتة بس، ومضيفات محتوى القاعدة (source_url/cta/
+ * صور معرض) لسه مش مجرودة، فقائمة دلوقتي ممكن تكسر محتوى شرعي.
+ * بعد جرد القاعدة تُفرض القائمة هنا وفي CSP معًا.
  */
 function isPrivateIpv4(a: number, b: number): boolean {
   if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
@@ -23,6 +28,14 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
     return true;
   }
+  // أسماء شبكة داخلية/محجوزة، واسم مفرد من غير نطاق (intranet) مش مضيف عام.
+  if (
+    (!host.includes(':') && !host.includes('.')) ||
+    /\.(internal|intranet|corp|home|lan|onion|invalid|test)$/.test(host) ||
+    host.endsWith('.home.arpa')
+  ) {
+    return true;
+  }
   if (host.includes(':')) {
     // IPv6: loopback / unspecified / link-local (fe80::/10) / unique-local (fc00::/7)
     if (host === '::1' || host === '::' || /^fe[89ab]/.test(host) || /^f[cd]/.test(host)) {
@@ -35,23 +48,90 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
       const hi = parseInt(mapped[1], 16);
       return isPrivateIpv4(hi >> 8, hi & 0xff);
     }
+    // NAT64 (64:ff9b::/96) بيضمّن IPv4 في آخر 32 بت — نفس الفحص.
+    if (host.startsWith('64:ff9b:')) {
+      const parts = host.split(':').filter(Boolean);
+      const hi = parseInt(parts[parts.length - 2], 16);
+      if (!Number.isNaN(hi)) return isPrivateIpv4(hi >> 8, hi & 0xff);
+      return true;
+    }
+    // توثيق (2001:db8::/32) وdiscard (100::/64) مش وجهات عامة.
+    if (host.startsWith('2001:db8:') || host.startsWith('100:')) return true;
+    // multicast (ff00::/8)، site-local قديم (fec0::/10)، Teredo
+    // (2001::/32) و6to4 (2002::/16) بيضمّنوا IPv4، وbenchmarking
+    // (2001:2::/48) وORCHIDv2 (2001:20::/28) وتوثيق 3fff::/20
+    // وSRv6 SIDs (5f00::/16) — كلها مش مضيفات محتوى عامة.
+    if (
+      host.startsWith('ff') ||
+      /^fe[c-f]/.test(host) ||
+      host.startsWith('2001::') ||
+      host.startsWith('2001:0:') ||
+      host.startsWith('2002:') ||
+      host.startsWith('2001:2:') ||
+      /^2001:2[0-9a-f]:/.test(host) ||
+      host.startsWith('3fff:') ||
+      host.startsWith('5f00:')
+    ) {
+      return true;
+    }
     return false;
   }
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) return isPrivateIpv4(Number(ipv4[1]), Number(ipv4[2]));
+  if (ipv4) {
+    const [a, b, c] = [Number(ipv4[1]), Number(ipv4[2]), Number(ipv4[3])];
+    // 192.0.0.0/24 نطاق IETF خاص (مش مضيف محتوى عام).
+    if (a === 192 && b === 0 && c === 0) return true;
+    // نطاقات خدمة خاصة: AS112/AMT/6to4-relay قديم/direct-delegation.
+    if (
+      (a === 192 && b === 31 && c === 196) ||
+      (a === 192 && b === 52 && c === 193) ||
+      (a === 192 && b === 88 && c === 99) ||
+      (a === 192 && b === 175 && c === 48)
+    ) return true;
+    // نطاقات التوثيق TEST-NET-1/2/3 مش مضيفات عامة.
+    if ((a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)) {
+      return true;
+    }
+    return isPrivateIpv4(a, b);
+  }
   return false;
 }
 
 export function safeHttpsUrl(url?: string | null): string | undefined {
   if (!url || typeof url !== 'string') return undefined;
   const trimmed = url.trim();
-  // مسافات/أحرف تحكم داخل الرابط = التباس؛ ارفض بدل التطبيع الصامت.
-  if (!trimmed || /[\s\u0000-\u001f\u007f]/.test(trimmed)) return undefined;
+  // مسافات/أحرف تحكم/شرطات مائلة عكسية داخل الرابط = التباس؛ ارفض بدل التطبيع الصامت.
+  // وحدّ طول معقول عشان روابط الوسائط الموقعة تعدي من غير ما نفتح باب إساءة.
+  if (
+    !trimmed ||
+    trimmed.length > 8192 ||
+    /[\s\\\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(trimmed)
+  ) {
+    return undefined;
+  }
+  // صيغة صريحة بس: https:// — مش https:host ولا أشكال ملتبسة بيطبّعها الـparser.
+  if (!/^https:\/\//i.test(trimmed)) return undefined;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') return undefined;
+    // المنفذ القياسي بس (443 ضمنيًا): رابط محتوى على منفذ غريب ممكن يستكشف خدمات.
+    if (parsed.port) return undefined;
     if (parsed.username || parsed.password) return undefined;
     if (!parsed.hostname || isPrivateOrLocalHostname(parsed.hostname)) return undefined;
+    // سلطة ملتبسة: @ فاضية أو % في المضيف (ترميز يخفي الاسم الحقيقي).
+    const authority = trimmed.slice('https://'.length).split(/[/?#]/)[0];
+    if (authority.includes('@') || authority.includes('%')) return undefined;
+    // اسم مضيف سليم الشكل: لا _ ولا label فاضية ولا شرطة في الطرف،
+    // وحدود طول DNS — روابط المحتوى الحقيقية ما بتتكسرش بكده.
+    const host = parsed.hostname.replace(/\.$/, '');
+    if (!host.includes(':') && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+      if (host.length > 253) return undefined;
+      for (const label of host.split('.')) {
+        if (!label || label.length > 63 || !/^[a-z0-9-]+$/i.test(label) || label.startsWith('-') || label.endsWith('-')) {
+          return undefined;
+        }
+      }
+    }
     return parsed.href;
   } catch {
     return undefined;

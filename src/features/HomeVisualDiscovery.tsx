@@ -1,5 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpLeft, ArrowUpRight, Headphones, Pause, Play, Sparkles, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpLeft, ArrowUpRight, Pause, Sparkles, Volume2 } from 'lucide-react';
+import { NourAgentMoment, nourLocalDateKey, nourLocalDayIndex } from './NourDailyDelight';
+import { useNekbaarAgentProfile } from '../components/NekbaarAgentAvatar';
 import type { PageId } from '../context/FamilyAppContext';
 import type { LanguageCode } from '../domain/familySpaceCore';
 import type { extractProfileSignals } from '../domain/contentRecommendationEngine';
@@ -166,9 +168,27 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
   language, childName, ageLabel, signals, onNavigate, onCompleteActivity,
 }) => {
   const isEn = language === 'en';
+  const { motionEnabled } = useNekbaarAgentProfile();
   const [isReading, setIsReading] = useState(false);
   const [activeActivity, setActiveActivity] = useState<VisualStory | null>(null);
+  const ownUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  // تبديل الطفل يقفل نشاط وصوت الطفل السابق: الإنجاز ما يتنسبش لطفل تاني.
+  const childIdentity = `${childName}|${ageLabel}`;
+  const previousChildRef = useRef(childIdentity);
+  useEffect(() => {
+    if (previousChildRef.current === childIdentity) return;
+    previousChildRef.current = childIdentity;
+    setActiveActivity(null);
+    if (ownUtteranceRef.current && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      ownUtteranceRef.current = null;
+      setIsReading(false);
+    }
+  }, [childIdentity]);
 
+  // مفتاح اليوم المحلي في الاعتماد: التدوير يتبدل نص الليل المحلي،
+  // مش ٣ الفجر بتوقيت UTC، ويتحدث حتى لو إشارات الطفل ثابتة.
+  const todayKey = nourLocalDateKey();
   const recommendations = useMemo(() => {
     const ageMonths = signals?.ageMonths ?? null;
     const profileWords = [
@@ -187,7 +207,8 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
     const nextActivityIds = new Set([...likedActivityIds].map((id) => NEXT_ACTIVITY_BY_FAVORITE[id]).filter((id): id is string => Boolean(id)));
     const declinedActivityIds = new Set(sharedActivityHistory.filter((entry) => entry.childResponse === 'not_interested').map((entry) => entry.activityId).filter((id): id is string => Boolean(id)));
     const hasFoodPreferences = Boolean(signals?.favoriteFoods.length || signals?.favoriteDrinks.length);
-    const dayRotation = Math.floor(Date.now() / 86400000) % VISUAL_STORIES.length;
+    void todayKey;
+    const dayRotation = nourLocalDayIndex() % VISUAL_STORIES.length;
     const ranked = VISUAL_STORIES
       .filter((story) => ageMonths === null || (ageMonths >= story.minAge && ageMonths <= story.maxAge))
       .map((story) => {
@@ -212,19 +233,25 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
       })
       .map((entry) => entry.story);
     return ranked.slice(0, 4);
-  }, [signals]);
+  }, [signals, todayKey]);
 
-  const featured = recommendations[0] ?? VISUAL_STORIES[0];
+  // مفيش بديل من عمر تاني: لو مفيش قصة تناسب العمر، القسم ده يختفي بهدوء.
+  const featured = recommendations[0];
   const supporting = recommendations.slice(1, 4);
 
+  // الخروج يقفل صوتنا إحنا بس، مش أي صوت شغال في الصفحة.
   useEffect(() => () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (ownUtteranceRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      ownUtteranceRef.current = null;
+    }
   }, []);
 
   const toggleReadAloud = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    if (!featured || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
     if (isReading) {
       window.speechSynthesis.cancel();
+      ownUtteranceRef.current = null;
       setIsReading(false);
       return;
     }
@@ -238,8 +265,9 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
     utterance.lang = isEn ? 'en-US' : 'ar-EG';
     utterance.rate = 0.92;
     utterance.onstart = () => setIsReading(true);
-    utterance.onend = () => setIsReading(false);
-    utterance.onerror = () => setIsReading(false);
+    utterance.onend = () => { ownUtteranceRef.current = null; setIsReading(false); };
+    utterance.onerror = () => { ownUtteranceRef.current = null; setIsReading(false); };
+    ownUtteranceRef.current = utterance;
     setIsReading(true);
     window.speechSynthesis.speak(utterance);
   };
@@ -256,51 +284,50 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
             {isEn ? 'A little inspiration for ' + childName : 'يلا نجرب حاجة جديدة مع ' + childName}
           </h2>
           <p className="mt-1 text-xs leading-5 text-[var(--color-muted)] dark:text-[#94A3B8]">
-            {isEn ? 'Stories, movement and moments chosen around your family.' : 'أفكار بسيطة نعملها سوا، مناسبة لسن طفلك والحاجات اللي بيحبها.'}
+            {signals
+              ? (isEn ? 'Stories, movement and moments chosen around your family.' : 'أفكار بسيطة نعملها سوا، مناسبة لسن طفلك والحاجات اللي بيحبها.')
+              : (isEn ? 'Simple ideas to try together, at your own pace.' : 'أفكار بسيطة تجربوها سوا، على مهلكم.')}
           </p>
         </div>
         <span className="shrink-0 rounded-full border border-teal-500/20 bg-teal-500/10 px-3 py-1.5 text-[11px] font-extrabold text-teal-800 dark:text-teal-200">{ageLabel}</span>
       </div>
 
-      <div data-testid="shared-discovery-loop" className="rounded-2xl border border-teal-500/15 bg-gradient-to-br from-teal-50 via-white to-teal-50/70 p-3 dark:from-[#0F2A2E] dark:via-[#17232E] dark:to-[#12333A]">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-black text-[var(--color-text)] dark:text-white">{isEn ? 'Make it a shared experience' : 'اعملوا الحاجة دي سوا'}</p>
-            <p className="mt-1 text-[12px] text-[var(--color-muted)]">{isEn ? 'You lead, your child explores, and you notice what matters.' : 'اختاروا حاجة، جربوها مع بعض، وبعدها اسألوه انبسط بإيه.'}</p>
-          </div>
-          <span className="text-xl" aria-hidden="true">🪄</span>
-        </div>
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
-          {(isEn ? [{icon:'🧑‍🤝‍🧑',label:'Together'},{icon:'🎯',label:'Choose'},{icon:'🎨',label:'Explore'},{icon:'💬',label:'Reflect'}] : [{icon:'🧑‍🤝‍🧑',label:'سوا'},{icon:'🎯',label:'اختاروا'},{icon:'🎨',label:'اكتشفوا'},{icon:'💬',label:'احكوا'}]).map((step)=>(
-            <div key={step.label} className="min-w-0 rounded-xl border border-teal-500/10 bg-white/80 px-1 py-2 text-center dark:border-white/10 dark:bg-white/5">
-              <span className="block text-base">{step.icon}</span>
-              <span className="mt-1 block text-[11px] font-black text-[var(--color-text)] dark:text-white">{step.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <NourAgentMoment
+        testId="visual-discovery-agent-moment"
+        isEn={isEn}
+        size={36}
+        mood="welcome"
+        textAr={`اختاروا فكرة واحدة بس مع ${childName}، وسيبوه يقود التجربة`}
+        textEn={`Pick just one idea with ${childName}, and let them lead the way`}
+      />
 
-      <article className="group relative isolate min-h-[360px] overflow-hidden rounded-[2rem] bg-slate-950 text-white shadow-xl sm:min-h-[420px]">
-        <img src={featured.image} alt={isEn ? featured.titleEn : featured.titleAr} loading="lazy" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+      {featured && (
+      <>
+      <article className="group relative isolate min-h-[480px] overflow-hidden rounded-[2rem] bg-slate-950 text-white shadow-xl min-[420px]:min-h-[420px]">
+        <img src={featured.image} alt="" aria-hidden="true" loading="lazy" decoding="async" className={`absolute inset-0 -z-20 h-full w-full object-cover ${motionEnabled ? 'transition-transform duration-700 motion-safe:group-hover:scale-[1.03] motion-reduce:transition-none' : ''}`} />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#06151D] via-[#06151D]/55 to-black/5" />
         <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-4">
           <span className="rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-md">{isEn ? featured.tagEn : featured.tagAr}</span>
           <span className="rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-md">{featured.duration}</span>
         </div>
         <div className="absolute inset-x-0 bottom-0 space-y-3 p-5 sm:p-7">
-          <div className="flex items-center gap-2 text-teal-200"><Sparkles size={15} /><span className="text-[11px] font-black tracking-wide">{isEn ? 'PICKED FOR YOUR FAMILY' : 'فكرة ممكن تعجب طفلك'}</span></div>
+          <div className="flex items-center gap-2 text-teal-200"><Sparkles size={15} /><span className="text-[11px] font-black tracking-wide">{signals ? (isEn ? 'PICKED FOR YOUR FAMILY' : 'فكرة ممكن تعجب طفلك') : (isEn ? 'AN IDEA FOR TODAY' : 'فكرة للنهارده')}</span></div>
           <h3 className="max-w-xl text-2xl font-black leading-tight sm:text-3xl">{isEn ? featured.titleEn : featured.titleAr}</h3>
           <p className="max-w-xl text-sm leading-7 text-white/85">{isEn ? featured.bodyEn : featured.bodyAr}</p>
+          <p className="max-w-xl rounded-2xl border border-white/15 bg-black/25 px-3 py-2 text-xs leading-6 text-white/90 backdrop-blur-md">
+            <span className="font-black text-teal-200">{isEn ? 'Try it: ' : 'جرّبوا: '}</span>
+            {isEn ? featured.activityEn : featured.activityAr}
+          </p>
           {(signals?.recentSharedActivities ?? []).some((entry) => NEXT_ACTIVITY_BY_FAVORITE[entry.activityId ?? ''] === featured.id && (entry.childResponse === 'loved' || entry.childResponse === 'repeat')) && (
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200/50 bg-amber-300/15 px-3 py-1.5 text-[11px] font-black text-amber-50">
               <Sparkles size={12} /> {isEn ? 'A next step based on what your child enjoyed' : 'اخترناها عشان طفلك حب تجربة شبهها'}
             </span>
           )}
           <div className="flex flex-wrap gap-2 pt-1">
-            <button type="button" onClick={() => openDestination(featured)} className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-teal-400 px-4 py-3 text-xs font-black text-[#06242A] shadow-lg transition hover:bg-teal-300 active:scale-[.98]">
+            <button type="button" onClick={() => openDestination(featured)} className={`inline-flex min-h-12 items-center gap-2 rounded-2xl bg-teal-400 px-4 py-3 text-xs font-black text-[#06242A] shadow-lg transition-colors motion-reduce:transition-none hover:bg-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${motionEnabled ? 'motion-safe:active:scale-[.98]' : ''}`}>
               {isEn ? 'Try it together' : 'يلا نعملها سوا'} {isEn ? <ArrowUpRight size={16} /> : <ArrowUpLeft size={16} />}
             </button>
-            <button type="button" onClick={toggleReadAloud} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-white/30 bg-black/25 px-4 py-3 text-xs font-black text-white backdrop-blur-md transition hover:bg-white/15" aria-pressed={isReading}>
+            <button type="button" onClick={toggleReadAloud} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-white/30 bg-black/25 px-4 py-3 text-xs font-black text-white backdrop-blur-md transition-colors motion-reduce:transition-none hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-pressed={isReading}>
               {isReading ? <Pause size={16} /> : <Volume2 size={16} />}
               {isReading ? (isEn ? 'Stop audio' : 'إيقاف الصوت') : (isEn ? 'Listen to the idea' : 'اسمع الفكرة')}
             </button>
@@ -317,9 +344,9 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {supporting.map((story) => (
-            <button key={story.id} type="button" onClick={() => openDestination(story)} className="group overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] text-start shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:border-[#29404D] dark:bg-[#101D26]">
-              <div className="relative h-40 overflow-hidden bg-slate-900">
-                <img src={story.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <button key={story.id} type="button" onClick={() => openDestination(story)} aria-label={isEn ? story.titleEn : story.titleAr} className={`group overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] text-start shadow-sm transition-shadow motion-reduce:transition-none hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-[#29404D] dark:bg-[#101D26] ${motionEnabled ? 'motion-safe:transition-transform motion-safe:hover:-translate-y-1' : ''}`}>
+              <div className="relative h-32 overflow-hidden bg-slate-900 sm:h-40">
+                <img src={story.image} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${motionEnabled ? 'transition-transform duration-500 motion-safe:group-hover:scale-105 motion-reduce:transition-none' : ''}`} />
                 <span className="absolute bottom-3 start-3 rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur">{story.duration}</span>
               </div>
               <div className="space-y-2 p-3.5">
@@ -332,27 +359,15 @@ export const HomeVisualDiscovery: React.FC<HomeVisualDiscoveryProps> = ({
         </div>
       </div>
 
-      <section className="overflow-hidden rounded-[22px] border border-teal-500/20 bg-gradient-to-br from-[#0F2A2E] via-[#134E4A] to-[#132F3C] p-4 text-white shadow-lg sm:p-5">
-        <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-teal-100"><Headphones size={23} /></span>
-          <div className="min-w-0 flex-1">
-            <h3 className="mt-1 text-base font-black">{isEn ? 'Listen, connect and slow down' : 'اسمعوا الفكرة وجربوها سوا'}</h3>
-          </div>
-          <button type="button" onClick={toggleReadAloud} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-teal-900 transition hover:scale-105" aria-label={isReading ? 'Stop audio' : 'Play audio'}>
-            {isReading ? <Pause size={19} /> : <Play size={19} />}
-          </button>
-        </div>
-        <p className="mt-3 text-xs leading-6 text-white/80">{isEn ? featured.activityEn : featured.activityAr}</p>
-        <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-teal-200"><Volume2 size={13} />{isEn ? 'Read aloud on this device' : 'تشغيل صوتي مباشر على جهازكم'}</div>
-      </section>
-
+      </>
+      )}
       <section data-testid="home-video-library" className="overflow-hidden rounded-[22px] border border-[#1b5360]/20 bg-gradient-to-br from-[#102C38] via-[#123A46] to-[#1B5360] p-4 text-white shadow-lg sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="mt-1 text-base font-black">{isEn ? 'Watch and learn together' : 'شاهدوا واتعلموا مع بعض'}</h3>
             <p className="mt-1 text-[11px] leading-5 text-white/70">{isEn ? 'Family videos to watch together in one place.' : 'فيديوهات للأسرة تقدروا تشوفوها سوا في مكان واحد.'}</p>
           </div>
-          <button type="button" onClick={() => onNavigate('media')} className="min-h-11 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-[11px] font-black text-white hover:bg-white/20">{isEn ? 'Explore media' : 'شوفوا الفيديوهات'} {isEn ? '→' : '←'}</button>
+          <button type="button" onClick={() => onNavigate('media')} className="min-h-11 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-[11px] font-black text-white transition-colors motion-reduce:transition-none hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">{isEn ? 'Explore media' : 'شوفوا الفيديوهات'} {isEn ? '→' : '←'}</button>
         </div>
         <InternalVideoFeed language={isEn ? 'en' : 'ar'} limit={4} onOpenLibrary={() => onNavigate('media')} />
       </section>

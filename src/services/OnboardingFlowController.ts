@@ -9,12 +9,15 @@ import { AvatarAccessoryTheme } from '../domain/assetManifest3D';
 import {
   Child,
   SHARED_FAMILY_ID,
+  isLiveAuthSession,
+  isValidPastTimestamp,
   isValidUuid,
   resolveVerifiedFamilyContext,
   restoreAuthenticatedAccountFromSupabase,
   supabaseClient,
   withSupabaseTimeout,
 } from './supabaseService';
+import { stripSecretsForLocalPersistence } from './familyStorageService';
 
 /**
  * Full lifecycle steps for the progressive 5-step Nekbaar onboarding state machine.
@@ -79,6 +82,45 @@ export function hasVerifiedFamilyAccess(
   profile: Pick<UserSessionProfile, 'verifiedFamilyId'> | null | undefined
 ): boolean {
   return Boolean(profile && isValidUuid(profile.verifiedFamilyId));
+}
+
+
+/** مسودة التسجيل فيها بيانات أطفال وتواصل الشريك: عمرها محدود، مش للأبد على جهاز مشترك. */
+export const ONBOARDING_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** البروفايل المحفوظ للعرض (اسم/بريد/جوال/شريك) عمره محدود برضه؛ جلسة حية بتجدده عند الاستعادة. */
+export const SAVED_PROFILE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_ONBOARDING_CHILDREN = 12;
+
+function capText(value: unknown, maxLength: number): string {
+  // أحرف تحكم/اتجاهية في اسم أو بريد محفوظ = انتحال بصري عند العرض.
+  return typeof value === 'string'
+    ? value
+        .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLength)
+        .trim()
+    : '';
+}
+
+/**
+ * حقل نصي حر (اسم/بريد/اهتمامات) ممكن يتلزق فيه توكن/بطاقة بالغلط:
+ * قيمة سرية عالية الثقة ما تتحفظش ولا ترجع من التخزين. البريد
+ * والتليفون المشروعين بيعدّوا زي ما هما.
+ */
+function capCleanText(value: unknown, maxLength: number): string {
+  return stripSecretsForLocalPersistence(capText(value, maxLength));
+}
+
+function isPlausibleChildBirth(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = new Date(`${value}T12:00:00Z`).getTime();
+  if (!Number.isFinite(time)) return false;
+  // 2022-02-31 بيتدحرج لمارس في Date — تاريخ ميلاد لازم يكون حقيقي.
+  if (new Date(time).toISOString().slice(0, 10) !== value) return false;
+  const now = Date.now();
+  // تاريخ حقيقي، مش مستقبلي، وفي نطاق عمر طفل/مراهق معقول.
+  return time <= now && time >= now - 25 * 365.25 * 24 * 60 * 60 * 1000;
 }
 
 export interface OnboardingDraftData {
@@ -158,20 +200,19 @@ export class OnboardingFlowController {
       return allowEmpty ? [] : INITIAL_CANONICAL_ONBOARDING_CHILDREN;
     }
 
+    const seenChildIds = new Set<number>();
     const sanitized = rawList
+      .slice(0, MAX_ONBOARDING_CHILDREN)
       .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
       .map((item, idx): OnboardingChildDraftItem => {
-        const rawName =
-          typeof item.name === 'string' && item.name.trim()
-            ? item.name.trim()
-            : `طفل ${idx + 1}`;
+        const rawName = capCleanText(item.name, 80) || `طفل ${idx + 1}`;
         const canonicalMatch = INITIAL_CANONICAL_ONBOARDING_CHILDREN.find(
           (c) => c.name === rawName
         );
         const rawGender: 'boy' | 'girl' =
           item.gender === 'girl' || item.gender === 'female' ? 'girl' : 'boy';
         const rawBirth =
-          typeof item.birth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.birth.trim())
+          typeof item.birth === 'string' && isPlausibleChildBirth(item.birth.trim())
             ? item.birth.trim()
             : canonicalMatch?.birth || '2022-05-14';
         const rawPreset: OnboardingChildDraftItem['ageStagePreset'] =
@@ -191,24 +232,35 @@ export class OnboardingFlowController {
             ? item.avatarTheme
             : canonicalMatch?.avatarTheme || (rawGender === 'girl' ? 'artist' : 'astronaut');
 
+        // معرف محلي واقعي ووحيد: تكرار/رقم خيالي من تخزين ملعوب فيه
+        // ما يلخبطش مطابقة طفل بطفل تاني في المسودة.
+        let childId =
+          typeof item.id === 'number' &&
+          Number.isSafeInteger(item.id) &&
+          item.id > 0 &&
+          item.id <= 1_000_000
+            ? item.id
+            : idx + 1;
+        while (seenChildIds.has(childId)) childId += 1;
+        seenChildIds.add(childId);
         return {
-          id:
-            typeof item.id === 'number' && Number.isFinite(item.id) && item.id > 0
-              ? item.id
-              : idx + 1,
+          id: childId,
           remoteId:
-            typeof item.remoteId === 'string' || typeof item.remoteId === 'number'
-              ? item.remoteId
-              : undefined,
+            typeof item.remoteId === 'string'
+              ? capCleanText(item.remoteId, 128) || undefined
+              : typeof item.remoteId === 'number' &&
+                  Number.isSafeInteger(item.remoteId) &&
+                  item.remoteId > 0
+                ? item.remoteId
+                : undefined,
           name: rawName,
           gender: rawGender,
           ageStagePreset: rawPreset,
           birth: rawBirth,
           interests:
-            typeof item.interests === 'string' && item.interests.trim()
-              ? item.interests.trim()
-              : canonicalMatch?.interests ||
-                (rawGender === 'girl' ? 'الرسم والقصص' : 'السباحة والتركيب'),
+            capCleanText(item.interests, 500) ||
+            canonicalMatch?.interests ||
+            (rawGender === 'girl' ? 'الرسم والقصص' : 'السباحة والتركيب'),
           avatarTheme: rawTheme,
         };
       });
@@ -278,7 +330,9 @@ export class OnboardingFlowController {
             2500
           );
           const sessionUser = sessionRes?.session?.user;
-          if (sessionUser && isValidUuid(sessionUser.id)) {
+          // جلسة منتهية/ناقصة الانتهاء ما تفتحش لوحة الأسرة ولا
+          // تتكتب كبروفايل محفوظ كأنها دخول حي.
+          if (sessionUser && isLiveAuthSession(sessionRes?.session)) {
             const restored = await restoreAuthenticatedAccountFromSupabase(supabaseClient);
             const verifiedCtx = restored.authenticated
               ? {
@@ -297,18 +351,16 @@ export class OnboardingFlowController {
             const rawRole =
               restored.userProfile?.role ||
               (typeof meta.role === 'string' ? meta.role.toLowerCase() : '');
-            const isDad =
-              rawRole === 'father' ||
-              rawRole === 'dad' ||
-              (sessionUser.email || '').toLowerCase().includes('ahmad');
+            // الدور من بيانات الحساب بس — ما نستنتجوش من نص الإيميل.
+            const isDad = rawRole === 'father' || rawRole === 'dad';
 
             const restoredCountry: CountryCode = resolveCountryCode(
               restored.family?.country ?? meta.country,
               'EG'
             );
             const restoredCity: string =
-              (typeof restored.family?.city === 'string' && restored.family.city.trim()) ||
-              (typeof meta.city === 'string' && meta.city.trim()) ||
+              capCleanText(restored.family?.city, 120) ||
+              capCleanText(meta.city, 120) ||
               getDefaultCityForCountry(restoredCountry);
 
             // Never trust user_metadata.family_id as verified family ownership,
@@ -320,19 +372,13 @@ export class OnboardingFlowController {
               isDbVerified: Boolean(verifiedFamilyUuid && restored.restored),
               syncedToDb: Boolean(verifiedFamilyUuid && restored.restored),
               fullName:
-                restored.userProfile?.full_name ||
-                (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
-                (isDad ? 'أحمد (الأب)' : 'مريم (الأم)'),
+                capCleanText(restored.userProfile?.full_name, 120) ||
+                capCleanText(meta.full_name, 120),
               role: isDad ? 'dad' : 'mom',
-              email:
-                restored.userProfile?.email ||
-                sessionUser.email ||
-                (isDad ? 'ahmad.dad@nekbaar.app' : 'maryam.mom@nekbaar.app'),
-              phone:
-                restored.userProfile?.phone ||
-                (typeof meta.phone === 'string' && meta.phone.trim()) ||
-                sessionUser.phone ||
-                '551234567',
+              // من غير بيانات وهمية: غياب الإيميل/الجوال يفضل فاضي،
+              // مش رقم/عنوان نموذجي يتحفظ كأنه بيانات حقيقية.
+              email: capCleanText(restored.userProfile?.email || sessionUser.email, 254),
+              phone: capCleanText(restored.userProfile?.phone || meta.phone || sessionUser.phone, 32),
               city: restoredCity,
               country: restoredCountry,
               childrenCount:
@@ -364,38 +410,143 @@ export class OnboardingFlowController {
       const draft = this.loadDraft();
       return { step: 'WELCOME_PROFILE', draft: draft || undefined };
     } catch (error) {
-      console.error('Error detecting initial state:', error);
+      console.error('Error detecting initial state.');
       return { step: 'WELCOME_PROFILE' };
     }
   }
 
   /**
+   * قائمة سماح صريحة لما يتحفظ على الجهاز: أي حقل إضافي وصل في profile
+   * (sessionToken أو غيره) ما يتكتبش في localStorage أبدًا. التوكنات
+   * مسؤولية Supabase Auth لوحده.
+   */
+  private static toPersistedProfile(profile: UserSessionProfile): UserSessionProfile {
+    const verifiedFamilyId = isValidUuid(profile.verifiedFamilyId)
+      ? (profile.verifiedFamilyId as string)
+      : null;
+    const rawRole = profile.role || profile.parentRole;
+    const role: ParentThemeRole =
+      rawRole === 'dad' || rawRole === 'mom' || rawRole === 'high-contrast' ? rawRole : 'mom';
+    const fullName = capCleanText(profile.fullName || profile.parentName, 120);
+    return {
+      userId: capCleanText(profile.userId, 128) || undefined,
+      familyId: capCleanText(String(profile.familyId ?? ''), 128) || String(SHARED_FAMILY_ID),
+      verifiedFamilyId,
+      // ادعاءات التحقق/المزامنة من غير أسرة موثقة ما تتحفظش كحقائق.
+      isDbVerified: Boolean(verifiedFamilyId && profile.isDbVerified),
+      fullName,
+      parentName: fullName,
+      role,
+      parentRole: role,
+      // طابع دخول حقيقي بس؛ نص ملعوب فيه ما يتحفظش كأنه وقت دخول.
+      authenticatedAt: isValidPastTimestamp(profile.authenticatedAt)
+        ? capText(profile.authenticatedAt, 64)
+        : undefined,
+      onboardingCompleted: Boolean(profile.onboardingCompleted),
+      isOtpVerified: Boolean(profile.isOtpVerified),
+      email: capCleanText(profile.email, 254),
+      phone: capCleanText(profile.phone, 32),
+      city: capCleanText(profile.city, 120),
+      country: resolveCountryCode(profile.country, 'EG'),
+      childrenCount:
+        typeof profile.childrenCount === 'number' && Number.isFinite(profile.childrenCount)
+          ? Math.max(0, Math.min(24, Math.trunc(profile.childrenCount)))
+          : 0,
+      isCoParentLinked: Boolean(profile.isCoParentLinked),
+      emailVerified: Boolean(profile.emailVerified),
+      phoneVerified: Boolean(profile.phoneVerified),
+      authProvider: (['email', 'google', 'apple', 'facebook', 'outlook'] as const).includes(
+        profile.authProvider as 'email'
+      )
+        ? profile.authProvider
+        : undefined,
+      verificationChannel: profile.verificationChannel === 'email' ? 'email' : profile.verificationChannel === 'sms' ? 'sms' : undefined,
+      coParentName: capCleanText(profile.coParentName, 120) || undefined,
+      coParentEmail: capCleanText(profile.coParentEmail, 254) || undefined,
+      coParentPhone: capCleanText(profile.coParentPhone, 32) || undefined,
+      syncedToDb: Boolean(verifiedFamilyId && profile.syncedToDb),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
    * Synchronous helper for reading the persisted user session profile if available.
+   * Cached profile is display data only — never proof of authentication.
    */
   public static getSavedProfile(): UserSessionProfile | null {
     try {
       const raw = window.localStorage.getItem(this.STORAGE_KEY);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as UserSessionProfile;
-      if (parsed && parsed.userId && parsed.fullName) {
-        return parsed;
+      // مرحلة ١٩: بروفايل أضخم من حد الكتابة بمراحل ملعوب فيه/قديم،
+      // ولو فضل مكانه عمره ما هيوصل لفحص TTL — يتشال، مش يفضل للأبد.
+      if (raw.length > 64_000) {
+        window.localStorage.removeItem(this.STORAGE_KEY);
+        return null;
       }
-      return null;
+      const parsed = JSON.parse(raw) as UserSessionProfile;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      // بروفايل قديم/منتهي على جهاز مشترك ما يفضلش للأبد: لو فيه
+      // updatedAt صالح وعدّى ٣٠ يوم (أو مستقبلي ملعوب فيه) يتشال.
+      // غياب updatedAt (نسخة قديمة قبل القائمة البيضاء) بيعدي مرة
+      // واحدة وبيتكتب من جديد بتاريخ النهاردة تحت، فالعمر يبدأ منه.
+      const updatedMs = typeof parsed.updatedAt === 'string'
+        ? new Date(parsed.updatedAt).getTime()
+        : NaN;
+      // updatedAt موجود بس تالف = عمر مجهول ما يفلتش من TTL للأبد؛
+      // الغياب الكامل بس (نسخة قديمة) بيعدي مرة ويتختم تحت بتاريخ اليوم.
+      if (
+        (parsed.updatedAt !== undefined && !Number.isFinite(updatedMs)) ||
+        (Number.isFinite(updatedMs) &&
+          (updatedMs > Date.now() + 5 * 60 * 1000 ||
+            Date.now() - updatedMs > SAVED_PROFILE_TTL_MS))
+      ) {
+        window.localStorage.removeItem(this.STORAGE_KEY);
+        return null;
+      }
+      const clean = this.toPersistedProfile(parsed);
+      if (!clean.userId || !clean.fullName) return null;
+      // نسخة قديمة فيها sessionToken/حقول زايدة: نعيد كتابتها نظيفة فورًا.
+      if (JSON.stringify(parsed) !== JSON.stringify({ ...clean, updatedAt: parsed.updatedAt })) {
+        try {
+          window.localStorage.setItem(
+            this.STORAGE_KEY,
+            JSON.stringify({ ...clean, updatedAt: capText(parsed.updatedAt, 64) || clean.updatedAt })
+          );
+        } catch {
+          // القراءة النظيفة أهم من إعادة الكتابة
+        }
+      }
+      return clean;
     } catch {
       return null;
     }
   }
 
   /**
-   * Loads the cached progressive onboarding draft so accidental browser refreshes (F5)
-   * restore the exact step and all typed fields immediately.
+   * Loads the cached onboarding draft so a refresh restores the step.
+   * Draft expires after ONBOARDING_DRAFT_TTL_MS and is then removed;
+   * OTP code and OTP-verified flag are never restored from storage.
    */
   public static loadDraft(): OnboardingDraftData | null {
     try {
       const raw = window.localStorage.getItem(this.DRAFT_KEY);
       if (!raw) return null;
+      if (raw.length > 256_000) {
+        window.localStorage.removeItem(this.DRAFT_KEY);
+        return null;
+      }
       const parsed = JSON.parse(raw) as Partial<OnboardingDraftData>;
-      if (!parsed || typeof parsed !== 'object') return null;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+
+      const updatedMs = typeof parsed.updatedAt === 'string' ? new Date(parsed.updatedAt).getTime() : NaN;
+      if (
+        !Number.isFinite(updatedMs) ||
+        updatedMs > Date.now() + 5 * 60 * 1000 ||
+        Date.now() - updatedMs > ONBOARDING_DRAFT_TTL_MS
+      ) {
+        window.localStorage.removeItem(this.DRAFT_KEY);
+        return null;
+      }
 
       const stepNumber: 1 | 2 | 3 | 4 | 5 =
         parsed.stepNumber === 1 ||
@@ -405,58 +556,38 @@ export class OnboardingFlowController {
         parsed.stepNumber === 5
           ? parsed.stepNumber
           : this.stepToNumber(parsed.currentStep || 'LOCATION');
-
-      const currentStep = this.numberToStep(stepNumber);
+      const selectedCountry = resolveCountryCode(parsed.selectedCountry, 'EG');
 
       return {
-        currentStep,
+        currentStep: this.numberToStep(stepNumber),
         stepNumber,
         authMode: parsed.authMode === 'signin' ? 'signin' : 'signup',
         parentRole: parsed.parentRole === 'dad' ? 'dad' : 'mom',
-        parentName:
-          typeof parsed.parentName === 'string' && parsed.parentName.trim()
-            ? parsed.parentName
-            : 'مريم (الأم)',
-        email:
-          typeof parsed.email === 'string' && parsed.email.trim()
-            ? parsed.email
-            : 'maryam.mom@nekbaar.app',
-        phone:
-          typeof parsed.phone === 'string' && parsed.phone.trim()
-            ? parsed.phone
-            : '551234567',
+        // فاضي يفضل فاضي — ما نملّاش بيانات نموذجية كأنها بيانات المستخدم.
+        parentName: capCleanText(parsed.parentName, 120),
+        email: capCleanText(parsed.email, 254),
+        phone: capCleanText(parsed.phone, 32),
+        // نفس حد الكتابة: رقم خيالي من مسودة ملعوب فيها ما يرجعش
+        // كمعرف أسرة (مرحلة ١٨).
         familyId:
-          typeof parsed.familyId === 'number' && Number.isFinite(parsed.familyId)
+          typeof parsed.familyId === 'number' &&
+          Number.isSafeInteger(parsed.familyId) &&
+          parsed.familyId > 0
             ? parsed.familyId
             : SHARED_FAMILY_ID,
-        selectedCountry: resolveCountryCode(parsed.selectedCountry, 'EG'),
-        selectedCity:
-          typeof parsed.selectedCity === 'string' && parsed.selectedCity.trim()
-            ? parsed.selectedCity
-            : getDefaultCityForCountry(resolveCountryCode(parsed.selectedCountry, 'EG')),
-        verificationChannel:
-          parsed.verificationChannel === 'email' ? 'email' : 'sms',
-        // OTP لا يُحفظ ولا يُستعاد من localStorage أبدًا — أي قيمة قديمة تُهمل.
+        selectedCountry,
+        selectedCity: capCleanText(parsed.selectedCity, 120) || getDefaultCityForCountry(selectedCountry),
+        verificationChannel: parsed.verificationChannel === 'email' ? 'email' : 'sms',
+        // OTP لا يُحفظ ولا يُستعاد من localStorage أبدًا — أي قيمة قديمة تُهمل،
+        // وعلم «تم التحقق» المحلي مش إثبات تحقق.
         otpCode: '',
-        isOtpVerified: Boolean(parsed.isOtpVerified),
+        isOtpVerified: false,
         childrenList: this.sanitizeChildrenList(parsed.childrenList, true),
-        coParentName:
-          typeof parsed.coParentName === 'string'
-            ? parsed.coParentName
-            : 'أحمد (الأب)',
-        coParentEmail:
-          typeof parsed.coParentEmail === 'string'
-            ? parsed.coParentEmail
-            : 'ahmad.dad@nekbaar.app',
-        coParentPhone:
-          typeof parsed.coParentPhone === 'string'
-            ? parsed.coParentPhone
-            : '559876543',
+        coParentName: capCleanText(parsed.coParentName, 120),
+        coParentEmail: capCleanText(parsed.coParentEmail, 254),
+        coParentPhone: capCleanText(parsed.coParentPhone, 32),
         isCoParentLinked: Boolean(parsed.isCoParentLinked),
-        updatedAt:
-          typeof parsed.updatedAt === 'string'
-            ? parsed.updatedAt
-            : new Date().toISOString(),
+        updatedAt: parsed.updatedAt as string,
       };
     } catch {
       return null;
@@ -464,8 +595,7 @@ export class OnboardingFlowController {
   }
 
   /**
-   * Saves the current onboarding step and form fields to `localStorage` (`nekbaar_onboarding_draft_v2`)
-   * so no data is ever lost on refresh.
+   * Saves the onboarding draft (7-day TTL on load). OTP code/flag never written.
    */
   public static saveDraft(
     step: OnboardingStep,
@@ -473,85 +603,78 @@ export class OnboardingFlowController {
   ): void {
     try {
       const existingDraft = this.loadDraft();
-      const stepNumber = data.stepNumber || this.stepToNumber(step);
+      // قيم من مستدعي JS خام ما تتكتبش كما هي في المسودة: نفس
+      // قوائم السماح بتاعة القراءة، عند الكتابة كمان.
+      const stepNumber: 1 | 2 | 3 | 4 | 5 =
+        data.stepNumber === 1 || data.stepNumber === 2 || data.stepNumber === 3 ||
+        data.stepNumber === 4 || data.stepNumber === 5
+          ? data.stepNumber
+          : this.stepToNumber(step);
       const resolvedCountry = resolveCountryCode(
         data.selectedCountry ?? existingDraft?.selectedCountry,
         'EG'
       );
       const updated: OnboardingDraftData = {
-        currentStep: step,
+        currentStep: this.numberToStep(stepNumber),
         stepNumber,
-        authMode: data.authMode ?? existingDraft?.authMode ?? 'signup',
-        parentRole: data.parentRole ?? existingDraft?.parentRole ?? 'mom',
-        parentName: data.parentName ?? existingDraft?.parentName ?? 'مريم (الأم)',
-        email: data.email ?? existingDraft?.email ?? 'maryam.mom@nekbaar.app',
-        phone: data.phone ?? existingDraft?.phone ?? '551234567',
-        familyId: data.familyId ?? existingDraft?.familyId ?? SHARED_FAMILY_ID,
+        authMode: (data.authMode ?? existingDraft?.authMode) === 'signin' ? 'signin' : 'signup',
+        parentRole: (data.parentRole ?? existingDraft?.parentRole) === 'dad' ? 'dad' : 'mom',
+        parentName: capCleanText(data.parentName ?? existingDraft?.parentName, 120),
+        email: capCleanText(data.email ?? existingDraft?.email, 254),
+        phone: capCleanText(data.phone ?? existingDraft?.phone, 32),
+        familyId:
+          typeof (data.familyId ?? existingDraft?.familyId) === 'number' &&
+          Number.isSafeInteger(data.familyId ?? existingDraft?.familyId) &&
+          (data.familyId ?? existingDraft?.familyId) as number > 0
+            ? (data.familyId ?? existingDraft?.familyId) as number
+            : SHARED_FAMILY_ID,
         selectedCountry: resolvedCountry,
         selectedCity:
-          data.selectedCity ??
-          existingDraft?.selectedCity ??
+          capCleanText(data.selectedCity ?? existingDraft?.selectedCity, 120) ||
           getDefaultCityForCountry(resolvedCountry),
         verificationChannel:
-          data.verificationChannel ?? existingDraft?.verificationChannel ?? 'sms',
-        // OTP لا يُكتب في المسودة المحلية مهما وصل هنا.
+          (data.verificationChannel ?? existingDraft?.verificationChannel) === 'email'
+            ? 'email'
+            : 'sms',
         otpCode: '',
-        isOtpVerified: data.isOtpVerified ?? existingDraft?.isOtpVerified ?? false,
-        childrenList:
-          data.childrenList ??
-          existingDraft?.childrenList ??
-          [],
-        coParentName:
-          data.coParentName ?? existingDraft?.coParentName ?? 'أحمد (الأب)',
-        coParentEmail:
-          data.coParentEmail ??
-          existingDraft?.coParentEmail ??
-          'ahmad.dad@nekbaar.app',
-        coParentPhone:
-          data.coParentPhone ?? existingDraft?.coParentPhone ?? '559876543',
-        isCoParentLinked:
-          data.isCoParentLinked ?? existingDraft?.isCoParentLinked ?? false,
+        isOtpVerified: false,
+        childrenList: this.sanitizeChildrenList(
+          data.childrenList ?? existingDraft?.childrenList ?? [],
+          true
+        ),
+        coParentName: capCleanText(data.coParentName ?? existingDraft?.coParentName, 120),
+        coParentEmail: capCleanText(data.coParentEmail ?? existingDraft?.coParentEmail, 254),
+        coParentPhone: capCleanText(data.coParentPhone ?? existingDraft?.coParentPhone, 32),
+        isCoParentLinked: Boolean(
+          data.isCoParentLinked ?? existingDraft?.isCoParentLinked ?? false
+        ),
         updatedAt: new Date().toISOString(),
       };
       window.localStorage.setItem(this.DRAFT_KEY, JSON.stringify(updated));
     } catch (e) {
-      console.error('Failed to save onboarding draft:', e);
+      console.error('Failed to save onboarding draft.');
     }
   }
 
   /**
-   * Permanently persists the authenticated family session once Email OTP + Phone Linking
-   * (or Step 4 Children Setup) is completed, ensuring future app launches bypass the gateway
-   * and load `/dashboard` immediately.
+   * Persists display/session profile data (allowlisted fields only).
    */
   public static persistUserSession(
     profile: UserSessionProfile,
     clearDraftAfterComplete: boolean = false
   ): void {
     try {
-      const resolvedName =
-        profile.fullName ||
-        profile.parentName ||
-        (profile.role === 'dad' || profile.parentRole === 'dad' ? 'أحمد' : 'مريم');
-      const resolvedUserId =
-        profile.userId ||
-        profile.sessionToken ||
-        `usr_${profile.familyId || SHARED_FAMILY_ID}_${Date.now()}`;
-      const payload: UserSessionProfile = {
+      const payload = this.toPersistedProfile({
         ...profile,
-        userId: resolvedUserId,
-        fullName: resolvedName,
-        parentName: resolvedName,
-        role: profile.role || profile.parentRole || 'mom',
-        familyId: String(profile.familyId || SHARED_FAMILY_ID),
-        updatedAt: new Date().toISOString(),
-      };
+        userId:
+          capCleanText(profile.userId, 128) ||
+          `usr_${capCleanText(String(profile.familyId ?? ''), 64) || SHARED_FAMILY_ID}_${Date.now()}`,      });
       window.localStorage.setItem(this.STORAGE_KEY, JSON.stringify(payload));
       if (clearDraftAfterComplete) {
         window.localStorage.removeItem(this.DRAFT_KEY);
       }
     } catch (e) {
-      console.error('Failed to persist user session:', e);
+      console.error('Failed to persist user session.');
     }
   }
 
@@ -577,7 +700,7 @@ export class OnboardingFlowController {
         void supabaseClient.auth.signOut().catch(() => null);
       }
     } catch (e) {
-      console.error('Failed to clear session:', e);
+      console.error('Failed to clear session.');
     }
   }
 
@@ -599,16 +722,13 @@ export class OnboardingFlowController {
     }
     const { data } = supabaseClient.auth.onAuthStateChange((event, session) => {
       const user = session?.user;
-      const validUser = Boolean(user && isValidUuid(user.id));
+      // SIGNED_OUT أو جلسة منتهية واصلة مع الحدث مش «مسجل دخول».
+      const validUser = isLiveAuthSession(session, event);
       const emailConfirmed = Boolean(
-        validUser &&
-          ((typeof user?.email_confirmed_at === 'string' && user.email_confirmed_at.length > 0) ||
-            (typeof user?.confirmed_at === 'string' && user.confirmed_at.length > 0))
+        validUser && isValidPastTimestamp(user?.email_confirmed_at)
       );
       const phoneConfirmed = Boolean(
-        validUser &&
-          typeof user?.phone_confirmed_at === 'string' &&
-          user.phone_confirmed_at.length > 0
+        validUser && isValidPastTimestamp(user?.phone_confirmed_at)
       );
       onSessionChange({
         event,

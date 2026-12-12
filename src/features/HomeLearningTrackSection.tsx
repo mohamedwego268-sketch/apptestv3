@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BookOpen, Lightbulb, Puzzle, type LucideIcon } from 'lucide-react';
 import type { PageId } from '../context/FamilyAppContext';
 import type { AgeStage, LanguageCode } from '../domain/familySpaceCore';
+import { NourAgentMoment, nourLocalDateKey } from './NourDailyDelight';
 
 interface HomeLearningTrackSectionProps {
   language: LanguageCode;
@@ -127,9 +128,21 @@ export const HomeLearningTrackSection: React.FC<HomeLearningTrackSectionProps> =
   onAddRoutineTask,
 }) => {
   const isEn = language === 'en';
+  // «اتضافت» بـaria-disabled مش disabled: الزر اللي عليه التركيز ما يختفيش من لوحة المفاتيح.
+  // إضافة واحدة لكل نشاط وطفل في اليوم: الضغطة المزدوجة ما تعملش مهمتين,
+  // وبكرة الزر يرجع متاح بدل «اتضافت» للأبد من جلسة قديمة.
+  const [addedTaskKeys, setAddedTaskKeys] = useState<Record<string, boolean>>({});
+  const scopedAddedKey = (key: string) => `${nourLocalDateKey()}|${childId ?? 'shared'}|${key}`;
+  const addTaskOnce = (key: string, taskName: string) => {
+    const scopedKey = scopedAddedKey(key);
+    if (!onAddRoutineTask || addedTaskKeys[scopedKey]) return;
+    setAddedTaskKeys((previous) => ({ ...previous, [scopedKey]: true }));
+    onAddRoutineTask?.(taskName, '05:00 م', childId);
+  };
   const baseActivities = LEARNING_BY_AGE[ageStage] || LEARNING_BY_AGE.all;
-  const interest = childInterests[0];
-  const hobby = childHobbies[0];
+  // اهتمام فاضي/مسافات ما يعملش عنوان وزر مهمة فاضيين، والطويل ما يزحمش البطاقة.
+  const interest = childInterests[0]?.trim().slice(0, 60) || undefined;
+  const hobby = childHobbies[0]?.trim().slice(0, 60) || undefined;
   const activities = baseActivities.map((activity, index) => {
     if (index === 0 && interest) {
       return {
@@ -157,36 +170,37 @@ export const HomeLearningTrackSection: React.FC<HomeLearningTrackSectionProps> =
   });
 
   return (
-    <section data-testid="home-learning-track" dir={isEn ? 'ltr' : 'rtl'} className="space-y-3">
-      <div className="rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-50/80 to-white p-4 shadow-sm dark:border-sky-900/40 dark:from-[#172D3A] dark:to-[#142430]">
-        <p className="text-xs font-black text-sky-950 dark:text-sky-100">
-          {isEn ? `Curiosity grows with ${childName}` : `التعلم يبدأ بالفضول مع ${childName}`}
-        </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-sky-950/80 dark:text-sky-100/80">
-          {isEn
-            ? 'Little things you do together matter. Follow the child’s pace and interests.'
-            : 'الوقت اللي بتقضوه سوا أهم من أي نتيجة. سيبوا طفلك يتعلم براحة ومن الحاجات اللي بيحبها.'}
-        </p>
-      </div>
+    <section data-testid="home-learning-track" dir={isEn ? 'ltr' : 'rtl'} aria-label={isEn ? 'Learning track' : 'مسار التعلم'} className="space-y-3 [&_button:focus-visible]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-sky-600">
+      {/* حضور الشخصية في أول خطوة بالرئيسية مرة واحدة؛ هنا الرسالة بس. */}
+      <NourAgentMoment
+        showAvatar={false}
+        testId="learning-agent-moment"
+        isEn={isEn}
+        size={36}
+        mood={interest || hobby ? 'idle' : 'welcome'}
+        textAr={
+          interest || hobby
+            ? `نبدأ من ${[interest, hobby].filter(Boolean).join(' و')}، و${childName} هو اللي يقود`
+            : `سؤال صغير من ${childName} ممكن يفتح باب كبير، على مهلكم`
+        }
+        textEn={
+          interest || hobby
+            ? `Start from ${[interest, hobby].filter(Boolean).join(' and ')} — Follow the child’s pace and interests.`
+            : `One small question from ${childName} can open a big door. Follow the child’s pace and interests.`
+        }
+      />
 
       <div data-testid="learning-discovery-map" className="rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-50 via-white to-indigo-50/70 p-3.5 dark:from-[#172D3A] dark:via-[#142430] dark:to-[#1B1F38]">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-black text-sky-950 dark:text-sky-100">{isEn ? 'Learn together, step by step' : 'نتعلم سوا خطوة خطوة'}</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-sky-900/85 dark:text-sky-100/85">{isEn ? 'Ask, try something new, then tell us what you found.' : 'نسأل، ونجرب حاجة جديدة، وبعدها نحكي اللي اتعلمناه.'}</p>
-          </div>
-          <span className="text-2xl">🔎</span>
-        </div>
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
+        <p className="text-xs font-black text-sky-950 dark:text-sky-100">{isEn ? 'Learn together, step by step' : 'نتعلم سوا خطوة خطوة'}</p>
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5 min-[380px]:grid-cols-4">
           {(isEn ? [{e:'💡',t:'Wonder'},{e:'🧭',t:'Explore'},{e:'🧩',t:'Try'},{e:'🌟',t:'Share'}] : [{e:'💡',t:'نسأل'},{e:'🧭',t:'نبص'},{e:'🧩',t:'نجرب'},{e:'🌟',t:'نحكي'}]).map((step,index)=>(
             <div key={step.t} className="min-w-0 rounded-xl border border-sky-500/10 bg-white/80 px-0.5 py-2 text-center dark:border-white/10 dark:bg-white/5">
-              <span className="block text-lg">{step.e}</span>
+              <span className="block text-lg" aria-hidden="true">{step.e}</span>
               <span className="mt-1 block break-words text-[11px] font-black leading-tight text-sky-950 dark:text-sky-100">{step.t}</span>
               <span className="mt-1 block text-[11px] font-bold text-sky-800 dark:text-sky-200/85">{index+1}</span>
             </div>
           ))}
         </div>
-        {(interest || hobby) && <p className="mt-2 rounded-lg bg-sky-600/5 px-2.5 py-2 text-[11px] font-bold text-sky-900 dark:text-sky-100">{isEn ? 'Starting from a real interest: ' : 'نبدأ من حاجة طفلك بيحبها: '}{[interest,hobby].filter(Boolean).join(' · ')}</p>}
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -206,14 +220,13 @@ export const HomeLearningTrackSection: React.FC<HomeLearningTrackSectionProps> =
               <button
                 type="button"
                 disabled={!onAddRoutineTask}
-                onClick={() => onAddRoutineTask?.(
-                  isEn ? activity.taskEn : activity.taskAr,
-                  '05:00 م',
-                  childId
-                )}
-                className="mt-4 min-h-[46px] w-full rounded-xl bg-sky-700 px-3 py-2.5 text-[11px] font-extrabold text-white shadow-sm transition-all hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50"
+                aria-disabled={addedTaskKeys[scopedAddedKey(activity.id)] || undefined}
+                onClick={() => addTaskOnce(activity.id, isEn ? activity.taskEn : activity.taskAr)}
+                className={`mt-4 min-h-[46px] w-full rounded-xl bg-sky-700 px-3 py-2.5 text-[11px] font-extrabold text-white shadow-sm transition-colors motion-reduce:transition-none hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 motion-safe:active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50 ${addedTaskKeys[scopedAddedKey(activity.id)] ? 'cursor-default opacity-50' : ''}`}
               >
-                {isEn ? 'Add to routine' : 'أضفها للروتين'}
+                {addedTaskKeys[scopedAddedKey(activity.id)]
+                  ? (isEn ? 'Added to routine ✓' : 'اتضافت للروتين ✓')
+                  : (isEn ? 'Add to routine' : 'أضفها للروتين')}
               </button>
             </article>
           );

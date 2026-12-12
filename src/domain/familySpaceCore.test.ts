@@ -1010,6 +1010,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
                     user: { ...user },
                     session: {
                       access_token: `jwt_${user.id}`,
+                      expires_at: Math.floor(Date.now() / 1000) + 3600,
                       user: { ...user },
                     },
                   },
@@ -1044,6 +1045,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
                     user: { ...user },
                     session: {
                       access_token: `jwt_${user.id}`,
+                      expires_at: Math.floor(Date.now() / 1000) + 3600,
                       user: { ...user },
                     },
                   },
@@ -1064,6 +1066,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${currentSessionUser.id}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: { ...currentSessionUser },
                 },
               },
@@ -1493,6 +1496,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
             data: {
               session: {
                 access_token: 'jwt_valid',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUserAUuid,
                   email: 'owner@nekbaar.app',
@@ -1605,6 +1609,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               },
               session: {
                 access_token: 'jwt_signin_restored',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUserUuid,
                   email,
@@ -1627,6 +1632,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
             data: {
               session: {
                 access_token: 'jwt_signin_restored',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUserUuid,
                   email: 'mariam@nekbaar.app',
@@ -2175,6 +2181,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${sessionAuthUid}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: {
                     id: sessionAuthUid,
                     email: sessionAuthUid === authUserAUuid ? 'tarek@nekbaar.app' : 'nada@nekbaar.app',
@@ -2387,6 +2394,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${sessionAuthUid}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: {
                     id: sessionAuthUid,
                     email: 'parent@nekbaar.app',
@@ -2812,6 +2820,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${sessionAuthUid}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: au || { id: sessionAuthUid },
                 },
               },
@@ -3668,8 +3677,7 @@ describe('Homepage child emotional check-in linkage', () => {
     assert.ok(parentingSrc.includes('onActiveKidChange?: (kidId: number) => void'));
     assert.ok(parentingSrc.includes('onActiveKidChange?.(kid.id)'));
     assert.ok(homeSrc.includes('onActiveKidChange={(kidId) =>'));
-    assert.ok(homeSrc.includes('const selectedIndex = state.kids.findIndex((kid) => kid.id === kidId)'));
-    assert.ok(homeSrc.includes('if (selectedIndex >= 0) setSelectedKidIdx(selectedIndex)'));
+    assert.ok(homeSrc.includes('if (state.kids.some((kid) => kid.id === kidId)) setSelectedKidId(kidId)'));
     assert.ok(homeSrc.includes("recordType: 'emotional_social'"));
     assert.ok(homeSrc.includes('moodKey: mood.id'));
   });
@@ -3764,10 +3772,14 @@ describe('Homepage child-log save safety', () => {
     for (const action of ['sleep', 'meal', 'care', 'sports', 'hydration']) {
       assert.ok(homeSrc.includes('${activeKidId}:' + action), `Missing per-child save key for ${action}`);
     }
-    assert.ok(homeSrc.includes('disabled={pulse.sleepLogged || isSleepSaving}'));
-    assert.ok(homeSrc.includes('disabled={pulse.mealLogged || isMealSaving}'));
-    assert.ok(homeSrc.includes('disabled={pulse.careLogged || isCareSaving}'));
-    assert.ok(homeSrc.includes('disabled={isSportDoneToday || isSportSaving}'));
+    assert.ok(homeSrc.includes('aria-disabled={pulse.sleepLogged || isSleepSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (pulse.sleepLogged || isSleepSaving) return;'));
+    assert.ok(homeSrc.includes('aria-disabled={pulse.mealLogged || isMealSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (pulse.mealLogged || isMealSaving) return;'));
+    assert.ok(homeSrc.includes('aria-disabled={pulse.careLogged || isCareSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (pulse.careLogged || isCareSaving) return;'));
+    assert.ok(homeSrc.includes('aria-disabled={isSportDoneToday || isSportSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (isSportDoneToday || isSportSaving) return;'));
     assert.ok(homeSrc.includes('جارٍ الحفظ…'));
     assert.ok(homeSrc.includes('Log sleep, food or feelings above — one small step is enough.'));
   });
@@ -3876,6 +3888,7 @@ describe('Backend & Database Engineering: Query Deduplication, Relational Consis
             data: {
               session: {
                 access_token: 'jwt_token_dedup',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUid,
                   email: 'parent@nekbaar.app',

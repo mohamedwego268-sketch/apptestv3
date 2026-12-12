@@ -1,10 +1,10 @@
 import React from 'react';
 import {
-  CountryCode,
   LanguageCode,
   ParentThemeRole,
 } from '../domain/familySpaceCore';
 import { NEKBAAR_FOCUS_RING, SoftFilledIcon } from './DesignSystem';
+import { useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 
 export interface HeaderBarProfileSpec {
   role: ParentThemeRole;
@@ -15,45 +15,40 @@ export interface HeaderBarProfileSpec {
   badgeBorderCss: string;
 }
 
+// الخصائص اللي الهيدر بيستخدمها فعلًا بس — خصائص زيادة بأوبجكتات
+// جديدة كل رسم كانت بتكسر memo وتعيد رسم الهيدر مع كل توست/سكرول.
 export interface HeaderBarProps {
   lang: LanguageCode;
-  brandName: string;
   darkMode: boolean;
   unreadNotifCount: number;
-  openTasksCount?: number;
-  parentProfileSpec: HeaderBarProfileSpec;
   activePage: string;
-  navItems: Array<{ id: any; shortLabel: string }>;
   onNavigate: (page: any) => void;
-  onToggleDarkMode: () => void;
-  onToggleLanguage?: () => void;
-  onOpenSmartPlanner: () => void;
   onOpenProfileDrawer: () => void;
+  isProfileDrawerOpen?: boolean;
   isScrolled: boolean;
-  bedtimeMode?: boolean;
-  onToggleBedtimeMode?: () => void;
-  country?: CountryCode;
-  city?: string;
-  userCoords?: { lat: number; lng: number } | null;
-  onSelectCity?: (country: CountryCode, cityName: string) => void;
 }
 
-export const HeaderBar: React.FC<HeaderBarProps> = ({
+export const HeaderBar: React.FC<HeaderBarProps> = React.memo(({
   lang,
   darkMode,
   unreadNotifCount,
   activePage,
   onNavigate,
   onOpenProfileDrawer,
+  isProfileDrawerOpen = false,
   isScrolled,
 }) => {
   const isEn = lang === 'en';
+  const safeUnreadCount = Number.isFinite(unreadNotifCount) ? Math.max(0, Math.floor(unreadNotifCount)) : 0;
+  const { motionEnabled } = useNekbaarAgentProfile();
+  // حضور الشخصية الدائم مكانه زر المساعد في التنقل السفلي — الهيدر للشعار
+  // والشعار النصي بس، من غير وش تاني بيتنفس فوق كل شاشة.
 
   return (
     <header
       id="main-sticky-header"
       data-testid="minimal-top-header-bar"
-      className={`sticky top-0 z-50 transition-all duration-200 ${
+      className={`sticky top-0 z-50 transition-[background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none ${motionEnabled ? '' : 'nk-agent-still'} ${
         isScrolled
           ? 'glass-sticky-header shadow-xs border-b border-gray-200/80 dark:border-[#1E3646]'
           : 'bg-[var(--color-surface)]/95 dark:bg-[#101D26]/95 border-b border-gray-200/60 dark:border-[#1E3646]'
@@ -65,10 +60,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           id="brand-home-btn"
           type="button"
           onClick={() => onNavigate('home')}
+          aria-current={activePage === 'home' ? 'page' : undefined}
           aria-label={isEn ? 'Nekbaar — Home' : 'نكبر — الرئيسية'}
           className={`flex min-h-11 min-w-0 w-full items-center gap-2 rounded-[14px] text-start group cursor-pointer ${NEKBAAR_FOCUS_RING}`}
         >
-          <div className="w-9 h-9 rounded-[14px] bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform shrink-0">
+          <div className={`w-9 h-9 rounded-[14px] bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white flex items-center justify-center shadow-2xs transition-transform motion-reduce:transition-none motion-reduce:group-hover:scale-100 shrink-0 ${motionEnabled ? 'group-hover:scale-105' : ''}`}>
             <svg
               width="16"
               height="16"
@@ -110,29 +106,29 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             type="button"
             onClick={() => onNavigate('notifications')}
             aria-label={
-              unreadNotifCount > 0
+              safeUnreadCount > 0
                 ? isEn
-                  ? `Notifications (${unreadNotifCount} unread)`
-                  : `الإشعارات (${unreadNotifCount} غير مقروءة)`
+                  ? `Notifications (${safeUnreadCount} unread)`
+                  : `الإشعارات (${safeUnreadCount} غير مقروءة)`
                 : isEn
                 ? 'Notifications'
                 : 'الإشعارات'
             }
             aria-current={activePage === 'notifications' ? 'page' : undefined}
-            className={`relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[14px] border flex items-center justify-center transition-all active:scale-95 cursor-pointer ${NEKBAAR_FOCUS_RING} ${
+            className={`relative min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[14px] border flex items-center justify-center transition-[border-color,background-color,transform] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer ${motionEnabled ? 'active:scale-95' : ''} ${NEKBAAR_FOCUS_RING} ${
               activePage === 'notifications'
                 ? 'border-[#0d9488] bg-[#0d9488]/12'
                 : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] hover:border-[#0d9488]'
             }`}
           >
             <SoftFilledIcon id="notifications" size={16} />
-            {unreadNotifCount > 0 && (
+            {safeUnreadCount > 0 && (
               <span
                 aria-hidden="true"
                 data-testid="header-notifications-badge"
                 className="absolute -top-1 -end-1 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c75025] text-white text-[11px] leading-none font-extrabold flex items-center justify-center tabular-nums shadow-2xs"
               >
-                {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                {safeUnreadCount > 99 ? '99+' : safeUnreadCount}
               </span>
             )}
           </button>
@@ -143,8 +139,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             data-testid="header-slidebar-menu-btn"
             type="button"
             onClick={onOpenProfileDrawer}
+            aria-haspopup="dialog"
+            aria-expanded={isProfileDrawerOpen}
+            aria-controls="master-control-slidebar"
             aria-label={isEn ? 'Open navigation menu' : 'فتح القائمة الجانبية'}
-            className={`nekbaar-header-menu-btn relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-[14px] ${NEKBAAR_FOCUS_RING} border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] shadow-2xs transition-all hover:border-[#0d9488] active:scale-95 dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC]`}
+            className={`nekbaar-header-menu-btn relative inline-flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-[14px] ${NEKBAAR_FOCUS_RING} border border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] shadow-2xs transition-[border-color,background-color,transform] hover:border-[#0d9488] ${motionEnabled ? 'active:scale-95' : ''} motion-reduce:transition-none motion-reduce:active:scale-100 dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC]`}
           >
             <span className="flex flex-col items-center justify-center gap-[3px] w-3.5" aria-hidden="true">
               <span
@@ -169,4 +168,4 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </div>
     </header>
   );
-};
+});

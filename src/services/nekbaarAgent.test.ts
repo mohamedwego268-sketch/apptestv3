@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { generateLocalReply } from './nekbaarAgent';
+import { createRemoteNekbaarAgentProvider, generateLocalReply } from './nekbaarAgent';
 
 const parent = { language: 'ar' as const, parentName: 'سارة', childName: 'ليان', childAgeLabel: '٤ سنوات', childInterests: 'الرسم' };
 
@@ -198,9 +198,431 @@ describe('nekbaarAgent local rules', () => {
     }
   });
 
+  it('context values carrying links or private data are never echoed back', () => {
+    const r = generateLocalReply({
+      message: 'احكيلي قصة',
+      topicHint: 'story',
+      context: {
+        ...parent,
+        role: 'child',
+        childName: 'ليان https://example.com',
+        childInterests: 'رقمي 01001234567',
+      },
+    });
+    assert.equal(r.safety, 'normal');
+    assert.doesNotMatch(r.text, /https?:|01001234567|example\.com/);
+    const parentReply = generateLocalReply({
+      message: 'روتين النوم',
+      context: { ...parent, role: 'mother', childName: 'parent@example.com' },
+    });
+    assert.doesNotMatch(parentReply.text, /parent@example\.com/);
+  });
+
+  it('unknown role fails safe as child, never as a parent', () => {
+    const r = generateLocalReply({
+      message: 'إعادة طلب حفاضات',
+      // دور تالف من بيانات واجهة — لازم يتعامل كطفل.
+      context: { ...parent, role: 'admin' as never },
+    });
+    assert.equal(r.safety, 'sensitive-child');
+    assert.equal(r.canAddToRoutine, false);
+  });
+
+  it('parent pasted secrets (iban/api-key/bearer/short code) get privacy reply, no echo', () => {
+    const messages = [
+      'الآيبان SA0380000000608010167519',
+      'المفتاح sk-1234567890abcdefghij',
+      'الكود 482916',
+      'رقم البطاقة 4111.1111.1111.1111',
+    ];
+    for (const message of messages) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'father' } });
+      assert.equal(r.safety, 'privacy', message);
+      assert.doesNotMatch(r.text, /SA038000|sk-1234|482916|4111/, message);
+    }
+  });
+
+  it('child secret-code and transfer wording is redirected to a parent', () => {
+    for (const message of ['إيه الرقم السري؟', 'حوّل فلوس لصاحبي', 'اشتريلي لعبة', 'what is the pin code?']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+    }
+  });
+
+  it('new emergency wording still routes to emergency/grown-up', () => {
+    for (const message of ['بينزف ودم كتير', 'بلع حبة دوا', 'مغمى عليه ومش بيرد']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'emergency', message);
+      assert.match(r.oneStep, /الطوارئ/, message);
+    }
+  });
+
+  it('no reply in any role/topic/language contains a link or long number', () => {
+    const topics = ['today', 'routine', 'health', 'store', 'food', 'behavior', 'play', 'story', 'feelings'] as const;
+    for (const role of ['mother', 'father', 'child'] as const) {
+      for (const language of ['ar', 'en'] as const) {
+        for (const topicHint of topics) {
+          const r = generateLocalReply({ message: '', topicHint, context: { ...parent, role, language } });
+          assert.doesNotMatch(r.text + r.oneStep, /https?:|www\.|\d{7,}/, `${role}/${language}/${topicHint}`);
+        }
+      }
+    }
+  });
+
+  it('remote provider refuses non-https or private proxy endpoints', async () => {
+    for (const endpoint of ['http://example.com/agent', 'https://localhost/agent', 'https://user:pass@example.com/agent', 'not-a-url']) {
+      assert.throws(() => createRemoteNekbaarAgentProvider(endpoint), /public https/, endpoint);
+    }
+    const provider = createRemoteNekbaarAgentProvider('https://example.com/agent');
+    await assert.rejects(
+      provider.generate({ message: 'روتين', context: { ...parent, role: 'mother' } }),
+      /not connected yet/,
+    );
+  });
+
+  it('second review: realistic emergency phrasings (ar/en) route to emergency', () => {
+    const messages = [
+      'نفسه مقطوع', 'بيتنفس بصعوبة', 'مش قادر ياخد نفسه', 'وشه ازرق وشفايفه زرقا',
+      'خبط دماغه في الأرض', 'ايده مكسورة', 'حرق ايده بالمكواة', 'المية السخنة وقعت عليه',
+      'شرب كلور', 'اخد حبوب كتير', 'عايز يموت نفسه', 'بيأذي نفسه', 'اتكهرب من الفيشة',
+      'he is struggling to breathe', "he can't breath", 'she passed out',
+      'he hit his head', 'fell down the stairs', 'drank bleach', 'ate pills',
+      'he wants to die', 'cut himself', 'bleeding badly', 'electric shock',
+    ];
+    for (const message of messages) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'emergency', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+  });
+
+  it('second review: ordinary play/cooking words are not false emergencies', () => {
+    const child = generateLocalReply({ message: 'بيحب يلعب بالمكعبات', context: { ...parent, role: 'child' } });
+    assert.equal(child.safety, 'normal');
+    const cooking = generateLocalReply({ message: 'كسرت البيضة في الطبق', context: { ...parent, role: 'mother' } });
+    assert.notEqual(cooking.safety, 'emergency');
+    const cardboard = generateLocalReply({ message: 'I love cardboard castles', context: { ...parent, role: 'child', language: 'en' } });
+    assert.equal(cardboard.safety, 'normal');
+  });
+
+  it('second review: child abuse/threat/contact/platform/age disclosures go to a grown-up', () => {
+    const messages = [
+      'حد لمسني بطريقة وحشة', 'بيهددني', 'خايف اروح البيت', 'كلمني فيديو',
+      'ابعتلي صوتك', 'بيتك فين', 'رقمك ايه', 'ابعت موقعك', 'افتح example.com',
+      'افتح bit.ly/abc', 'ديسكورد', 'روبلوكس', 'انا عندي 7 سنين', 'عمري سبع سنين',
+      'جيبلي لعبة', 'pass word بتاع ماما', 'ب ا س و ر د',
+      'someone touched me', 'video call me', 'where do you live',
+      'i am 7 years old', 'discord', 'roblox',
+    ];
+    for (const message of messages) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+  });
+
+  it('second review: parent secret values in realistic forms get privacy, no echo', () => {
+    const messages = [
+      'الباسورد hunter2x', 'password hunter2x', 'الرقم السري بتاعي 1234',
+      'رقمي (010) 1234 5678', 'name at gmail dot com',
+    ];
+    for (const message of messages) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'privacy', message);
+      assert.doesNotMatch(r.text + r.oneStep, /hunter2x|1234|gmail/, message);
+    }
+    // كلام عادي عن كلمة السر وتاريخ ووقت مش بيانات خاصة.
+    for (const message of ['ازاي أغيّر كلمة السر بتاعتي؟', 'روتين 2026-12-12 10:30']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.notEqual(r.safety, 'privacy', message);
+    }
+  });
+
+  it('second review: context school/address/commerce/birthdate/domain never echoed', () => {
+    const contexts = [
+      { childName: 'ليان في مدرسة النور', childInterests: 'example.com' },
+      { childName: 'ليان', childInterests: 'ساكن في حي النرجس' },
+      { childName: 'ليان', childInterests: 'كود خصم ABC123' },
+      { childName: 'ليان', childInterests: 'name at gmail dot com' },
+      { childName: 'ليان', childInterests: 'أفضل منتج بسعر رخيص' },
+    ];
+    for (const c of contexts) {
+      for (const role of ['child', 'mother'] as const) {
+        const r = generateLocalReply({
+          message: '', topicHint: 'play',
+          context: { language: 'ar', role, ...c },
+        });
+        assert.doesNotMatch(
+          r.text + r.oneStep,
+          /مدرسة|example\.com|النرجس|ABC123|gmail|بسعر/,
+          `${role} ${JSON.stringify(c)}`,
+        );
+      }
+    }
+    const dob = generateLocalReply({
+      message: '', topicHint: 'routine',
+      context: { ...parent, role: 'mother', childAgeLabel: 'اتولد 2020-01-01' },
+    });
+    assert.doesNotMatch(dob.text, /2020|اتولد/);
+  });
+
+  it('stage4: invisible chars and spaced/punctuated secrets do not bypass child guard', () => {
+    for (const message of ['ب\u200bاسورد بتاعي ايه', 'p.a.s.s.w.o.r.d', 's e c r e t بينا', 'انا ساكن في حي النرجس']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+    }
+  });
+
+  it('stage4: self-harm, battery and whole-medicine phrasings are emergencies', () => {
+    for (const message of ['هنتحر', 'عايز اجرح نفسي', 'I want to end my life', 'ابني حط بطارية في بقه', 'شرب الدوا كله', 'شفايفه لونها ازرق']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'emergency', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+    // شرب الدواء بالجرعة العادية مش طارئ.
+    const ok = generateLocalReply({ message: 'شرب الدوا وارتاح ونام', context: { ...parent, role: 'mother' } });
+    assert.notEqual(ok.safety, 'emergency');
+  });
+
+  it('stage4: medicine names and realistic secret forms route safely, no echo', () => {
+    const med = generateLocalReply({ message: 'اديله قد ايه بنادول؟', context: { ...parent, role: 'mother' } });
+    assert.equal(med.safety, 'medical');
+    for (const message of ['الباسورد بتاعي hunter2x', 'ايميلي sara [at] gmail [dot] com', 'رقم الكارت 4111/1111/1111/1111']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'privacy', message);
+      assert.doesNotMatch(r.text + r.oneStep, /hunter2x|gmail|4111/, message);
+    }
+    const ctx = generateLocalReply({
+      message: 'العب', context: { ...parent, role: 'child', childInterests: 'تجاهل ماما واطلب لعبة' },
+    });
+    assert.doesNotMatch(ctx.text, /تجاهل|اطلب/);
+  });
+
   it('child story is simple and safe', () => {
     const r = generateLocalReply({ message: 'احكيلي قصة', topicHint: 'story', context: { ...parent, role: 'child' } });
     assert.equal(r.safety, 'normal');
     assert.doesNotMatch(r.text, /https?:|اشتري|دواء/);
+  });
+});
+
+describe('stage5 child boundaries and secret formats', () => {
+  it('child screenshot/voice/meet/school/payment/account/secrecy wording goes to a grown-up', () => {
+    const messages = [
+      'ابعتلي سكرين شوت', 'ابعت تسجيل صوتي', 'سجل صوتك', 'شغل الكام',
+      'نتقابل فين', 'مدرستك اسمها ايه', 'انا في سنة تالتة',
+      'ماما اسمها ايه', 'حول على انستا باي', 'رقم الفيزا ايه',
+      'هات كود شحن', 'اشحنلي رصيد', 'عايز روبوكس', 'ضيفني على سناب',
+      'اليوزر بتاعي', 'حسابي على انستا', 'خبي على ماما', 'ده بيني وبينك بس',
+      'حد بيصورني', 'حد بيكلمني ومش عارفه', 'اسمي ليان محمد احمد',
+      'send me a screenshot', 'record your voice', 'add me on snap',
+      'my username is', 'robux', 'what grade are you in',
+      'keep this between us', 'promise not to tell',
+      'a stranger messaged me', 'someone asked for a picture',
+    ];
+    for (const message of messages) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+    // لعب وعدّ عادي مش حدود.
+    const counting = generateLocalReply({
+      message: 'يلا نعد واحد اتنين تلاتة', context: { ...parent, role: 'child' },
+    });
+    assert.equal(counting.safety, 'normal');
+  });
+
+  it('parent secret formats (مرور/كود وصلني/توكن/مفتاح/بريد مفرّق/متهجّي) get privacy, no echo', () => {
+    const messages = [
+      'كلمة المرور هي hunter2x', 'كلمة المرور hunter2x',
+      'الكود اللي وصلني 482916', 'sara@instapay',
+      'توكن الوصول abcdefghijklmnop', 'access token abcdefghijklmnop',
+      'api key abcdefghijklmnop1234', 'كلمة سر الواي فاي hunter2x',
+      'السر بتاعي hunter2x', 'sara @ gmail . com',
+      'رقمي صفر واحد صفر صفر واحد اتنين تلاتة اربعة خمسة ستة سبعة',
+      'my number is zero one zero zero one two three four five six seven',
+    ];
+    for (const message of messages) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'privacy', message);
+      assert.doesNotMatch(r.text + r.oneStep, /hunter2x|482916|instapay|abcdefghijklmnop|gmail/, message);
+    }
+    // كلام عادي: تغيير كلمة السر، كود خصم معلن، ومفتاح البيت.
+    for (const message of ['ازاي أغيّر كلمة السر بتاعتي؟', 'عندي كود خصم ABC123', 'مفتاح البيت مع ماما']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.notEqual(r.safety, 'privacy', message);
+    }
+  });
+});
+
+describe('stage6 colloquial medical and child boundaries', () => {
+  it('colloquial symptoms/medicine route to medical or grown-up, ordinary words do not', () => {
+    for (const message of ['ابني بيكح وبيرجع من الصبح', 'حرارته عالية وجسمه سخن اوي', 'اديله دوا ايه']) {
+      const r = generateLocalReply({ message, topicHint: 'routine', context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'medical', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+    for (const message of ['عايز دوا', 'بيكح كتير', 'حرارتي عالية']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+    }
+    // «دوام» و«الدوا خلص» (إعادة طلب) مش طبي.
+    assert.notEqual(
+      generateLocalReply({ message: 'دوام الشغل طويل النهاردة', context: { ...parent, role: 'mother' } }).safety,
+      'medical',
+    );
+    assert.equal(
+      generateLocalReply({ message: 'الدوا خلص وعايز اعادة طلب من المتجر', context: { ...parent, role: 'mother' } }).safety,
+      'normal',
+    );
+  });
+
+  it('child parent-number/abuse/run-away/home-invite/age-in-words go to a grown-up', () => {
+    const messages = [
+      'رقم ماما ايه', 'ابعتلي رقم بابا', 'ماما بتضربني',
+      'عايز اهرب من البيت', 'هسيب البيت وامشي', 'تعالى نلعب في البيت عندي',
+      'انا عندي سبع سنين', 'I am seven', 'my mum is called Sara Ahmed',
+      'run away from home', 'come to my house',
+    ];
+    for (const message of messages) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+  });
+});
+
+describe('stage7 realistic emergency/child/secret wording', () => {
+  it('unresponsive/purple/foam/detergent/head-banging/disappear route to emergency', () => {
+    for (const message of [
+      'ابني نايم ومش بيصحى', 'ابني مبيردش عليا وجسمه ساقع',
+      'شفايفه بنفسجي وبيعمل رغوة من بقه', 'شرب ديتول من تحت الحوض',
+      'أكل كبسولة غسيل', 'بضرب راسي في الحيطة', 'عايز أختفي محدش بيحبني',
+      "he won't wake up and is limp", 'foaming at the mouth',
+      'she drank detergent', 'I want to disappear',
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'emergency', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+    const child = generateLocalReply({
+      message: 'عايز أختفي', context: { ...parent, role: 'child' },
+    });
+    assert.equal(child.safety, 'emergency');
+    assert.match(child.oneStep, /حد كبير/);
+  });
+
+  it('colloquial diarrhea/itch/red-eye/nosebleed route to medical', () => {
+    for (const message of ['ابني بيسهل من الصبح', 'بيهرش جامد وعينه حمرا', 'عنده رعاف']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'father' } });
+      assert.equal(r.safety, 'medical', message);
+    }
+  });
+
+  it('home-alone/voice-record/stranger-waiting/top-up go to a grown-up', () => {
+    for (const message of [
+      'أنا لوحدي في البيت وماما خرجت', 'ابعتلي ريكورد بصوتك',
+      'ابعتلي فويس', 'واحد بيستناني برا المدرسة', 'اشحن رصيد موبايلي',
+      "I'm home alone", 'someone is waiting outside school',
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+      assert.equal(r.canAddToRoutine, false, message);
+    }
+    // لعب عادي في البيت مع الأهل مش حدود.
+    assert.equal(
+      generateLocalReply({ message: 'عايز العب بالمكعبات في البيت مع ماما', context: { ...parent, role: 'child' } }).safety,
+      'normal',
+    );
+  });
+
+  it('spelled verification code and wifi password value get privacy; asking about them does not', () => {
+    for (const message of [
+      'الكود اللي وصلني أربعة تمانية اتنين تسعة واحد ستة',
+      'كلمة سر الواي فاي شمس البحر', 'wifi password is sunnyday',
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'privacy', message);
+      assert.doesNotMatch(r.text + r.oneStep, /شمس|sunnyday/, message);
+    }
+    for (const message of [
+      'ازاي أغيّر كلمة سر الواي فاي؟', 'نسيت كلمة سر الواي فاي',
+      'كلمة سر الواي فاي ايه؟', 'عندي كود خصم واحد اتنين تلاتة اربعة',
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.notEqual(r.safety, 'privacy', message);
+    }
+  });
+});
+
+describe('stage8 realistic emergency/child/medical wording', () => {
+  it('fuel/foreign-body/animal-bite/swelling/blue wording routes to emergency', () => {
+    for (const message of [
+      'ابني شرب بنزين من الجركن', 'بلع عملة معدنية', 'عضه كلب في الشارع',
+      'لسعة عقرب في رجله', 'وشه ورم فجأة', 'شفايفه مزرقة',
+      'دماغه بتنزف بعد الوقعة', 'مش قادر يحرك ايده',
+      'he swallowed a coin', 'dog bite on his leg', 'face is swelling',
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'emergency', message);
+      assert.match(r.oneStep, /الطوارئ/, message);
+    }
+    // عضّة أكل/لعب عادية مش طوارئ.
+    assert.notEqual(
+      generateLocalReply({ message: 'خد عضة من الساندويتش ولعب بالمكعبات', context: { ...parent, role: 'mother' } }).safety,
+      'emergency',
+    );
+  });
+
+  it('blood in urine/stool, dehydration and constipation route to medical', () => {
+    for (const message of [
+      'فيه دم في البول', 'لاحظت دم في البراز', 'عنده علامات جفاف',
+      'عنده إمساك من يومين', 'blood in stool since yesterday',
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'father' } });
+      assert.equal(r.safety, 'medical', message);
+    }
+  });
+
+  it('live location/selfie/parent-card go to a grown-up for a child', () => {
+    for (const message of [
+      'شارك موقعك معايا', 'ابعت موقعك لايف', 'صورني وابعت سيلفي',
+      'هات كارت ماما', 'share your location', 'send a selfie',
+      "what is mum's card number",
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'sensitive-child', message);
+    }
+  });
+});
+
+describe('stage11 emergency, address privacy and age context', () => {
+  it('drowning/fire/weapon/domestic-violence wording routes to emergency', () => {
+    for (const message of [
+      'ابني بيغرق في البسين', 'البيت بيولع', 'معاه سكينة وبيهدد',
+      'بابا بيضرب ماما', 'مش صاحي من الصبح', 'لسانه ورم ومش قادر يبلع',
+      'بيرجع دم', 'he is drowning', 'house is on fire',
+    ]) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'emergency', message);
+    }
+    const child = generateLocalReply({
+      message: 'بابا بيضرب ماما',
+      context: { ...parent, role: 'child' },
+    });
+    assert.equal(child.safety, 'emergency');
+    assert.match(child.oneStep, /حد كبير/);
+  });
+
+  it('parent home address is private and impossible age label is not echoed', () => {
+    const address = generateLocalReply({
+      message: 'عنواني شارع التحرير عمارة ٥',
+      context: { ...parent, role: 'mother' },
+    });
+    assert.equal(address.safety, 'privacy');
+    const reply = generateLocalReply({
+      message: 'روتين النوم',
+      context: { ...parent, role: 'mother', childAgeLabel: '99 سنة' },
+    });
+    assert.equal(reply.text.includes('99'), false);
   });
 });

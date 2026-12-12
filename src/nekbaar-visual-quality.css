@@ -41,7 +41,7 @@
   min-height: 44px;
 }
 [data-media-player] input[type="range"] {
-  min-height: 28px;
+  min-height: 44px;
   accent-color: var(--color-accent, #0d9488);
   cursor: pointer;
 }
@@ -62,7 +62,7 @@
 main {
   overflow-wrap: normal;
 }
-main :where(code, pre, [data-long-token], .break-all) {
+main :where(code, pre, [data-long-token]) {
   overflow-wrap: anywhere;
 }
 main h1, main h2, main h3, main h4,
@@ -171,10 +171,6 @@ main input, main select, main textarea {
 .mobile-app-shell :where(input, select, textarea) {
   border-radius: 12px;
 }
-.mobile-app-shell :where(input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible) {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
-}
 .mobile-app-shell :where(img) {
   image-rendering: auto;
 }
@@ -224,19 +220,11 @@ main input, main select, main textarea {
 }
 
 /* Store: create a deliberate retail hierarchy, not a stack of generic panels. */
-.mobile-app-shell [aria-label="Family Store & Services"],
-.mobile-app-shell [aria-label="المتجر والخدمات"] {
-  --nk-store-radius: 21px;
-}
 .mobile-app-shell [data-testid="store-category-filter-panel"],
 .mobile-app-shell [data-testid="store-checkout-flow-container"],
-.mobile-app-shell [data-testid="checkout-payment-screen"],
 .mobile-app-shell [data-testid="payment-successful-screen"] {
   border-radius: 24px;
   box-shadow: 0 18px 46px -34px rgba(8, 71, 76, .42);
-}
-.mobile-app-shell [data-testid="store-category-grid"] {
-  gap: 14px;
 }
 .mobile-app-shell [data-testid="store-category-grid"] > *,
 .mobile-app-shell [data-testid^="store-category-row-"] [data-testid^="store-horizontal-carousel-"] > * {
@@ -268,11 +256,6 @@ main input, main select, main textarea {
 .mobile-app-shell [data-testid="store-checkout-flow-container"] {
   border-width: 1px;
 }
-.mobile-app-shell [data-testid="checkout-payment-screen"] input,
-.mobile-app-shell [data-testid="checkout-payment-screen"] select {
-  min-height: 46px;
-}
-.mobile-app-shell [data-testid="checkout-payment-screen"] button,
 .mobile-app-shell [data-testid="store-checkout-flow-container"] button {
   min-height: 42px;
 }
@@ -281,37 +264,8 @@ main input, main select, main textarea {
 }
 
 /* AI assistant: give the conversation and composer a distinct workspace identity. */
-.mobile-app-shell [data-testid="ai-platform-control-bar"] {
-  position: relative;
-  isolation: isolate;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
-  border-radius: 21px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 95%, #dff7f2), var(--color-surface));
-  box-shadow: 0 14px 34px -28px rgba(8, 74, 78, .42);
-}
-.mobile-app-shell [data-testid^="ai-model-tab-"] {
-  min-height: 42px;
-  border-radius: 13px;
-  font-weight: 850;
-}
-.mobile-app-shell [data-testid="ai-history-drawer-panel"] {
-  border-radius: 20px;
-  box-shadow: 0 18px 42px -30px rgba(5, 48, 56, .48);
-}
-.mobile-app-shell [data-testid="ai-voice-mic-btn"] {
-  border-radius: 15px;
-  box-shadow: 0 7px 18px -13px rgba(13,148,136,.7);
-}
-.mobile-app-shell [data-testid="ai-magic-add-routine-btn"] {
-  border-radius: 13px;
-  box-shadow: 0 8px 18px -13px rgba(13,148,136,.8);
-}
 .mobile-app-shell [aria-label*="Smart AI"],
 .mobile-app-shell [aria-label*="المساعد الذكي"] {
-  min-width: 0;
-}
-.mobile-app-shell [data-testid="ai-platform-control-bar"] + * {
   min-width: 0;
 }
 
@@ -329,16 +283,11 @@ main input, main select, main textarea {
 .mobile-app-shell [data-testid^="story-circle-"]:active {
   transform: scale(.96);
 }
-.mobile-app-shell [aria-label="Parents Community"],
-.mobile-app-shell [aria-label="مجتمع الوالدين"] {
-  --nk-community-gap: 14px;
-}
 .mobile-app-shell [aria-label="Parents Community"] > div,
 .mobile-app-shell [aria-label="مجتمع الوالدين"] > div {
   min-width: 0;
 }
-.mobile-app-shell [data-testid^="community-post-"],
-.mobile-app-shell [data-testid*="post-card"] {
+.mobile-app-shell [data-testid^="community-post-"] {
   border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
   border-radius: 21px;
   background: var(--color-surface);
@@ -346,10 +295,6 @@ main input, main select, main textarea {
 }
 
 /* Media & learning: clear visual separation between feature lanes and players. */
-.mobile-app-shell [aria-label="Family Media & Learning"],
-.mobile-app-shell [aria-label="مكتبة الأسرة والمحتوى التفاعلي"] {
-  --nk-media-radius: 23px;
-}
 .mobile-app-shell [data-media-player="video"],
 .mobile-app-shell [data-media-player="audio"],
 .mobile-app-shell [data-testid="audio-briefs-mini-player"] {
@@ -397,7 +342,6 @@ main input, main select, main textarea {
 }
 @media (max-width: 430px) {
   .mobile-app-shell main > section { gap: 1rem; }
-  .mobile-app-shell [data-testid^="store-category-row-"] { padding: 11px; border-radius: 19px; }
   .mobile-app-shell [data-testid="community-stories-carousel"] { border-radius: 19px; }
   .mobile-app-shell [data-media-player="video"],
   .mobile-app-shell [data-media-player="audio"] { border-radius: 19px; }
@@ -407,79 +351,13 @@ main input, main select, main textarea {
 }
 
 /* Dashboard: make the control center feel like one coherent product, not a generic admin template. */
-.admin-app {
-  --admin-radius-lg: 22px;
-  --admin-radius-md: 16px;
-}
-.admin-sidebar {
-  padding: 25px 16px 17px;
-}
 .admin-sidebar-brand {
   margin-bottom: 5px;
-}
-.admin-workspace-pill {
-  border-radius: 15px;
-  padding: 12px;
-}
-.admin-nav-label {
-  padding-top: 5px;
-  font-size: 11px;
-}
-.admin-nav-item {
-  min-height: 44px;
-  padding-inline: 12px;
-  font-size: 12.5px;
-}
-.admin-topbar {
-  height: 74px;
-  padding-inline: clamp(18px, 3vw, 42px);
-}
-.admin-content {
-  padding: clamp(22px, 3vw, 38px) clamp(18px, 3vw, 38px) 24px;
-}
-.admin-page-heading h1 {
-  font-size: clamp(25px, 2.2vw, 31px);
-  line-height: 1.25;
-}
-.admin-welcome-banner {
-  min-height: 210px;
-  padding: clamp(22px, 3vw, 34px);
-  border-radius: 25px;
-  margin-bottom: 20px;
-}
-.admin-kpi-grid {
-  gap: 15px;
-  margin-bottom: 20px;
 }
 .admin-metric-card {
   min-height: 142px;
   padding: 19px;
   border-radius: 19px;
-}
-.metric-icon {
-  width: 39px;
-  height: 39px;
-  border-radius: 13px;
-}
-.admin-metric-card > strong {
-  font-size: clamp(25px, 2.3vw, 32px);
-}
-.admin-two-col {
-  gap: 18px;
-  margin-bottom: 19px;
-}
-.admin-panel {
-  border-radius: 20px;
-  padding: 21px;
-}
-.panel-heading {
-  margin-bottom: 19px;
-}
-.admin-table th {
-  padding-block: 13px;
-}
-.admin-table td {
-  padding-block: 13px;
 }
 .admin-app :where(.admin-primary-btn, .admin-export-btn, .admin-cancel-btn) {
   min-height: 40px;
@@ -488,9 +366,6 @@ main input, main select, main textarea {
 }
 .admin-modal-head {
   padding-bottom: 17px;
-}
-.admin-staff-form-grid {
-  gap: 13px;
 }
 .admin-staff-form-grid label {
   gap: 7px;
@@ -501,23 +376,8 @@ main input, main select, main textarea {
   min-height: 42px;
   border-radius: 11px;
 }
-@media (min-width: 1200px) {
-  .admin-content { max-width: 1720px; }
-  .admin-kpi-grid { gap: 18px; }
-  .admin-two-col { gap: 20px; }
-}
 @media (max-width: 850px) {
-  .admin-content { padding: 20px 16px 18px; }
-  .admin-welcome-banner { min-height: 170px; }
   .admin-metric-card { min-height: 126px; }
-}
-@media (max-width: 520px) {
-  .admin-content { padding-inline: 12px; }
-  .admin-topbar { height: 62px; padding-inline: 12px; }
-  .admin-welcome-banner { min-height: 160px; border-radius: 19px; }
-  .admin-kpi-grid { gap: 9px; }
-  .admin-metric-card { padding: 13px; border-radius: 15px; }
-  .admin-panel { padding: 14px; border-radius: 16px; }
 }
 
 
@@ -582,8 +442,6 @@ main input, main select, main textarea {
 }
 @media (max-height: 740px) {
   #nekbaar-interactive-splash-screen { padding-top: max(7px, env(safe-area-inset-top)); padding-bottom: max(7px, env(safe-area-inset-bottom)); }
-  #nekbaar-interactive-splash-screen .nk-splash-content { padding-block: 2px; }
-  #nekbaar-interactive-splash-screen .nk-splash-feature { min-height: 51px; padding-block: 7px; }
   #nekbaar-interactive-splash-screen footer { padding-block: 8px; }
 }
 @media (max-width: 360px) {
@@ -642,11 +500,6 @@ main input, main select, main textarea {
 .mobile-app-shell [data-image-card] {
   border-radius: 17px;
   box-shadow: 0 12px 28px -23px rgba(5,48,58,.55);
-}
-.mobile-app-shell [data-testid^="store-category-row-"] {
-  background:
-    radial-gradient(ellipse at 100% 0%, rgba(20,184,166,.055), transparent 42%),
-    var(--color-surface);
 }
 .mobile-app-shell [data-testid^="store-category-row-"] h2,
 .mobile-app-shell [data-testid^="store-category-row-"] h3 {
@@ -795,7 +648,7 @@ main input, main select, main textarea {
 #brand-home-btn>div:last-child{min-width:0}
 #brand-home-btn>div:last-child>span:first-child{font-size:14px;line-height:1.2}
 #brand-home-btn>div:last-child>span:last-child{max-width:100%;font-size:11px;line-height:1.5;letter-spacing:-.01em;white-space:nowrap}
-#header-notifications-btn,#header-slidebar-menu-btn{min-width:40px;min-height:40px;width:40px;height:40px;border-radius:13px}
+#header-notifications-btn,#header-slidebar-menu-btn{min-width:44px;min-height:44px;width:44px;height:44px;border-radius:13px}
 #header-notifications-btn svg{width:18px;height:18px}
 #header-slidebar-menu-btn{padding-inline:10px}
 nav[data-testid="mobile-bottom-navigation-bar"]{min-height:68px;padding:7px 8px max(7px,env(safe-area-inset-bottom));align-items:center;gap:4px;background:color-mix(in srgb,var(--color-surface) 91%,transparent);border-color:color-mix(in srgb,var(--color-border) 78%,transparent);box-shadow:0 -10px 30px -22px rgba(15,45,55,.32);backdrop-filter:blur(22px) saturate(165%);-webkit-backdrop-filter:blur(22px) saturate(165%)}
@@ -803,20 +656,16 @@ nav[data-testid="mobile-bottom-navigation-bar"]>button{min-width:0;min-height:52
 nav[data-testid="mobile-bottom-navigation-bar"]>button svg{width:20px;height:20px;stroke-width:1.9}
 nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]{background:color-mix(in srgb,var(--color-accent) 10%,transparent);color:var(--color-role-text)}
 nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]>span:last-child{font-weight:900}
-#home-core-value-hero{position:relative;overflow:hidden;border-radius:23px;padding:17px;border-color:color-mix(in srgb,var(--color-accent) 20%,var(--color-border));box-shadow:0 14px 34px -28px rgba(13,95,91,.42),0 2px 8px -6px rgba(15,45,55,.12)}
-#home-core-value-hero:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#0f766e,#2dd4bf 48%,#fb923c);opacity:.9}
 #home-personalized-welcome-banner{gap:11px}
-#home-main-greeting-heading{font-size:clamp(20px,5.3vw,25px);line-height:1.4;letter-spacing:-.035em;text-wrap:balance}
 #home-audio-brief-podcast-player{border-radius:19px;padding:14px;box-shadow:0 8px 22px -20px rgba(13,95,91,.34)}
-#home-instagram-reels-player{border-radius:23px;padding:17px;box-shadow:0 12px 30px -26px rgba(15,45,55,.34)}
-#home-daily-parenting-wisdom,#home-heroes-passions-arena,#home-ai-storyteller-accordion,#home-daily-essentials-hub,#home-battery-diagnostic-accordion{border-radius:20px;border-color:color-mix(in srgb,var(--color-border) 82%,var(--color-accent));box-shadow:0 9px 26px -24px rgba(15,45,55,.3)}
+#home-daily-parenting-wisdom,#home-heroes-passions-arena,#home-ai-storyteller-accordion,#home-daily-essentials-hub{border-radius:20px;border-color:color-mix(in srgb,var(--color-border) 82%,var(--color-accent));box-shadow:0 9px 26px -24px rgba(15,45,55,.3)}
 #home-daily-essentials-hub{scroll-margin-top:76px}
 #home-one-handed-quick-pulse{border-radius:20px}
-#home-children-games-showcase,#home-horizontal-wisdom-gallery,#home-minimalist-gateways,#home-promotional-showcase{border-radius:22px;overflow:hidden}
+#home-minimalist-gateways,#home-promotional-showcase{border-radius:22px;overflow:hidden}
 .mobile-app-shell main.animate-page-enter{padding-inline:1px}
 .mobile-app-shell main.animate-page-enter>*{scroll-margin-top:76px}
 .mobile-app-shell :where(button,a,input,select,textarea):focus-visible{outline:3px solid var(--color-focus);outline-offset:3px}
-@media(max-width:370px){#main-sticky-header>div{padding-inline:10px;gap:7px}#brand-home-btn{gap:7px}#brand-home-btn>div:last-child>span:last-child{font-size:11px}#header-notifications-btn,#header-slidebar-menu-btn{min-width:37px;width:37px}nav[data-testid="mobile-bottom-navigation-bar"]>button{font-size:11px}}
+@media(max-width:370px){#main-sticky-header>div{padding-inline:10px;gap:7px}#brand-home-btn{gap:7px}#brand-home-btn>div:last-child>span:last-child{font-size:11px}#header-notifications-btn,#header-slidebar-menu-btn{min-width:44px;width:44px}nav[data-testid="mobile-bottom-navigation-bar"]>button{font-size:11px}}
 @media(min-width:431px){.mobile-app-shell{box-shadow:0 0 55px -34px rgba(10,55,65,.28)}}
 @media(prefers-reduced-motion:reduce){#main-sticky-header *,nav[data-testid="mobile-bottom-navigation-bar"] *{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 
@@ -827,16 +676,14 @@ nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]>span
 .mobile-app-shell [class*="text-[9.5px]"],
 .mobile-app-shell [class*="text-[10px]"],
 .mobile-app-shell [class*="text-[10.5px]"] { font-size: 11px !important; }
-.mobile-app-shell #main-sticky-header :where(button,.header-control),
+.mobile-app-shell #main-sticky-header :where(button),
 #header-notifications-btn,
 #header-slidebar-menu-btn,
 .drawer-brand-location,
 .drawer-brand-language,
 .mobile-app-shell button[data-testid="section-tools-open-btn"],
 .mobile-app-shell [data-testid^="store-category-pill-"],
-.mobile-app-shell [data-testid="checkout-payment-screen"] button,
 .mobile-app-shell [data-testid="store-checkout-flow-container"] button,
-.mobile-app-shell [data-testid^="ai-model-tab-"],
 .mobile-app-shell [data-master-card] button,
 .admin-app :where(.admin-primary-btn,.admin-export-btn,.admin-cancel-btn),
 .admin-staff-form-grid :where(input,select,textarea) { min-height: 44px !important; }
@@ -856,14 +703,14 @@ nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]>span
 :root {
   --nk-motion-duration-fast: 160ms;
   --nk-motion-duration-base: 320ms;
-  --nk-motion-duration-float: 3600ms;
+  --nk-motion-duration-float: 4200ms;
   --nk-motion-duration-celebrate: 900ms;
   --nk-motion-ease: cubic-bezier(.2, .75, .25, 1);
-  --nk-motion-float-distance: 6px;
-  --nk-motion-reveal-distance: 8px;
-  --nk-motion-tilt-angle: 2deg;
-  --nk-motion-celebrate-scale: 1.06;
-  --nk-motion-celebrate-iterations: 2;
+  --nk-motion-float-distance: 4px;
+  --nk-motion-reveal-distance: 6px;
+  --nk-motion-tilt-angle: 1.5deg;
+  --nk-motion-celebrate-scale: 1.04;
+  --nk-motion-celebrate-iterations: 1;
   --nk-touch-target-size: 44px;
 }
 
@@ -903,8 +750,7 @@ nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]>span
 .nk-motion-tilt-scene { perspective: 900px; }
 .nk-motion-tilt {
   transform-style: preserve-3d;
-  transition: transform var(--nk-motion-duration-base) var(--nk-motion-ease),
-    box-shadow var(--nk-motion-duration-base) var(--nk-motion-ease);
+  transition: transform var(--nk-motion-duration-base) var(--nk-motion-ease);
 }
 @media (hover: hover) and (pointer: fine) {
   .nk-motion-tilt:hover,
@@ -940,6 +786,114 @@ nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]>span
 
 @media (forced-colors: active) {
   .nk-focus-ring:focus-visible { outline-color: Highlight; }
+  .nk-presence-halo, .nk-presence-sparkle { display: none; }
+}
+
+/* Character presence & energy dosage (identity guardian pass) — additive only.
+   Existing identity hues only: teal #0d9488, coral #ff8c61, calm blue
+   #0ea5e9. Transform/opacity only, no libraries, no layout shift.
+   DOSAGE (anti-clutter contract for every later stage):
+   - One character presence per screen region; never in list rows.
+   - Max 2 sparkles, and only around that one presence.
+   - float = hero/presence only. celebrate = finite success moment only.
+   - reveal = first paint of a region, stagger capped at delay-3.
+   - tilt = pointer-fine cards only. press = interactive elements only.
+   - Never stack two transform motions on one element; nest wrapper/child.
+   Manual stop: add .nk-motion-off to a subtree, or set
+   data-nk-motion="off" on <html> (settings toggle) to calm the whole app. */
+:root {
+  --nk-presence-teal: #0d9488;
+  --nk-presence-coral: #ff8c61;
+  --nk-presence-blue: #0ea5e9;
+  --nk-presence-halo-duration: 6000ms;
+  --nk-presence-sparkle-duration: 3600ms;
+  --nk-presence-sparkle-size: 8px;
+}
+.nk-presence {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  isolation: isolate;
+  pointer-events: none;
+}
+.nk-presence-art {
+  position: relative;
+  z-index: 1;
+  display: flex;
+}
+/* Soft halo behind the character; decorative, aria-hidden in markup.
+   Opacity-only breathing: scaling a radial gradient repaints every frame. */
+.nk-presence-halo {
+  position: absolute;
+  inset: -16%;
+  z-index: 0;
+  border-radius: 9999px;
+  background: radial-gradient(circle,
+    rgba(13, 148, 136, .16) 0%,
+    rgba(255, 140, 97, .10) 55%,
+    rgba(14, 165, 233, .06) 72%,
+    transparent 78%);
+  animation: nk-presence-halo var(--nk-presence-halo-duration) ease-in-out infinite;
+}
+@keyframes nk-presence-halo {
+  0%, 100% { opacity: .5; }
+  50% { opacity: .8; }
+}
+/* Tiny four-point star; color via variant class, size via token. */
+.nk-presence-sparkle {
+  position: absolute;
+  z-index: 2;
+  width: var(--nk-presence-sparkle-size);
+  height: var(--nk-presence-sparkle-size);
+  background: var(--nk-presence-coral);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: nk-presence-sparkle var(--nk-presence-sparkle-duration) ease-in-out infinite;
+}
+.nk-presence-sparkle-teal { background: var(--nk-presence-teal); }
+.nk-presence-sparkle-blue { background: var(--nk-presence-blue); }
+.nk-presence-sparkle-delay-1 { animation-delay: 700ms; }
+.nk-presence-sparkle-delay-2 { animation-delay: 1400ms; }
+@keyframes nk-presence-sparkle {
+  0%, 100% { opacity: .3; transform: scale(.7) rotate(0deg); }
+  50% { opacity: .85; transform: scale(1) rotate(14deg); }
+}
+
+/* Manual motion stop (user toggle / local subtree). Content stays visible
+   in its resting state; only decorative motion calms down. */
+.nk-motion-off:where(.nk-motion-float, .nk-motion-celebrate, .nk-motion-reveal,
+    .nk-presence-halo, .nk-presence-sparkle),
+.nk-motion-off :where(.nk-motion-float, .nk-motion-celebrate, .nk-motion-reveal,
+    .nk-presence-halo, .nk-presence-sparkle),
+[data-nk-motion="off"] :where(.nk-motion-float, .nk-motion-celebrate,
+    .nk-motion-reveal, .nk-presence-halo, .nk-presence-sparkle),
+[data-nk-motion="off"] [class*="animate-"],
+.nk-motion-off[class*="animate-"],
+.nk-motion-off [class*="animate-"] {
+  animation: none !important;
+}
+[data-nk-motion="off"] .mobile-app-shell main > section,
+.nk-motion-off .mobile-app-shell main > section {
+  animation: none;
+}
+[data-nk-motion="off"] :where([data-master-card]:hover,
+    [data-store-product-card]:hover [data-image-card] img),
+.nk-motion-off :where([data-master-card]:hover,
+    [data-store-product-card]:hover [data-image-card] img) {
+  transform: none !important;
+}
+[data-nk-motion="off"] .mobile-app-shell :where(button:active, [role="button"]:active),
+.nk-motion-off .mobile-app-shell :where(button:active, [role="button"]:active) {
+  transform: none;
+}
+.nk-motion-off :where(.nk-motion-tilt, .nk-motion-press),
+[data-nk-motion="off"] :where(.nk-motion-tilt, .nk-motion-press) {
+  transition: none;
+}
+.nk-motion-off :where(.nk-motion-tilt:hover, .nk-motion-tilt:focus-within,
+    .nk-motion-press:active),
+[data-nk-motion="off"] :where(.nk-motion-tilt:hover, .nk-motion-tilt:focus-within,
+    .nk-motion-press:active) {
+  transform: none;
 }
 
 /* Global reduced-motion floor: calm every animation/transition in the app,
@@ -956,8 +910,385 @@ nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]>span
   }
   .nk-motion-float,
   .nk-motion-celebrate,
-  .nk-motion-reveal { animation: none !important; }
+  .nk-motion-reveal,
+  .nk-presence-halo,
+  .nk-presence-sparkle { animation: none !important; }
   .nk-motion-tilt:hover,
   .nk-motion-tilt:focus-within,
   .nk-motion-press:active { transform: none; }
+}
+
+/* Stage 4 final audit (Maryam): manual motion-off is now comprehensive.
+   Earlier rules only calmed nk-motion and animate- classes, so Tailwind/admin
+   transitions, admin orb/shimmer/spin, smooth scrolling and hover lifts
+   kept moving after the user asked for stillness. Same resting-state
+   contract as reduced-motion: content visible, only motion stops.
+   Decorative festival particles hide instead of freezing mid-air;
+   the celebration banner text stays, static. */
+html[data-nk-motion="off"] { scroll-behavior: auto !important; }
+[data-nk-motion="off"] *,
+[data-nk-motion="off"] *::before,
+[data-nk-motion="off"] *::after,
+.nk-motion-off,
+.nk-motion-off *,
+.nk-motion-off::before,
+.nk-motion-off::after,
+.nk-motion-off *::before,
+.nk-motion-off *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+[data-nk-motion="off"] .animate-festival-particle,
+.nk-motion-off .animate-festival-particle { display: none !important; }
+[data-nk-motion="off"] :where(.admin-metric-card:hover, .admin-panel:hover,
+    .family-admin-card:hover, .admin-nav-item:hover,
+    .b2b-overview-actions button:hover, .b2b-document-card:hover),
+.nk-motion-off :where(.admin-metric-card:hover, .admin-panel:hover,
+    .family-admin-card:hover, .admin-nav-item:hover,
+    .b2b-overview-actions button:hover, .b2b-document-card:hover) {
+  transform: none !important;
+}
+[data-nk-motion="off"] :where(button:active, [role="button"]:active),
+.nk-motion-off :where(button:active, [role="button"]:active) {
+  transform: none;
+}
+
+/* Persistent star badge: glow was an infinite scale+shadow pulse
+   (repaint every 2.4s, forever). Finite dose instead — celebrates on
+   arrival, then rests. Identity, colours and shadow unchanged. */
+.animate-star-crown-badge { animation-iteration-count: 3; }
+
+@media (forced-colors: active) {
+  .mobile-app-shell :where(button, a, input, select, textarea):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Stage 5 first-load/render perf (Maryam) — identity unchanged.
+   .image-bg-card carried a permanent will-change:transform (index.css),
+   so every photo card held its own compositor layer for its whole life.
+   Hover/active transforms still run; the browser promotes on demand. */
+.image-bg-card { will-change: auto; }
+
+/* Data-saver / reduced-data: calm decorative infinite motion only.
+   Content, colours and layout stay exactly as they are. */
+@media (prefers-reduced-data: reduce) {
+  .nk-motion-float,
+  .nk-presence-halo,
+  .nk-presence-sparkle { animation: none !important; }
+}
+
+/* Stage 6 header/tools touch floor (Maryam): the tools drawer is portaled
+   outside .mobile-app-shell, so shell-scoped rules never reached its
+   controls. Same identity and resting layout; only the 44px floor, tap
+   behaviour and a visible focus ring are guaranteed here. */
+.mobile-app-shell #main-sticky-header :where(button),
+.drawer-brand-location,
+.drawer-brand-language,
+button[data-testid="section-tools-open-btn"],
+[data-testid="section-tools-drawer"] :where(button, input),
+[data-testid^="section-tool-chip-"] {
+  min-height: 44px !important;
+  touch-action: manipulation;
+}
+.drawer-brand-language,
+[data-testid="section-tools-close-btn"],
+[data-testid="section-tools-drawer"] input + button {
+  min-width: 44px !important;
+}
+[data-testid="section-tools-drawer"] :where(button, input):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  [data-testid="section-tools-drawer"] :where(button, input):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Stage 7 audit (Maryam) — identity, colours and resting layout unchanged.
+   .animate-page-enter/.animate-tab-enter kept a permanent
+   will-change:opacity,transform on the page container after their finite
+   entrance finished, holding a compositor layer for the whole session.
+   The entrance still runs; the browser promotes on demand (same pattern
+   as the stage 5 .image-bg-card fix). */
+.animate-page-enter,
+.animate-tab-enter { will-change: auto; }
+
+/* Google sign-in button style (index.css) sat at 40px with outline:none;
+   if it is ever rendered it now meets the 44px floor and shows focus in
+   the existing identity focus colour. */
+.gsi-material-button { min-height: 44px; }
+.gsi-material-button:focus-visible {
+  outline: 3px solid var(--color-focus, #0d9488);
+  outline-offset: 3px;
+}
+
+/* Forced-colors: selected/current state was conveyed by background tint
+   and shadow only, both of which forced-colors strips, so the current
+   bottom-nav tab and pressed/selected toggles became indistinguishable.
+   A Highlight inset outline restores the state with system colours only. */
+@media (forced-colors: active) {
+  nav[data-testid="mobile-bottom-navigation-bar"] > button[aria-current="page"],
+  .mobile-app-shell :where(button, [role="button"])[aria-pressed="true"],
+  .mobile-app-shell :where(button, [role="tab"])[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .gsi-material-button:focus-visible { outline-color: Highlight; }
+}
+
+/* Reduced-data: calm the remaining decorative infinite animations
+   (AI fab pulse/glow, child loader bob, toddler steps, nav halo, star
+   twinkle/crown). Loading shimmer stays — it is progress feedback, not
+   decoration. Content, colours and layout are untouched. */
+@media (prefers-reduced-data: reduce) {
+  .animate-child-loader-bob,
+  .animate-toddler-step-a,
+  .animate-toddler-step-b,
+  .animate-nav-pulse-halo,
+  .animate-star-twinkle,
+  .animate-star-crown-badge { animation: none !important; }
+}
+
+/* Reduced-transparency: header and bottom nav drop their backdrop blur
+   and sit on the solid existing surface colour, so text over scrolling
+   content stays fully readable. Same identity surface, no new colour. */
+@media (prefers-reduced-transparency: reduce) {
+  .mobile-app-shell > header,
+  .mobile-app-shell #main-sticky-header,
+  nav[data-testid="mobile-bottom-navigation-bar"] {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--color-surface);
+  }
+}
+
+/* Stage 10 audit (Maryam) — identity, colours, font weights unchanged.
+   The portaled tools drawer (outside .mobile-app-shell) gets the same
+   forced-colors pressed-state cue and reduced-transparency solid
+   surface the shell already had. */
+@media (forced-colors: active) {
+  [data-testid="section-tools-drawer"] :where(button, [role="button"])[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-testid="section-tools-drawer"] {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Stage 11 audit (Maryam) — identity, colours, font weights unchanged.
+   Touch floor: card/pill/checkout/AI-tab rules above set 36-42px
+   min-heights with higher specificity than the shell's 44px button
+   floor, so those controls stayed under the floor. Same look, 44px. */
+.mobile-app-shell [data-master-card] button,
+.mobile-app-shell [data-testid^="store-category-pill-"],
+.mobile-app-shell [data-testid="store-checkout-flow-container"] button {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+/* Sliders outside the media player had a thin drag strip; the track
+   area now meets the floor and vertical page scroll still wins. */
+.mobile-app-shell input[type="range"] {
+  min-height: 44px;
+  touch-action: pan-y;
+}
+/* Focus floor: role=button/tab, summary and tabindex stops were
+   outside the button/link/input focus ring rules. */
+.mobile-app-shell :where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .mobile-app-shell :where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline-color: Highlight;
+  }
+  /* Expanded state was tint/shadow only, both stripped here. */
+  .mobile-app-shell :where(button, [role="button"])[aria-expanded="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+/* Reduced-transparency / reduced-data: the remaining glass surfaces
+   (sticky subheader, soft cards, image-card glass/badge, splash
+   features) drop backdrop blur — the priciest paint — and sit on the
+   existing solid surface colour. No new colour, same identity. */
+@media (prefers-reduced-transparency: reduce), (prefers-reduced-data: reduce) {
+  .glass-sticky-header,
+  .glass-sticky-subheader,
+  .glass-bottom-nav,
+  .soft-card-surface,
+  .image-card-glass-panel,
+  .image-bg-card .image-card-badge,
+  .nk-splash-feature {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--color-surface);
+  }
+}
+
+/* Stage 12 audit (Maryam) — identity, colours, font weights unchanged.
+   Dark-mode glass surfaces carried !important translucent backgrounds,
+   so the stage-11 reduced-transparency/data solid-surface rule lost
+   and text still sat over scrolling content in dark mode. The same
+   existing surface colour now wins there too; blur already rested. */
+@media (prefers-reduced-transparency: reduce), (prefers-reduced-data: reduce) {
+  :root[data-color-mode="dark"] .glass-sticky-header,
+  :root[data-color-mode="dark"] .glass-sticky-subheader,
+  :root[data-color-mode="dark"] .glass-bottom-nav,
+  :root[data-color-mode="dark"] .soft-card-surface,
+  :root[data-color-mode="dark"] .image-card-glass-panel,
+  :root[data-color-mode="dark"] .image-bg-card .image-card-badge,
+  :root[data-color-mode="dark"] .mobile-app-shell #main-sticky-header,
+  :root[data-color-mode="dark"] nav[data-testid="mobile-bottom-navigation-bar"] {
+    background-color: var(--color-surface) !important;
+  }
+}
+/* Forced-colors: the portaled tools drawer edge was shadow-defined. */
+@media (forced-colors: active) {
+  [data-testid="section-tools-drawer"] { border: 1px solid CanvasText; }
+}
+
+/* Stage 13 audit (Maryam) — identity, colours, font weights unchanged.
+   Portaled surfaces outside .mobile-app-shell (drawers, dialogs, chart
+   widgets) get the same focus floor the shell already had. */
+:where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid var(--color-focus, #0d9488);
+  outline-offset: 3px;
+}
+/* Forced-colors: pressed/selected/expanded state outside the shell was
+   tint/shadow only, both stripped here; a Highlight inset outline
+   restores it with system colours only. */
+@media (forced-colors: active) {
+  :where(button, [role="button"])[aria-pressed="true"],
+  :where(button, [role="tab"])[aria-selected="true"],
+  :where(button, [role="button"])[aria-expanded="true"],
+  :where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline-offset: 3px;
+  }
+}
+/* Reduced-transparency / reduced-data: utility backdrop-blur surfaces
+   (34 usages) sat outside the enumerated glass classes of stages
+   11-12, so their blur — the priciest paint — kept running. It rests
+   here; surfaces keep their existing colours and layout. */
+@media (prefers-reduced-transparency: reduce), (prefers-reduced-data: reduce) {
+  [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+/* Reduced-data: the decorative notification ping rests with the other
+   infinite motion; loading pulse/spin/shimmer stay as feedback. */
+@media (prefers-reduced-data: reduce) {
+  .animate-ping { animation: none !important; }
+}
+
+/* Stage 14 audit (Maryam) — identity, colours, font weights unchanged.
+   Forced-colors: checked switches/radios and current step/date/page
+   state were tint/shadow only (pressed/selected/expanded were covered
+   in stage 13, checked/current were not), and disabled controls
+   outside admin relied on opacity. System colours restore all three
+   beside their existing labels. */
+@media (forced-colors: active) {
+  :where(button, [role="button"], [role="switch"], [role="radio"], [role="checkbox"])[aria-checked="true"],
+  :where(button, a, [role="button"])[aria-current]:not([aria-current="false"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :where(button, input, select, textarea):disabled,
+  [aria-disabled="true"] { color: GrayText; }
+}
+/* Touch floor for portaled dialogs: the 44px rules were scoped to the
+   mobile shell and admin, so dialog controls rendered outside both
+   could stay under the floor. Same look, 44px minimum height. */
+[role="dialog"] :where(button, a[href], select, textarea, summary, [role="button"], [role="tab"], input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])),
+[role="alertdialog"] :where(button, a[href], select, textarea, summary, [role="button"], [role="tab"], input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+/* Keyboard focus inside dialogs and the store carousel keeps a
+   breathing gap from the scroll edge instead of clipping its ring. */
+:where([role="dialog"], [role="alertdialog"]) { scroll-padding-block: 16px; }
+.mobile-app-shell [data-testid^="store-horizontal-carousel-"] { scroll-padding-inline: 12px; }
+/* Reduced-data: decorative pulsing dots rest; loading skeletons use
+   the same utility but carry role="status", so they keep pulsing as
+   progress feedback. */
+@media (prefers-reduced-data: reduce) {
+  .animate-pulse[aria-hidden="true"] { animation: none !important; }
+}
+
+/* Stage 15 audit (Maryam) — identity, colours, font weights unchanged.
+   Removed only provably dead CSS: rules whose every property was
+   already redeclared by a later same-selector rule (index.css,
+   this file) and exact duplicate rules (AdminPortal.css). Computed
+   styles are unchanged; initial CSS is ~655B lighter raw. */
+
+/* Stage 16 audit (Maryam) — identity, colours, font weights unchanged.
+   Removed 1 dead rule above (background redeclared by the later
+   same-selector store-row rule). Forced-colors: the shell Highlight
+   focus rule uses :where(), so it lost on specificity to the
+   element-level focus rules in index.css and to the card/player
+   focus rules at the top of this file; equal-specificity selectors
+   here restore Highlight. Nothing changes outside forced-colors. */
+@media (forced-colors: active) {
+  .mobile-app-shell button:focus-visible,
+  .mobile-app-shell input:focus-visible,
+  .mobile-app-shell select:focus-visible,
+  .mobile-app-shell textarea:focus-visible,
+  [data-master-card] button:focus-visible,
+  [data-image-card] button:focus-visible,
+  [data-media-player] button:focus-visible,
+  [data-media-player] input:focus-visible { outline-color: Highlight; }
+}
+
+/* Stage 17 audit (Maryam) — identity, colours, font weights unchanged.
+   Removed only selectors matching no component (verified against all
+   tsx/ts/html, no dynamic class/testid construction, no innerHTML):
+   dead custom classes/ids/testids, their keyframes, and var-only rules
+   whose variables nothing consumed. Kept on purpose: the blanket
+   dark-mode utility guards (text-/border-/bg- pastels) and tiny-text
+   floors in index.css — currently unmatched for some hues, but they are
+   the safety net if a future screen uses those utilities. */
+
+/* Stage 18 audit (Maryam) — identity, colours, font weights unchanged.
+   Removed only provably dead CSS: same-selector rules whose every
+   property is redeclared by a later rule in a wider/equal media
+   context (index.css, this file, AdminPortal.css — the admin classes
+   only render inside the lazy admin chunk, whose stylesheet loads
+   after the initial CSS), plus focus rules shadowed by the later
+   higher/equal-specificity focus floors. Computed styles unchanged.
+   Kept on purpose: blanket dark-mode guards and gsi (Google) rules. */
+
+/* Stage 19 audit (Maryam) — identity, colours, font weights unchanged.
+   New verified criterion, two gains:
+   1) Performance: the 5 remaining `transition: all` rules (3 explicit
+      in index.css — app shell, collapsible sections, badges — and 2
+      implicit `transition: .18s` in AdminPortal.css — nav items, b2b
+      tabs) now enumerate paint/composite properties only, so resize,
+      rotation, breakpoint and font-scale changes no longer animate
+      layout properties. Theme/hover/active fades are unchanged, and
+      the reduced-motion guards still override duration/none.
+   2) Focus: the 3 native media elements with controls (2 video,
+      1 audio) were the only focusable controls outside every
+      focus-visible floor, left with the UA ring. They now get the
+      same identity ring as buttons/inputs, Highlight in
+      forced-colors. Kept on purpose: unused design tokens in
+      index.css (identity palette reserve, like the dark guards). */
+video[controls]:focus-visible,
+audio[controls]:focus-visible {
+  outline: 3px solid var(--color-focus, #0d9488);
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  video[controls]:focus-visible,
+  audio[controls]:focus-visible { outline-color: Highlight; }
 }

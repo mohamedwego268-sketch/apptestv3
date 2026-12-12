@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ALL_ARAB_COUNTRY_CODES,
   ARAB_COUNTRIES_REGISTRY,
@@ -197,7 +197,7 @@ interface FamilyPermissionsSectionProps {
 }
 
 /** Deterministic SVG QR Code generator for the Family Code */
-const FamilyQrCodeSvg: React.FC<{ code: string }> = ({ code }) => {
+const FamilyQrCodeSvg: React.FC<{ code: string; isEn?: boolean }> = ({ code, isEn }) => {
   const seed = code.split('').reduce((acc, ch, i) => acc + ch.charCodeAt(0) * (i + 1), 0);
   const size = 11;
   const cells: boolean[][] = [];
@@ -220,7 +220,7 @@ const FamilyQrCodeSvg: React.FC<{ code: string }> = ({ code }) => {
       viewBox="0 0 130 130"
       className="w-32 h-32 sm:w-36 sm:h-36 rounded-2xl bg-white p-2.5 border-2 border-teal-500/40 shadow-sm mx-auto"
       role="img"
-      aria-label={`QR Code ${code}`}
+      aria-label={isEn ? 'Preview QR illustration — not scannable yet' : 'رسم QR للمعاينة — لسه مش قابل للمسح'}
     >
       <rect width="130" height="130" rx="12" fill="#ffffff" />
       {cells.map((row, rIdx) =>
@@ -247,6 +247,10 @@ const FamilyQrCodeSvg: React.FC<{ code: string }> = ({ code }) => {
     </svg>
   );
 };
+
+/** تاريخ محلي بصيغة YYYY-MM-DD من غير ما UTC يزحزح اليوم. */
+const localDateISO = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> = ({
   family,
@@ -276,15 +280,17 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
   const [otpInput, setOtpInput] = useState('');
   const [otpRequested, setOtpRequested] = useState(false);
 
-  React.useEffect(() => {
-    const p = parentAccounts[editingParent];
+  const parentAccountsRef = useRef(parentAccounts);
+  parentAccountsRef.current = parentAccounts;
+  useEffect(() => {
+    const p = parentAccountsRef.current[editingParent];
     setPhoneInput(p.phoneNumber);
     setCountryInput(p.country);
     setEmailInput(p.email);
     setOtpRequested(false);
     setOtpInput('');
     setVerificationMsg(null);
-  }, [editingParent, parentAccounts]);
+  }, [editingParent]);
   const [verificationMsg, setVerificationMsg] = useState<{
     type: 'ok' | 'err';
     text: string;
@@ -305,44 +311,118 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
   const [invCountry, setInvCountry] = useState<CountryCode>('EG');
   const [invPhone, setInvPhone] = useState('');
   const [invEmail, setInvEmail] = useState('');
-  const [invExpires, setInvExpires] = useState('2026-12-31');
+  const [invExpires, setInvExpires] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 30); return localDateISO(d); });
   const [invKidIds, setInvKidIds] = useState<number[]>(kids[0] ? [kids[0].id] : []);
   const [invFeedback, setInvFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [incomingInvitations,setIncomingInvitations]=useState<PendingCoParentInvitation[]>([]);
   const [incomingInvitationsLoading,setIncomingInvitationsLoading]=useState(true);
+  const [incomingInvitationsError,setIncomingInvitationsError]=useState(false);
+  const [incomingInvitationsReload,setIncomingInvitationsReload]=useState(0);
   const [incomingInvitationBusyId,setIncomingInvitationBusyId]=useState<string|null>(null);
   const [contactPickerMessage,setContactPickerMessage]=useState<string|null>(null);
-  React.useEffect(()=>{let active=true;void fetchPendingCoParentInvitations().then(result=>{if(!active)return;setIncomingInvitations(result.invitations);setIncomingInvitationsLoading(false);});return()=>{active=false;};},[]);
+  const timersRef = useRef<number[]>([]);
+  const copyTimerRef = useRef<number | null>(null);
+  const copySeqRef = useRef(0);
+  const joinBusyRef = useRef(false);
+  const joinedPreviewRef = useRef<Set<string>>(new Set());
+  useEffect(() => { joinedPreviewRef.current.clear(); }, [family]);
+  const verifyBusyRef = useRef(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const inviteBusyRef = useRef(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const respondBusyRef = useRef(false);
+  const contactBusyRef = useRef(false);
+  const incomingFocusWantedRef = useRef(false);
+  const invPhoneRef = useRef(invPhone);
+  invPhoneRef.current = invPhone;
+  const editingParentRef = useRef(editingParent);
+  editingParentRef.current = editingParent;
+  // مؤقّت تجربة المسح يقرأ أحدث تجميد/أطفال/أعضاء، مش لقطة لحظة الدوسة:
+  // تجميد اتفعّل أثناء المسح ما يعدّيش صلاحيات حساسة، وطفل اتشال ما يتسجلش.
+  const disputeFreezeRef = useRef(disputeFreezeActive);
+  disputeFreezeRef.current = disputeFreezeActive;
+  const kidsRef = useRef(kids);
+  kidsRef.current = kids;
+  const familyRef = useRef(family);
+  familyRef.current = family;
+  const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
+  const previousOtpRequestedRef = useRef(false);
+  useEffect(() => { if (otpRequested && !previousOtpRequestedRef.current) otpInputRef.current?.focus({ preventScroll: true }); previousOtpRequestedRef.current = otpRequested; }, [otpRequested]);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null);
+  // أطفال اتشالوا ما يفضلوا مختارين في دعوة جديدة بالغلط.
+  useEffect(() => {
+    setInvKidIds((prev) => {
+      const valid = prev.filter((id) => kids.some((k) => k.id === id));
+      return valid.length === prev.length ? prev : valid;
+    });
+  }, [kids]);
+  useEffect(() => () => { timersRef.current.forEach((timer) => window.clearTimeout(timer)); if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current); copySeqRef.current += 1; }, []);
+  useEffect(()=>{let active=true;setIncomingInvitationsLoading(true);void fetchPendingCoParentInvitations().then(result=>{if(!active)return;setIncomingInvitations(result.invitations);setIncomingInvitationsError(Boolean(result.error));setIncomingInvitationsLoading(false);}).catch(()=>{if(!active)return;setIncomingInvitationsError(true);setIncomingInvitationsLoading(false);});return()=>{active=false;};},[incomingInvitationsReload]);
+  useEffect(()=>{
+    if(!incomingFocusWantedRef.current) return;
+    // زرار إعادة المحاولة بيختفي أثناء التحميل وبعده؛ التركيز يروح
+    // للعنوان بدل body، وما يفضلش معلّق لتحديث جاي.
+    document.getElementById('perm-incoming-invitations-heading')?.focus({preventScroll:true});
+    if(!incomingInvitationsLoading) incomingFocusWantedRef.current=false;
+  },[incomingInvitationsLoading,incomingInvitationsError,incomingInvitations.length]);
 
 
-  const inviteUrl = `https://familyspace.app/join/${familyInviteCode}`;
-
-  const handleCopyText = (text: string, label: string) => {
+  const handleCopyText = async (text: string, label: string) => {
+    const seq = ++copySeqRef.current;
+    let copied = false;
     try {
-      navigator.clipboard?.writeText(text)?.catch(() => {});
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
     } catch {
-      // Fallback
+      copied = false;
     }
-    setLinkCopiedMsg(label);
-    onShowToast?.(label);
-    window.setTimeout(() => setLinkCopiedMsg(null), 2600);
+    const msg = copied
+      ? label
+      : isEn
+        ? `Copy did not work here — the preview code is ${text}, you can copy it by hand.`
+        : `النسخ ما اشتغلش هنا — كود المعاينة هو ${text}، تقدروا تنسخوه يدويًا.`;
+    if (seq !== copySeqRef.current) return;
+    setLinkCopiedMsg(msg);
+    onShowToast?.(msg);
+    // النجاح يختفي بهدوء؛ الفشل يفضل لحد ما يتقفل يدويًا عشان الكود
+    // اليدوي يفضل مقروء للي محتاج ينسخه بنفسه. مؤقّت واحد بس، الأحدث يكسب.
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    if (copied) copyTimerRef.current = window.setTimeout(() => setLinkCopiedMsg(null), 2600);
   };
 
+  const alreadyJoinedPreview = (name: string, roleLabel: string) =>
+    joinedPreviewRef.current.has(`${name.trim()}|${roleLabel.trim()}`) ||
+    familyRef.current.some((m) => locText(m.name, language).trim() === name.trim() && locText(m.role, language).trim() === roleLabel.trim());
+  const markJoinedPreview = (name: string, roleLabel: string) =>
+    joinedPreviewRef.current.add(`${name.trim()}|${roleLabel.trim()}`);
+
   const handleSimulateQrScanAndJoin = () => {
+    if (joinBusyRef.current || scannerStatus === 'scanning') return;
+    joinBusyRef.current = true;
     setScannerStatus('scanning');
-    window.setTimeout(() => {
+    timersRef.current.push(window.setTimeout(() => {
       const preset = SIX_FAMILY_ROLES.find((r) => r.id === joinRole) || SIX_FAMILY_ROLES[1];
       const memberName =
         sanitizeUserText(joinName, 80) || (isEn ? preset.labelEn : preset.labelAr);
       const effectivePerms = {
         ...getDefaultPermissions(joinRole === 'father' || joinRole === 'mother'),
         ...preset.defaultPerms,
-        health: disputeFreezeActive ? false : preset.defaultPerms.health,
-        privatePhotos: disputeFreezeActive ? false : preset.defaultPerms.privatePhotos,
+        health: disputeFreezeRef.current || !(joinRole === 'father' || joinRole === 'mother') ? false : preset.defaultPerms.health,
+        privatePhotos: disputeFreezeRef.current || !(joinRole === 'father' || joinRole === 'mother') ? false : preset.defaultPerms.privatePhotos,
         receiveReminders: true,
         viewEducational: true,
       };
+      joinBusyRef.current = false;
+      if (alreadyJoinedPreview(memberName, isEn ? preset.labelEn : preset.labelAr)) {
+        setScannerStatus('linked');
+        setLinkCopiedMsg(isEn ? `${memberName} is already here in the preview — nobody was added twice.` : `«${memberName}» موجود هنا أصلًا في المعاينة — ما اتضافش مرتين.`);
+        return;
+      }
       if (onInstantJoinFamilyMember) {
+        markJoinedPreview(memberName, isEn ? preset.labelEn : preset.labelAr);
         onInstantJoinFamilyMember({
           name: memberName,
           role: isEn ? preset.labelEn : preset.labelAr,
@@ -351,23 +431,28 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           wishes: effectivePerms.wishes,
           events: effectivePerms.calendar,
           roleCategory: preset.category,
-          assignedKidIds: kids.map((k) => k.id),
+          assignedKidIds: kidsRef.current.map((k) => k.id),
           permissions: effectivePerms,
         });
       }
       setScannerStatus('linked');
       setLinkCopiedMsg(
         isEn
-          ? `✅ QR Scanned! ${memberName} (${preset.labelEn}) joined the family account!`
-          : `✅ تم مسح الـ QR بنجاح! انضم «${memberName}» بصفة (${preset.labelAr}) لحساب الأسرة فورًا!`
+          ? `✅ Preview scan done — ${memberName} (${preset.labelEn}) was added here to try the flow.`
+          : `✅ خلصنا تجربة المسح — اتضاف «${memberName}» هنا بصفة (${preset.labelAr}) للمعاينة.`
       );
-    }, 600);
+    }, 600));
   };
 
   const handleManualCodeJoin = () => {
+    if (joinBusyRef.current) return;
     const cleanCode = sanitizeUserText(manualCodeInput, 32);
     if (!cleanCode) {
-      setLinkCopiedMsg(isEn ? '⚠️ Please enter the family code first.' : '⚠️ أدخل كود الأسرة اليدوي أولاً.');
+      setLinkCopiedMsg(isEn ? 'No rush — add the family code first, then tap Join.' : 'على مهلكم — اكتبوا كود الأسرة الأول، وبعدها اضغطوا ربط.');
+      return;
+    }
+    if (cleanCode.toUpperCase() !== familyInviteCode.toUpperCase()) {
+      setLinkCopiedMsg(isEn ? 'That code does not match the preview code above — check it and try again. Nobody was added.' : 'الكود ده مش مطابق لكود المعاينة اللي فوق — راجعوه وجرّبوا تاني. ما اتضافش حد.');
       return;
     }
     const preset = SIX_FAMILY_ROLES.find((r) => r.id === joinRole) || SIX_FAMILY_ROLES[1];
@@ -376,12 +461,18 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
     const effectivePerms = {
       ...getDefaultPermissions(joinRole === 'father' || joinRole === 'mother'),
       ...preset.defaultPerms,
-      health: disputeFreezeActive ? false : preset.defaultPerms.health,
-      privatePhotos: disputeFreezeActive ? false : preset.defaultPerms.privatePhotos,
+      health: disputeFreezeActive || !(joinRole === 'father' || joinRole === 'mother') ? false : preset.defaultPerms.health,
+      privatePhotos: disputeFreezeActive || !(joinRole === 'father' || joinRole === 'mother') ? false : preset.defaultPerms.privatePhotos,
       receiveReminders: true,
       viewEducational: true,
     };
+    if (alreadyJoinedPreview(memberName, isEn ? preset.labelEn : preset.labelAr)) {
+      setScannerStatus('linked');
+      setLinkCopiedMsg(isEn ? `${memberName} is already here in the preview — nobody was added twice.` : `«${memberName}» موجود هنا أصلًا في المعاينة — ما اتضافش مرتين.`);
+      return;
+    }
     if (onInstantJoinFamilyMember) {
+      markJoinedPreview(memberName, isEn ? preset.labelEn : preset.labelAr);
       onInstantJoinFamilyMember({
         name: memberName,
         role: isEn ? preset.labelEn : preset.labelAr,
@@ -397,12 +488,13 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
     setScannerStatus('linked');
     setLinkCopiedMsg(
       isEn
-        ? `✅ Linked via code ${cleanCode}! ${memberName} (${preset.labelEn}) joined!`
-        : `✅ تم الربط بالكود ${cleanCode}! انضم «${memberName}» بصفة (${preset.labelAr})!`
+        ? `✅ Preview code ${cleanCode} accepted here — ${memberName} (${preset.labelEn}) was added to try the flow.`
+        : `✅ الكود ${cleanCode} اتقبل هنا للمعاينة — اتضاف «${memberName}» بصفة (${preset.labelAr}) لتجربة الخطوات.`
     );
   };
 
   const handleRequestOtp = () => {
+    if (verifyBusyRef.current) return;
     const check = validatePhoneForCountry(phoneInput, countryInput);
     if (!check.valid) {
       setVerificationMsg({
@@ -422,6 +514,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
   };
 
   const handleVerifyOtpAndSaveParent = async () => {
+    if (verifyBusyRef.current) return;
     const check = validatePhoneForCountry(phoneInput, countryInput);
     if (!check.valid) {
       setVerificationMsg({
@@ -430,81 +523,113 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       });
       return;
     }
-    if (!otpInput.trim() || otpInput.trim().length < 4) {
+    if (!/^\d{6}$/.test(otpInput.trim())) {
+      otpInputRef.current?.focus({ preventScroll: true });
       setVerificationMsg({
         type: 'err',
         text: isEn
-          ? 'Please enter a verification code if you have one. Code sending is not enabled yet, so no code was sent from here.'
-          : 'من فضلك أدخل رمز التحقق لو معاك واحد. إرسال الرمز لسه مش مفعّل، فمفيش رمز اتبعت من هنا.',
+          ? 'Enter the 6-digit code if you have one. Code sending is not enabled yet, so no code was sent from here.'
+          : 'أدخلوا رمز التحقق المكوّن من ٦ أرقام لو معاكم واحد. إرسال الرمز لسه مش مفعّل، فمفيش رمز اتبعت من هنا.',
       });
       return;
     }
 
-    const verifyRes = await verifyAccountIdentityOtpInSupabase({
-      email: emailInput.trim() || currentParent.email,
-      phone: check.fullInternational,
-      token: otpInput.trim(),
-      type: 'sms',
-    });
+    verifyBusyRef.current = true;
+    setVerifyBusy(true);
+    const verifyParent = editingParent;
+    let verifyRes;
+    try {
+      verifyRes = await verifyAccountIdentityOtpInSupabase({
+        email: emailInput.trim() || currentParent.email,
+        phone: check.fullInternational,
+        token: otpInput.trim(),
+        type: 'sms',
+      });
+    } catch {
+      verifyBusyRef.current = false;
+      setVerifyBusy(false);
+      if (editingParentRef.current === verifyParent) {
+        setVerificationMsg({ type: 'err', text: isEn ? 'We could not confirm the code just now — nothing was marked verified. Please try again in a little while.' : 'ما قدرناش نأكّد الرمز دلوقتي — مفيش حاجة اتعلّمت موثّقة. حاولوا تاني بعد شوية.' });
+      }
+      return;
+    }
+    verifyBusyRef.current = false;
+    setVerifyBusy(false);
+    const stillSameParent = editingParentRef.current === verifyParent;
 
+    const latestParent = parentAccountsRef.current[verifyParent];
     if (!verifyRes.verified) {
-      // Save contact details locally without faking phoneVerified or emailVerified
-      onUpdateParentAccount(editingParent, {
+      // Save contact details locally without faking phoneVerified or emailVerified.
+      // أحدث نسخة من الحساب هي المرجع، عشان تحديث حصل أثناء التأكيد ما يتمسحش.
+      onUpdateParentAccount(verifyParent, {
         country: countryInput,
         phoneCode: getCountryDialCode(countryInput),
         phoneNumber: check.normalized,
         phoneVerified: false,
-        email: emailInput.trim() || currentParent.email,
-        emailVerified: Boolean(currentParent.emailVerified),
+        email: emailInput.trim() || latestParent.email,
+        emailVerified: Boolean(latestParent.emailVerified),
       });
-      setVerificationMsg({
+      if (stillSameParent) setVerificationMsg({
         type: 'err',
-        text:
-          verifyRes.error ||
-          (isEn
-            ? 'Phone saved locally, but SMS OTP could not be verified by Supabase Auth.'
-            : 'تم حفظ الرقم محلياً، لكن لم يتم التحقق من رمز OTP عبر Supabase Auth.'),
+        text: isEn
+          ? 'Your number is saved on this device, but the code could not be confirmed — so the number is not marked verified yet.'
+          : 'رقمكم اتحفظ على الجهاز، بس الرمز ما اتأكدش — فالرقم لسه مش متعلّم إنه موثّق.',
       });
       return;
     }
 
-    onUpdateParentAccount(editingParent, {
+    onUpdateParentAccount(verifyParent, {
       country: countryInput,
       phoneCode: getCountryDialCode(countryInput),
       phoneNumber: check.normalized,
       phoneVerified: verifyRes.phoneVerified,
-      email: emailInput.trim() || currentParent.email,
-      emailVerified: verifyRes.emailVerified || Boolean(currentParent.emailVerified),
+      email: emailInput.trim() || latestParent.email,
+      emailVerified: verifyRes.emailVerified || Boolean(latestParent.emailVerified),
       onboardingCompleted: true,
     });
-    setOtpRequested(false);
-    setOtpInput('');
-    setVerificationMsg({
-      type: 'ok',
-      text: isEn
-        ? '✅ Your identity is confirmed.'
-        : '✅ تم تأكيد هويتك.',
-    });
+    if (stillSameParent) {
+      setOtpRequested(false);
+      setOtpInput('');
+      setVerificationMsg({
+        type: 'ok',
+        text: isEn
+          ? '✅ Your identity is confirmed.'
+          : '✅ تم تأكيد هويتك.',
+      });
+    }
   };
 
   const handlePickPhoneContact = async () => {
+    if (contactBusyRef.current) return;
+    contactBusyRef.current = true;
+    try { await pickPhoneContact(); } finally { contactBusyRef.current = false; }
+  };
+  const pickPhoneContact = async () => {
+    const phoneAtOpen = invPhoneRef.current;
     const contactNavigator=navigator as Navigator & {contacts?:{select:(properties:string[],options?:{multiple?:boolean})=>Promise<Array<{name?:string[];tel?:string[]}>>}};
     if(!contactNavigator.contacts?.select){setContactPickerMessage(isEn?'Contact selection is not supported here. Enter the number manually.':'اختيار جهات الاتصال غير مدعوم هنا. يمكنك كتابة الرقم يدويًا.');return;}
     try{
       const selected=await contactNavigator.contacts.select(['name','tel'],{multiple:false});
-      const contact=selected[0];const phone=contact?.tel?.find(value=>value.trim());if(!phone)return;
-      setInvPhone(phone.trim());const name=contact?.name?.find(value=>value.trim());if(name&&!invName.trim())setInvName(sanitizeUserText(name,80));
-      setContactPickerMessage(isEn?'Contact phone number added.':'تمت إضافة رقم جهة الاتصال.');
+      const contact=selected[0];const phone=contact?.tel?.find(value=>value.trim());if(!phone){setContactPickerMessage(isEn?'That contact has no phone number here. Enter the number manually.':'جهة الاتصال دي مفيهاش رقم هنا. اكتبوا الرقم يدويًا.');return;}
+      const phoneApplied = invPhoneRef.current === phoneAtOpen;
+      if (phoneApplied) setInvPhone(phone.trim());const name=contact?.name?.find(value=>value.trim());if(name)setInvName((prev)=>prev.trim()?prev:sanitizeUserText(name,80));
+      setContactPickerMessage(phoneApplied ? (isEn?'Contact phone number added.':'تمت إضافة رقم جهة الاتصال.') : (isEn?'The number you typed while choosing was kept — the contact number was not added.':'خلّينا الرقم اللي كتبتوه أثناء الاختيار — رقم جهة الاتصال ما اتضافش.'));
     }catch(error){if(error instanceof Error&&error.name==='AbortError')return;setContactPickerMessage(isEn?'Could not access contacts. Enter the number manually.':'تعذر الوصول لجهات الاتصال. أدخل الرقم يدويًا.');}
   };
   const handleRespondToIncomingInvitation = async (invitation:PendingCoParentInvitation,accept:boolean) => {
+    if (respondBusyRef.current) return;
+    respondBusyRef.current = true;
     setIncomingInvitationBusyId(invitation.invitationId);
-    const result=await respondToCoParentInvitation(invitation.invitationId,accept);
+    let result;
+    try { result=await respondToCoParentInvitation(invitation.invitationId,accept); }
+    catch { result={ error: true, accepted: false }; }
+    respondBusyRef.current = false;
     setIncomingInvitationBusyId(null);
-    if(result.error){onShowToast?.(result.error);return;}
+    if(result.error){onShowToast?.(isEn?'That invitation could not be updated just now — nothing changed, please try again in a little while.':'الدعوة ما اتحدّثتش دلوقتي — مفيش حاجة اتغيّرت، حاولوا تاني بعد شوية.');return;}
     setIncomingInvitations(previous=>previous.filter(item=>item.invitationId!==invitation.invitationId));
     if(result.accepted){onShowToast?.(isEn?'Family invitation accepted.':'تم قبول الدعوة وربط مساحة الأسرة.');window.location.reload();return;}
     onShowToast?.(isEn?'Invitation declined.':'تم رفض الدعوة.');
+    window.requestAnimationFrame(() => document.getElementById('perm-incoming-invitations-heading')?.focus({ preventScroll: true }));
   };
 
   const handleToggleInvitedKid = (kidId: number) => {
@@ -515,7 +640,9 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
 
   const handleSendInvitation = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inviteBusyRef.current) return;
     if (!invName.trim()) {
+      document.getElementById('perm-invite-name')?.focus({ preventScroll: true });
       setInvFeedback({
         type: 'err',
         text: isEn ? 'Enter recipient name first.' : 'اكتب اسم فرد العائلة أولاً.',
@@ -532,6 +659,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
     const phoneCheck = hasPhone ? validatePhoneForCountry(invPhone, invCountry) : null;
 
     if (isCoParent && !hasEmail) {
+      document.getElementById('perm-invite-email')?.focus({ preventScroll: true });
       setInvFeedback({
         type: 'err',
         text: isEn
@@ -541,6 +669,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       return;
     }
     if (!isCoParent && !hasPhone) {
+      document.getElementById('perm-invite-phone')?.focus({ preventScroll: true });
       setInvFeedback({
         type: 'err',
         text: isEn ? 'Enter a phone number for this relative.' : 'أدخل رقم جوال فرد العائلة.',
@@ -548,18 +677,43 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       return;
     }
     if (hasPhone && !phoneCheck?.valid) {
+      document.getElementById('perm-invite-phone')?.focus({ preventScroll: true });
       setInvFeedback({
         type: 'err',
         text: isEn ? phoneCheck?.errorEn || 'Invalid phone' : phoneCheck?.errorAr || 'رقم الهاتف غير صالح',
       });
       return;
     }
-    if (invKidIds.length === 0) {
+    const validInvKidIds = invKidIds.filter((id) => kids.some((k) => k.id === id));
+    if (!isCoParent && validInvKidIds.length === 0) {
+      document.getElementById('perm-invite-kids')?.focus({ preventScroll: true });
       setInvFeedback({
         type: 'err',
         text: isEn
           ? 'Select at least one child profile.'
           : 'حدد طفلاً واحدًا على الأقل لربط الصلاحية به.',
+      });
+      return;
+    }
+
+    if (!isCoParent && (!invExpires || invExpires < localDateISO(new Date()))) {
+      document.getElementById('perm-invite-expires')?.focus({ preventScroll: true });
+      setInvFeedback({
+        type: 'err',
+        text: isEn ? 'Choose an expiry date from today onwards.' : 'اختاروا تاريخ انتهاء من النهارده وطالع.',
+      });
+      return;
+    }
+
+    const duplicatePending = invitations.some((inv) => inv.status === 'pending'
+      && inv.expiresAt >= localDateISO(new Date())
+      && inv.roleCategory === preset.category
+      && ((cleanInvEmail && (inv.email || '').toLowerCase() === cleanInvEmail)
+        || (phoneCheck?.valid && inv.phoneNumber === phoneCheck.normalized)));
+    if (duplicatePending) {
+      setInvFeedback({
+        type: 'err',
+        text: isEn ? 'A pending invitation for this person and role already exists below — no second one was created.' : 'فيه دعوة قيد الانتظار لنفس الشخص والصفة تحت — ما اتعملتش دعوة تانية.',
       });
       return;
     }
@@ -572,16 +726,25 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
         });
         return;
       }
-      const cloudResult = await onCreateCoParentInvitation({
+      inviteBusyRef.current = true;
+      setInviteBusy(true);
+      let cloudResult;
+      try {
+        cloudResult = await onCreateCoParentInvitation({
         partnerRole: invRoleCat,
         partnerName: cleanInvName,
         partnerPhone: phoneCheck?.valid ? phoneCheck.normalized : '',
-        partnerEmail: cleanInvEmail,
-      });
+          partnerEmail: cleanInvEmail,
+        });
+      } catch {
+        cloudResult = { success: false };
+      }
+      inviteBusyRef.current = false;
+      setInviteBusy(false);
       if (!cloudResult.success) {
         setInvFeedback({
           type: 'err',
-          text: cloudResult.error || (isEn ? 'Could not create the invitation.' : 'ما قدرناش نعمل دعوة الربط.'),
+          text: isEn ? 'The linking invitation could not be created just now. Check the email and try again in a little while.' : 'دعوة الربط ما اتعملتش دلوقتي. راجعوا البريد وحاولوا تاني بعد شوية.',
         });
         return;
       }
@@ -595,12 +758,12 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       phoneCountry: invCountry,
       phoneNumber: phoneCheck?.valid ? phoneCheck.normalized : '',
       email: hasEmail ? cleanInvEmail : undefined,
-      assignedKidIds: invKidIds,
+      assignedKidIds: validInvKidIds,
       permissions: {
         ...getDefaultPermissions(invRoleCat === 'father' || invRoleCat === 'mother'),
         ...preset.defaultPerms,
-        health: disputeFreezeActive ? false : preset.defaultPerms.health,
-        privatePhotos: disputeFreezeActive ? false : preset.defaultPerms.privatePhotos,
+        health: disputeFreezeActive || !(invRoleCat === 'father' || invRoleCat === 'mother') ? false : preset.defaultPerms.health,
+        privatePhotos: disputeFreezeActive || !(invRoleCat === 'father' || invRoleCat === 'mother') ? false : preset.defaultPerms.privatePhotos,
         receiveReminders: true,
         viewEducational: true,
       },
@@ -609,9 +772,10 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
       invitedByParent: editingParent,
     });
 
-    setInvName('');
-    setInvPhone('');
-    setInvEmail('');
+    // نمسح اللي اتبعت بس؛ أي كتابة جديدة أثناء الإرسال تفضل مكانها.
+    setInvName((prev) => (prev === invName ? '' : prev));
+    setInvPhone((prev) => (prev === invPhone ? '' : prev));
+    setInvEmail((prev) => (prev === invEmail ? '' : prev));
     setInvFeedback({
       type: 'ok',
       text: isCoParent
@@ -619,8 +783,8 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           ? `Invitation created for ${cleanInvEmail}. The other parent needs to sign up and confirm this exact email to join your family space.`
           : `اتعملت دعوة ربط للبريد ${cleanInvEmail}. لازم ولي الأمر يسجّل ويأكّد نفس البريد عشان ينضم لمساحة الأسرة.`
         : isEn
-          ? `Invitation created for ${preset.labelEn}.`
-          : `تم إنشاء الدعوة بصفة (${preset.labelAr}) بنجاح.`,
+          ? `Invitation saved here for ${preset.labelEn} — it has not been sent to the phone number yet.`
+          : `اتسجلت الدعوة هنا بصفة (${preset.labelAr}) — لسه ما اتبعتتش لرقم الجوال.`,
     });
   };
 
@@ -636,35 +800,40 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-100 text-teal-900">
               📲 {isEn ? 'Family Invitations & Account Linking' : 'دعوات الأسرة وربط الحسابات (QR · رابط · رمز)'}
             </span>
-            <h2 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] mt-1">
+            <h2 id="perm-linking-heading" tabIndex={-1} className="text-sm sm:text-base font-extrabold text-[var(--color-text)] mt-1">
               {isEn
-                ? 'Link Father, Mother & Extended Family in One Tap'
-                : 'ربط حساب الأب والأم وأفراد العائلة بخطوة واحدة'}
+                ? 'Preview linking Father, Mother & Extended Family'
+                : 'معاينة ربط حساب الأب والأم وأفراد العائلة'}
             </h2>
+            <p className="text-[11px] font-semibold text-[var(--color-muted)] mt-1">
+              {isEn ? 'Welcome in — each person only sees what belongs to them.' : 'أهلاً بيكم — كل فرد هيشوف اللي يخصّه بس، على مهلكم خطوة خطوة.'}
+            </p>
           </div>
 
           <div className="flex items-center gap-1 bg-[var(--color-control-muted)] p-0.5 rounded-lg border border-slate-200/70 dark:border-[#1E3646]">
             <button
               type="button"
               onClick={() => setQrMode('generate')}
-              className={`min-h-11 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
+              aria-pressed={qrMode === 'generate'}
+              className={`min-h-11 px-2.5 py-1 rounded-md text-[11px] font-extrabold motion-safe:transition-colors cursor-pointer ${
                 qrMode === 'generate'
                   ? 'bg-teal-700 text-white shadow-2xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
               }`}
             >
-              👨🏻 {isEn ? '1. Dad Generates QR' : '١. الأب يولّد رمز QR'}
+              👨🏻 {isEn ? '1. Preview code' : '١. كود المعاينة'}
             </button>
             <button
               type="button"
               onClick={() => setQrMode('scan')}
-              className={`min-h-11 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
+              aria-pressed={qrMode === 'scan'}
+              className={`min-h-11 px-2.5 py-1 rounded-md text-[11px] font-extrabold motion-safe:transition-colors cursor-pointer ${
                 qrMode === 'scan'
                   ? 'bg-[var(--color-accent)] text-white shadow-2xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
               }`}
             >
-              👩🏻 {isEn ? '2. Mom Scans QR to Join' : '٢. الأم تمسح الـ QR للانضمام'}
+              👩🏻 {isEn ? '2. Try joining' : '٢. تجربة الانضمام'}
             </button>
           </div>
         </div>
@@ -672,29 +841,29 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
           {/* Left Column: User A (Dad) QR Generator + Invite Link + Manual Code */}
           <div
-            className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-center gap-4 shadow-2xs transition-all ${
+            className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-center gap-4 shadow-2xs motion-safe:transition-colors ${
               qrMode === 'generate'
                 ? 'border-teal-400 dark:border-[#2DD4BF] bg-white/95 dark:bg-[#101D26] ring-2 ring-teal-500/20'
                 : 'border-teal-200/80 dark:border-[#1E3646] bg-white/85 dark:bg-[#101D26]/80'
             }`}
           >
             <div className="shrink-0 text-center space-y-1.5">
-              <FamilyQrCodeSvg code={familyInviteCode} />
-              <div className="text-[11px] font-extrabold text-teal-900 dark:text-[#2DD4BF] tabular-nums">
-                {familyInviteCode}
+              <FamilyQrCodeSvg code={familyInviteCode} isEn={isEn} />
+              <div className="text-[11px] font-bold leading-4 text-[var(--color-muted)]">
+                {isEn ? 'Preview illustration — not scannable yet' : 'رسم للمعاينة — لسه مش قابل للمسح'}
               </div>
             </div>
 
             <div className="flex-1 space-y-2.5 w-full">
               <div className="text-xs font-extrabold text-[var(--color-text)]">
-                👨🏻‍💼 {isEn ? 'User A (Father — Ahmed): Share QR or Code' : 'المستخدم (أ) الأب أحمد: شارك رمز الـ QR أو الكود'}
+                👨🏻‍💼 {isEn ? 'First parent: share the preview code' : 'ولي الأمر الأول: شارك كود المعاينة'}
               </div>
 
               {/* Manual Code Box */}
-              <div className="rounded-xl bg-teal-50/80 dark:bg-[#142430] border border-teal-200 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
+              <div className="min-h-11 rounded-xl bg-teal-50/80 dark:bg-[#142430] border border-teal-200 dark:border-[#1E3646] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-[11px] font-bold text-[var(--color-muted)]">
-                    {isEn ? 'Manual Family Code' : 'كود الربط اليدوي للأسرة'}
+                    {isEn ? 'Preview family code' : 'كود الأسرة للمعاينة'}
                   </div>
                   <div dir="ltr" className="text-xs font-mono font-extrabold text-teal-950 dark:text-[#F8FAFC] tracking-wider">
                     {familyInviteCode}
@@ -719,16 +888,18 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                     type="button"
                     onClick={() => {
                       const next = `FS-FAM-${Math.floor(1000 + Math.random() * 9000)}`;
+                      copySeqRef.current += 1;
+                      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
                       setFamilyInviteCode(next);
                       setManualCodeInput(next);
                       const msg = isEn
-                        ? `New Family QR Generated (${next})`
-                        : `تم توليد رمز QR جديد للأسرة (${next})`;
+                        ? `Preview code changed (${next}) — still an illustration, not scannable yet`
+                        : `اتغيّر كود المعاينة (${next}) — لسه رسم توضيحي ومش قابل للمسح`;
                       setLinkCopiedMsg(msg);
                       onShowToast?.(msg);
                     }}
                     className="min-h-11 px-2.5 py-1 rounded-lg bg-teal-700 text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
-                    title={isEn ? 'Generate new QR code' : 'توليد رمز QR جديد'}
+                    title={isEn ? 'Change the preview code' : 'تغيير كود المعاينة'}
                   >
                     <span>🔄</span>
                     <span>{isEn ? 'New' : 'جديد'}</span>
@@ -736,36 +907,21 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                 </div>
               </div>
 
-              {/* Invite Link Box */}
-              <div className="rounded-xl bg-slate-50 dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[var(--color-muted)]">
-                    {isEn ? 'Family Invite Link' : 'رابط دعوة الأسرة'}
-                  </div>
-                  <div dir="ltr" className="text-[11px] font-mono font-bold text-[var(--color-text)] truncate">
-                    {inviteUrl}
-                  </div>
+              {/* Invite link is not live yet — say so instead of showing a fake URL. */}
+              <div className="min-h-11 rounded-xl bg-slate-50 dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646] px-3 py-2">
+                <div className="text-[11px] font-bold text-[var(--color-muted)]">
+                  {isEn ? 'Family invite link' : 'رابط دعوة الأسرة'}
                 </div>
-                <button
-                  id="copy-invite-link-btn"
-                  type="button"
-                  onClick={() =>
-                    handleCopyText(
-                      inviteUrl,
-                      isEn ? 'Family invite link copied' : 'تم نسخ الرابط بنجاح — جاهز للمشاركة مع الأسرة'
-                    )
-                  }
-                  className="min-h-11 px-2.5 py-1 rounded-lg bg-white dark:bg-[#101D26] border border-[var(--color-border)] dark:border-[#1E3646] text-[11px] font-extrabold text-[var(--color-text)] shrink-0 cursor-pointer"
-                >
-                  🔗 {isEn ? 'Copy Link' : 'نسخ الرابط'}
-                </button>
+                <p role="status" className="text-[11px] font-bold leading-5 text-[var(--color-text)]">
+                  {isEn ? 'Not active yet — the preview code above is for trying the flow here.' : 'لسه مش مفعّل — الكود اللي فوق لتجربة الخطوات هنا بس.'}
+                </p>
               </div>
             </div>
           </div>
 
           {/* Right Column: User B (Mom / Family Member) Interactive QR Scanner & Role Join */}
           <div
-            className={`rounded-2xl border p-4 space-y-3 shadow-2xs flex flex-col justify-between transition-all ${
+            className={`rounded-2xl border p-4 space-y-3 shadow-2xs flex flex-col justify-between motion-safe:transition-colors ${
               qrMode === 'scan'
                 ? 'border-rose-400 dark:border-[#FDA4AF] bg-white/95 dark:bg-[#101D26] ring-2 ring-rose-500/20'
                 : 'border-rose-200/80 dark:border-[#1E3646] bg-white/85 dark:bg-[#101D26]/80'
@@ -774,49 +930,55 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-extrabold text-[var(--color-text)]">
-                  👩🏻‍💼 {isEn ? 'User B (Mom / Family): Scan QR or Enter Code' : 'المستخدم (ب) الأم أو القريب: امسح الـ QR أو أدخل الكود'}
+                  👩🏻‍💼 {isEn ? 'Second parent / family: try joining with the code' : 'ولي الأمر التاني أو القريب: جرّب الانضمام بالكود'}
                 </div>
                 <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-800 text-[11px] font-extrabold">
                   {scannerStatus === 'scanning'
                     ? isEn
-                      ? '⏳ Scanning...'
-                      : '⏳ جاري المسح...'
+                      ? '⏳ Trying the preview scan...'
+                      : '⏳ بنجرّب مسح المعاينة...'
                     : scannerStatus === 'linked'
                     ? isEn
-                      ? '✅ Linked!'
-                      : '✅ متصل بالأسرة'
+                      ? '✅ Added in preview'
+                      : '✅ اتضاف للمعاينة'
                     : isEn
-                    ? 'Ready to Scan'
-                    : 'جاهز للمسح'}
+                    ? 'Ready to try'
+                    : 'جاهز للتجربة'}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-extrabold text-[var(--color-muted)] mb-1">
+                  <label htmlFor="perm-join-name" className="block text-[11px] font-extrabold text-[var(--color-muted)] mb-1">
                     {isEn ? 'Member Name' : 'اسم المنضم للأسرة'}
                   </label>
                   <input
+                    id="perm-join-name"
+                    disabled={scannerStatus === 'scanning'}
                     type="text"
+                    autoComplete="name"
                     value={joinName}
                     onChange={(e) => setJoinName(e.target.value)}
                     placeholder={isEn ? 'Sara (Mom) / Grandma' : 'مثال: سارة (الأم) / تيتة كريمة'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-extrabold text-[var(--color-muted)] mb-1">
+                  <label htmlFor="perm-join-role" className="block text-[11px] font-extrabold text-[var(--color-muted)] mb-1">
                     {isEn ? 'Family Role (6 Roles)' : 'الصفة العائلية (٦ أدوار)'}
                   </label>
                   <select
+                    id="perm-join-role"
+                    disabled={scannerStatus === 'scanning'}
                     aria-label={isEn ? 'Select Family Role' : 'اختر الصفة العائلية'}
                     value={joinRole}
                     onChange={(e) => {
                       const nextRole = e.target.value as SixFamilyRoleId;
                       setJoinRole(nextRole);
                       const preset = SIX_FAMILY_ROLES.find((r) => r.id === nextRole);
-                      if (preset) {
+                      const defaultJoinNames = ['مريم (الأم)', 'سارة (الأم)', 'أحمد (الأب)', 'تيتة كريمة (الجدة)', 'جدو محمود (الجد)', 'عمو كريم (العم/الخال)', 'خالتو سلمى (العمة/الخالة)'];
+                      if (preset && (!joinName.trim() || defaultJoinNames.includes(joinName.trim()))) {
                         setJoinName(
                           nextRole === 'mother'
                             ? 'سارة (الأم)'
@@ -832,7 +994,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                         );
                       }
                     }}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold"
+                    className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold"
                   >
                     {SIX_FAMILY_ROLES.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -844,10 +1006,18 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
               </div>
 
               {/* Manual Code Input Row */}
+              <div>
+                <label htmlFor="perm-manual-code" className="block text-[11px] font-extrabold text-[var(--color-muted)] mb-1">{isEn ? 'Manual family code' : 'كود الأسرة اليدوي'}</label>
               <div className="flex flex-wrap items-center gap-2">
                 <input
+                  id="perm-manual-code"
+                  disabled={scannerStatus === 'scanning'}
                   type="text"
                   dir="ltr"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={32}
                   value={manualCodeInput}
                   onChange={(e) => setManualCodeInput(e.target.value)}
                   placeholder="FS-FAM-8824"
@@ -856,11 +1026,13 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                 />
                 <button
                   type="button"
+                  disabled={scannerStatus === 'scanning'}
                   onClick={handleManualCodeJoin}
                   className="min-h-11 shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold whitespace-nowrap"
                 >
-                  🔑 {isEn ? 'Join by Code' : 'ربط بالكود'}
+                  🔑 {isEn ? 'Try joining by code' : 'جرّب الربط بالكود'}
                 </button>
+              </div>
               </div>
             </div>
 
@@ -868,10 +1040,12 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
               <PrimaryCtaButton
                 variant="rose"
                 size="sm"
+                aria-disabled={scannerStatus === 'scanning' || undefined}
+                aria-busy={scannerStatus === 'scanning'}
                 onClick={handleSimulateQrScanAndJoin}
-                className="flex-1"
+                className="flex-1 aria-disabled:cursor-wait aria-disabled:opacity-60"
               >
-                📷 {isEn ? 'Scan the Family QR Code' : 'امسح رمز الأسرة لبدء الانضمام'}
+                📷 {isEn ? 'Try the preview scan' : 'جرّب مسح المعاينة'}
               </PrimaryCtaButton>
               <button
                 type="button"
@@ -887,13 +1061,14 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
         {linkCopiedMsg && (
           <div
             role="status"
-            className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-950 flex items-center justify-between"
+            className="min-h-11 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-950 flex items-center justify-between gap-2"
           >
-            <span>{linkCopiedMsg}</span>
+            <span className="min-w-0 break-words">{linkCopiedMsg}</span>
             <button
               type="button"
-              onClick={() => setLinkCopiedMsg(null)}
-              className="text-emerald-800 font-bold text-xs"
+              onClick={() => { setLinkCopiedMsg(null); window.requestAnimationFrame(() => document.getElementById('perm-linking-heading')?.focus({ preventScroll: true })); }}
+              aria-label={isEn ? 'Dismiss message' : 'إغلاق الرسالة'}
+              className="min-h-11 min-w-11 shrink-0 rounded-lg text-emerald-800 font-bold text-base"
             >
               ×
             </button>
@@ -919,13 +1094,20 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {SIX_FAMILY_ROLES.map((rolePreset) => {
-            const countInFamily = family.filter(
-              (m) =>
-                m.role.includes(rolePreset.labelEn) ||
-                m.role.includes(rolePreset.labelAr.split(' ')[0])
-            ).length;
+            // عدّ بالتصنيف نفسه: التطابق الجزئي كان بيحسب الجدة جدًّا والعمة عمًّا.
+            const countInFamily = family.filter((m) => {
+              if (m.roleCategory !== rolePreset.category) return false;
+              if (rolePreset.category !== 'grandparent' && rolePreset.category !== 'uncle_aunt') return true;
+              const roleText = locText(m.role, language);
+              if (isEn) return roleText.includes(rolePreset.labelEn);
+              const shortLabel = rolePreset.labelAr.split(' ')[0];
+              // «الجدة» فيها «الجد» و«العمة» فيها «العم» كنص جزئي.
+              if (shortLabel === 'الجد') return roleText.includes('الجد') && !roleText.includes('الجدة');
+              if (shortLabel === 'العم') return roleText.includes('العم') && !roleText.includes('العمة');
+              return roleText.includes(shortLabel);
+            }).length;
             return (
               <div
                 key={rolePreset.id}
@@ -935,17 +1117,17 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xl">{rolePreset.emoji}</span>
                     <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${rolePreset.badgeColor}`}>
-                      {countInFamily} {isEn ? 'active' : 'مسجل'}
+                      {countInFamily} {isEn ? 'listed' : 'مسجل'}
                     </span>
                   </div>
                   <div className="text-xs font-extrabold text-[var(--color-text)]">
                     {isEn ? rolePreset.labelEn : rolePreset.labelAr}
                   </div>
                   <div className="text-[11px] font-semibold text-[var(--color-muted)] leading-snug">
-                    {rolePreset.defaultPerms.health
+                    {rolePreset.id === 'father' || rolePreset.id === 'mother'
                       ? isEn
-                        ? 'Full Care + Medical + Routine'
-                        : 'صلاحية كاملة + صحة + روتين'
+                        ? 'Parent account access'
+                        : 'صلاحيات حساب ولي الأمر'
                       : rolePreset.defaultPerms.routine
                       ? isEn
                         ? 'Routine + Calendar + Wishes'
@@ -958,7 +1140,19 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
 
                 <button
                   type="button"
+                  aria-label={isEn ? `Add ${rolePreset.labelEn} here for preview, with preset permissions for all children` : `إضافة ${rolePreset.labelAr} هنا للمعاينة، بصلاحيات جاهزة لكل الأطفال`}
+                  disabled={scannerStatus === 'scanning'}
                   onClick={() => {
+                    if (joinBusyRef.current) return;
+                    if (!onInstantJoinFamilyMember) {
+                      setLinkCopiedMsg(isEn ? 'Quick add is not available here right now — nobody was added.' : 'الإضافة السريعة مش متاحة هنا دلوقتي — ما اتضافش حد.');
+                      return;
+                    }
+                    if (alreadyJoinedPreview(isEn ? rolePreset.labelEn : rolePreset.labelAr, isEn ? rolePreset.labelEn : rolePreset.labelAr)) {
+                      setLinkCopiedMsg(isEn ? `${rolePreset.labelEn} is already here in the preview — nobody was added twice.` : `دور (${rolePreset.labelAr}) موجود هنا أصلًا في المعاينة — ما اتضافش مرتين.`);
+                      return;
+                    }
+                    markJoinedPreview(isEn ? rolePreset.labelEn : rolePreset.labelAr, isEn ? rolePreset.labelEn : rolePreset.labelAr);
                     setJoinRole(rolePreset.id);
                     setJoinName(isEn ? rolePreset.labelEn : rolePreset.labelAr);
                     if (onInstantJoinFamilyMember) {
@@ -976,18 +1170,21 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                             rolePreset.id === 'father' || rolePreset.id === 'mother'
                           ),
                           ...rolePreset.defaultPerms,
+                          // تجميد الحماية يسري على الإضافة السريعة زي باقي الطرق.
+                          health: disputeFreezeActive || !(rolePreset.id === 'father' || rolePreset.id === 'mother') ? false : rolePreset.defaultPerms.health,
+                          privatePhotos: disputeFreezeActive || !(rolePreset.id === 'father' || rolePreset.id === 'mother') ? false : rolePreset.defaultPerms.privatePhotos,
                           receiveReminders: true,
                           viewEducational: true,
                         },
                       });
                       setLinkCopiedMsg(
                         isEn
-                          ? `✅ Added ${rolePreset.labelEn} with preset permissions!`
-                          : `✅ اتضاف دور (${rolePreset.labelAr}) بصلاحياته.`
+                          ? `✅ Added ${rolePreset.labelEn} here for preview, with preset permissions for all children — you can narrow them below.`
+                          : `✅ اتضاف دور (${rolePreset.labelAr}) هنا للمعاينة بصلاحيات جاهزة لكل الأطفال — تقدروا تضيّقوها من تحت.`
                       );
                     }
                   }}
-                  className="w-full py-1.5 px-2 rounded-xl bg-white hover:bg-[var(--color-accent-soft)] border border-[var(--color-border)] text-[11px] font-extrabold text-[var(--color-text)] transition-colors"
+                  className="min-h-11 w-full py-1.5 px-2 rounded-xl bg-white hover:bg-[var(--color-accent-soft)] border border-[var(--color-border)] text-[11px] font-extrabold text-[var(--color-text)] motion-safe:transition-colors"
                 >
                   + {isEn ? `Add ${rolePreset.labelEn}` : `إضافة ${rolePreset.labelAr.split(' ')[0]}`}
                 </button>
@@ -1005,25 +1202,22 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           </h3>
 
           <span className="px-3 py-1 rounded-xl text-xs font-extrabold bg-[var(--color-control-muted)] text-[var(--color-text)] border border-[var(--color-border)]">
-            {editingParent === 'father'
-              ? isEn
-                ? '👨🏻 Father (Ahmed)'
-                : '👨🏻 الأب (أحمد)'
-              : isEn
-              ? '👩🏻 Mother (Sara)'
-              : '👩🏻 الأم (سارة)'}
+            {editingParent === 'father' ? '👨🏻 ' : '👩🏻 '}
+            {locText(currentParent.fullName, language) || (editingParent === 'father' ? (isEn ? 'Father' : 'الأب') : (isEn ? 'Mother' : 'الأم'))}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           <div>
-            <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+            <label htmlFor="perm-parent-country" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
               {isEn ? 'Country & Code' : 'الدولة ومفتاح الهاتف'}
             </label>
             <select
+              id="perm-parent-country"
+              disabled={verifyBusy}
               value={countryInput}
               onChange={(e) => setCountryInput(e.target.value as CountryCode)}
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)]"
+              className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)]"
             >
               {ALL_ARAB_COUNTRY_CODES.map((code) => {
                 const meta = ARAB_COUNTRIES_REGISTRY[code];
@@ -1037,29 +1231,38 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           </div>
 
           <div>
-            <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+            <label htmlFor="perm-parent-phone" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
               {isEn
                 ? `Mobile (${getCountryDialCode(countryInput)})`
                 : `رقم الجوال (${getCountryDialCode(countryInput)})`}
             </label>
             <input
+              id="perm-parent-phone"
+              disabled={verifyBusy}
               type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              aria-label={isEn ? 'Mobile number' : 'رقم الجوال'}
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
               placeholder={getCountryMetadata(countryInput).phoneRule.exampleLocal}
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-bold tabular-nums"
+              className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-bold tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+            <label htmlFor="perm-parent-email" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
               {isEn ? 'Linked Email' : 'البريد الإلكتروني'}
             </label>
             <input
+              id="perm-parent-email"
+              disabled={verifyBusy}
               type="email"
+              autoComplete="email"
+              aria-label={isEn ? 'Email address' : 'البريد الإلكتروني'}
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-bold"
+              className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-bold"
             />
           </div>
         </div>
@@ -1067,41 +1270,53 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
             <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200">
-              {currentParent.phoneVerified
-                ? `✅ ${currentParent.phoneCode} ${currentParent.phoneNumber}`
+              {currentParent.phoneVerified && phoneInput.trim() === currentParent.phoneNumber.trim() && countryInput === currentParent.country
+                ? (isEn ? '✅ Phone verified' : '✅ الجوال موثّق')
+                : currentParent.phoneVerified
+                ? (isEn ? 'Changed number — not verified yet' : 'الرقم اتغيّر — لسه مش موثّق')
                 : isEn
                 ? 'Phone Unverified'
                 : 'الهاتف غير موثق'}
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-900 border border-sky-200">
-              {currentParent.emailVerified ? `✅ ${currentParent.email}` : 'البريد قيد التوثيق'}
+              {currentParent.emailVerified && emailInput.trim().toLowerCase() === currentParent.email.trim().toLowerCase() ? (isEn ? '✅ Email verified' : '✅ البريد موثّق') : currentParent.emailVerified ? (isEn ? 'Changed email — not verified yet' : 'البريد اتغيّر — لسه مش موثّق') : (isEn ? 'Email not verified yet' : 'البريد قيد التوثيق')}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              aria-disabled={verifyBusy || undefined}
               onClick={handleRequestOtp}
-              className="min-h-11 px-3 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] cursor-pointer"
+              className="min-h-11 px-3 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] cursor-pointer aria-disabled:cursor-wait aria-disabled:opacity-60"
             >
               🔐 {isEn ? 'Try Verification Code (trial)' : 'تجربة رمز التحقق (تجريبي)'}
             </button>
             {otpRequested && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
+                  ref={otpInputRef}
                   type="text"
+                  dir="ltr"
+                  disabled={verifyBusy}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   value={otpInput}
-                  onChange={(e) => setOtpInput(e.target.value)}
+                  onChange={(e) => setOtpInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
                   placeholder="••••••"
+                  aria-label={isEn ? 'Verification code' : 'رمز التحقق'}
                   maxLength={6}
-                  className="w-22 rounded-xl border border-[var(--color-accent)] bg-white px-2 py-1 text-xs font-extrabold text-center tabular-nums"
+                  className="min-h-11 w-22 rounded-xl border border-[var(--color-accent)] bg-white px-2 py-1 text-xs font-extrabold text-center tabular-nums"
                 />
                 <PrimaryCtaButton
                   variant="emerald"
                   size="sm"
+                  aria-disabled={verifyBusy || undefined}
+                  aria-busy={verifyBusy}
+                  className="aria-disabled:cursor-wait aria-disabled:opacity-60"
                   onClick={handleVerifyOtpAndSaveParent}
                 >
-                  {isEn ? 'Verify & Save' : 'تأكيد وحفظ'}
+                  {verifyBusy ? (isEn ? 'Confirming…' : 'بنأكّد…') : (isEn ? 'Verify & Save' : 'تأكيد وحفظ')}
                 </PrimaryCtaButton>
               </div>
             )}
@@ -1110,7 +1325,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
 
         {verificationMsg && (
           <div
-            role="status"
+            role={verificationMsg.type === 'ok' ? 'status' : 'alert'}
             className={`rounded-xl p-2.5 text-xs font-extrabold ${
               verificationMsg.type === 'ok'
                 ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
@@ -1133,27 +1348,37 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           </h3>
 
           <div>
-            <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+            <label htmlFor="perm-invite-name" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
               {isEn ? 'Recipient Name' : 'اسم فرد العائلة'}
             </label>
             <input
+              id="perm-invite-name"
               type="text"
+              autoComplete="name"
+              aria-label={isEn ? 'Recipient name' : 'اسم فرد العائلة'}
               value={invName}
               onChange={(e) => setInvName(e.target.value)}
               placeholder={isEn ? 'Grandpa Ali / Aunt Salma' : 'مثال: جدو علي / خالتو سلمى'}
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-bold"
+              className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-bold"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          {(invRoleCat === 'father' || invRoleCat === 'mother') && (
+            <p role="status" className="rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold leading-5 text-[var(--color-muted)]">
+              {isEn ? 'Linking a parent account is not limited by the expiry date or child selection below — those apply to relatives’ invitations.' : 'ربط حساب الأم أو الأب مش محدود بتاريخ الانتهاء أو اختيار الأطفال تحت — دول لدعوات الأقارب.'}
+            </p>
+          )}
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+              <label htmlFor="perm-invite-role" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
                 {isEn ? 'Family Role' : 'الصفة العائلية'}
               </label>
               <select
+                id="perm-invite-role"
+                aria-label={isEn ? 'Family role' : 'الصفة العائلية'}
                 value={invRoleCat}
                 onChange={(e) => setInvRoleCat(e.target.value as SixFamilyRoleId)}
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs font-bold"
+                className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs font-bold"
               >
                 {SIX_FAMILY_ROLES.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -1163,27 +1388,34 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+              <label htmlFor="perm-invite-expires" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
                 {isEn ? 'Expires' : 'تنتهي في'}
               </label>
               <input
+                id="perm-invite-expires"
+                disabled={invRoleCat === 'father' || invRoleCat === 'mother'}
                 type="date"
+                aria-label={isEn ? 'Invitation expiry date' : 'تاريخ انتهاء الدعوة'}
                 value={invExpires}
+                min={localDateISO(new Date())}
+                max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return localDateISO(d); })()}
                 onChange={(e) => setInvExpires(e.target.value)}
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs font-bold tabular-nums"
+                className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs font-bold tabular-nums"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
             <div>
-              <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+              <label htmlFor="perm-invite-country" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
                 {isEn ? 'Code' : 'الكود'}
               </label>
               <select
+                id="perm-invite-country"
+                aria-label={isEn ? 'Country code' : 'كود الدولة'}
                 value={invCountry}
                 onChange={(e) => setInvCountry(e.target.value as CountryCode)}
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs font-bold"
+                className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs font-bold"
               >
                 {ALL_ARAB_COUNTRY_CODES.map((code) => {
                   const meta = ARAB_COUNTRIES_REGISTRY[code];
@@ -1195,12 +1427,16 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                 })}
               </select>
             </div>
-            <div className="col-span-2">
-              <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+            <div className="min-[420px]:col-span-2">
+              <label htmlFor="perm-invite-phone" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
                 {isEn ? 'Phone Number' : 'رقم الجوال'}
               </label>
               <input
+                id="perm-invite-phone"
                 type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                aria-label={isEn ? 'Phone number' : 'رقم الجوال'}
                 value={invPhone}
                 onChange={(e) => setInvPhone(e.target.value)}
                 placeholder={getCountryMetadata(invCountry).phoneRule.exampleLocal}
@@ -1214,24 +1450,26 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           </div>
 
           <div>
-            <label className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+            <label htmlFor="perm-invite-email" className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
               {isEn ? 'Email Address (required for mother/father)' : 'البريد الإلكتروني (مطلوب لدعوة الأم أو الأب)'}
             </label>
             <input
+              id="perm-invite-email"
               type="email"
               dir="ltr"
               value={invEmail}
               onChange={(e) => setInvEmail(e.target.value)}
               placeholder="name@example.com"
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-xs font-bold"
+              className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-xs font-bold"
               autoComplete="email"
             />
           </div>
 
           <div>
-            <span className="block text-[11px] font-extrabold text-[var(--color-text)] mb-1">
+            <fieldset id="perm-invite-kids" tabIndex={-1} disabled={invRoleCat === 'father' || invRoleCat === 'mother'} className="min-w-0 disabled:opacity-50">
+            <legend className="text-[11px] font-extrabold text-[var(--color-text)] mb-1">
               👶 {isEn ? 'Assigned Child(ren):' : 'الأطفال المسموح بالوصول إليهم:'}
-            </span>
+            </legend>
             <div className="flex flex-wrap gap-1.5">
               {kids.map((k) => (
                 <label
@@ -1242,17 +1480,18 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                     type="checkbox"
                     checked={invKidIds.includes(k.id)}
                     onChange={() => handleToggleInvitedKid(k.id)}
-                    className="accent-[var(--color-accent)]"
+                    className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                   />
                   <span>{locText(k.name, language)}</span>
                 </label>
               ))}
             </div>
+            </fieldset>
           </div>
 
           {invFeedback && (
             <div
-              role="status"
+              role={invFeedback.type === 'ok' ? 'status' : 'alert'}
               className={`rounded-xl p-2 text-xs font-extrabold ${
                 invFeedback.type === 'ok'
                   ? 'bg-emerald-50 text-emerald-900'
@@ -1263,34 +1502,35 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
             </div>
           )}
 
-          <PrimaryCtaButton type="submit" variant="orange" size="sm" className="w-full">
-            + {isEn ? 'Send Scoped Invitation' : 'إرسال دعوة مخصصة'}
+          <PrimaryCtaButton type="submit" variant="orange" size="sm" className="w-full aria-disabled:cursor-wait aria-disabled:opacity-60" aria-disabled={inviteBusy || undefined} aria-busy={inviteBusy}>
+            {inviteBusy ? (isEn ? 'Creating the invitation…' : 'بنعمل الدعوة…') : `+ ${isEn ? 'Create invitation' : 'إنشاء دعوة مخصصة'}`}
           </PrimaryCtaButton>
         </form>
 
         <div className="lg:col-span-2 rounded-[20px] border border-teal-200 bg-teal-50/70 p-4 space-y-3 dark:border-teal-900 dark:bg-teal-950/20">
-          <h3 className="text-sm font-extrabold text-[var(--color-text)]">📥 {isEn?'Invitations waiting for your decision':'دعوات واردة تحتاج إلى قرارك'}</h3>
-          {incomingInvitationsLoading ? <p className="text-xs text-[var(--color-muted)]">{isEn?'Checking invitations…':'جارٍ التحقق من الدعوات الواردة…'}</p>
-          : incomingInvitations.length===0 ? <p className="text-xs text-[var(--color-muted)]">{isEn?'No pending invitations for this account.':'لا توجد دعوات معلقة لهذا الحساب حاليًا.'}</p>
+          <h3 id="perm-incoming-invitations-heading" tabIndex={-1} className="text-sm font-extrabold text-[var(--color-text)]">📥 {isEn?'Invitations waiting for your decision':'دعوات واردة تحتاج إلى قرارك'}</h3>
+          {incomingInvitationsLoading ? <p role="status" className="text-xs text-[var(--color-muted)]">{isEn?'Checking invitations…':'جارٍ التحقق من الدعوات الواردة…'}</p>
+          : incomingInvitationsError && incomingInvitations.length===0 ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 flex-1 text-xs leading-5 text-[var(--color-muted)]">{isEn?'We could not check for invitations just now — that does not mean there are none.':'ما قدرناش نتحقق من الدعوات دلوقتي — ده مش معناه إن مفيش دعوات.'}</p><button type="button" onClick={()=>{incomingFocusWantedRef.current=true;setIncomingInvitationsReload((key)=>key+1);}} className="min-h-11 shrink-0 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white">{isEn?'Try again':'حاولوا تاني'}</button></div>
+          : <>{incomingInvitationsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 flex-1 text-xs leading-5 text-[var(--color-muted)]">{isEn?'The list may be out of date — we could not refresh it just now.':'القائمة ممكن تكون قديمة — ما قدرناش نحدّثها دلوقتي.'}</p><button type="button" onClick={()=>{incomingFocusWantedRef.current=true;setIncomingInvitationsReload((key)=>key+1);}} className="min-h-11 shrink-0 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white">{isEn?'Try again':'حاولوا تاني'}</button></div>}{incomingInvitations.length===0 ? <p role="status" className="text-xs leading-5 text-[var(--color-muted)]">{isEn?'Nothing waiting for you here — new invitations will appear in this spot.':'مفيش حاجة مستنياكم هنا دلوقتي — أي دعوة جديدة هتظهر في المكان ده.'}</p>
           : incomingInvitations.map(invitation=><div key={invitation.invitationId} className="rounded-xl border border-teal-200 bg-white p-3 space-y-2 dark:border-teal-900 dark:bg-[#101D26]">
-            <div className="text-xs font-extrabold text-[var(--color-text)]">{isEn?invitation.inviterName+' invited you to '+invitation.familyName:'دعاك '+invitation.inviterName+' للانضمام إلى '+invitation.familyName}</div>
-            <div className="text-[11px] text-[var(--color-muted)]">{isEn?'Role:':'الصفة:'} {invitation.partnerRole==='mother'?(isEn?'Mother':'الأم'):(isEn?'Father':'الأب')} · {isEn?'Expires:':'تنتهي:'} {new Date(invitation.expiresAt).toLocaleDateString(isEn?'en':'ar')}</div>
-            <div className="flex gap-2">
-              <button type="button" disabled={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,true)} className="min-h-11 flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{isEn?'Accept & join':'قبول والانضمام'}</button>
-              <button type="button" disabled={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,false)} className="min-h-11 flex-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-extrabold text-red-700 disabled:opacity-50">{isEn?'Decline':'رفض الدعوة'}</button>
+            <div className="break-words text-xs font-extrabold text-[var(--color-text)]">{isEn?invitation.inviterName+' invited you to '+invitation.familyName:'دعاك '+invitation.inviterName+' للانضمام إلى '+invitation.familyName}</div>
+            <div className="text-[11px] text-[var(--color-muted)]">{isEn?'Role:':'الصفة:'} {invitation.partnerRole==='mother'?(isEn?'Mother':'الأم'):(isEn?'Father':'الأب')} · {isEn?'Expires:':'تنتهي:'} {Number.isNaN(new Date(invitation.expiresAt).getTime()) ? '—' : new Date(invitation.expiresAt).toLocaleDateString(isEn?'en':'ar')}</div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" aria-disabled={incomingInvitationBusyId!==null || undefined} aria-busy={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,true)} className="min-h-11 min-w-[132px] flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white aria-disabled:cursor-wait aria-disabled:opacity-50">{isEn?'Accept & join':'قبول والانضمام'}</button>
+              <button type="button" aria-disabled={incomingInvitationBusyId!==null || undefined} aria-busy={incomingInvitationBusyId===invitation.invitationId} onClick={()=>void handleRespondToIncomingInvitation(invitation,false)} className="min-h-11 min-w-[132px] flex-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-extrabold text-red-700 aria-disabled:cursor-wait aria-disabled:opacity-50">{isEn?'Decline':'رفض الدعوة'}</button>
             </div>
-          </div>)}
+          </div>)}</>}
         </div>
 
         {/* Invitations Lifecycle & Active Family Members (2 cols) */}
         <div className="lg:col-span-2 space-y-3.5">
           <div className="rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2.5 shadow-2xs">
-            <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
-              📨 {isEn ? `Invitations (${invitations.length})` : `الدعوات المرسلة (${invitations.length})`}
+            <h3 id="perm-invitations-heading" tabIndex={-1} className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
+              📨 {isEn ? `Invitations (${invitations.length})` : `الدعوات (${invitations.length})`}
             </h3>
             {invitations.length === 0 ? (
               <div className="text-xs font-bold text-[var(--color-muted)]">
-                {isEn ? 'No invitations sent yet.' : 'لا توجد دعوات مرسلة حاليًا.'}
+                {isEn ? 'No invitations saved here yet — when you add one, it will show up here.' : 'لسه مفيش دعوات متسجلة هنا — أول ما تضيفوا دعوة، هتظهر هنا وتتابعوا حالتها.'}
               </div>
             ) : (
               <div className="divide-y divide-[var(--color-border)]">
@@ -1299,8 +1539,11 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                     .filter((k) => inv.assignedKidIds.includes(k.id))
                     .map((k) => locText(k.name, language))
                     .join(isEn ? ', ' : '، ');
+                  const isExpired = inv.expiresAt < localDateISO(new Date());
                   const statusBadge =
-                    inv.status === 'accepted'
+                    isExpired
+                      ? 'bg-slate-100 text-slate-800 border-slate-300'
+                      : inv.status === 'accepted'
                       ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
                       : inv.status === 'pending'
                       ? 'bg-amber-50 text-amber-900 border-amber-200'
@@ -1316,38 +1559,50 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                             {locText(inv.recipientName, language)}
                           </span>
                           <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${statusBadge}`}>
-                            {inv.status === 'pending'
+                            {isExpired
+                              ? isEn
+                                ? 'Expired'
+                                : 'منتهية'
+                              : inv.status === 'pending'
                               ? isEn
                                 ? 'Pending'
                                 : 'قيد الانتظار'
                               : inv.status === 'accepted'
                               ? isEn
                                 ? 'Accepted'
-                                : 'نشطة'
+                                : 'مقبولة'
                               : isEn
                               ? 'Revoked'
                               : 'مسحوبة'}
                           </span>
                         </div>
                         <div className="text-[11px] font-semibold text-[var(--color-muted)] tabular-nums">
-                          {locText(inv.roleLabel, language)} · 👶 <strong className="text-[var(--color-text)]">{assignedNames || '—'}</strong> · ⏳ {inv.expiresAt}
+                          {locText(inv.roleLabel, language)} · 👶 <strong className="text-[var(--color-text)]">{assignedNames || (inv.roleCategory === 'father' || inv.roleCategory === 'mother' ? (isEn ? 'Parent account — not child-limited' : 'حساب ولي أمر — مش محدود بطفل') : '—')}</strong> · ⏳ {isEn ? 'Expires' : 'تنتهي'} {Number.isNaN(new Date(`${inv.expiresAt}T00:00:00`).getTime()) ? inv.expiresAt : new Date(`${inv.expiresAt}T00:00:00`).toLocaleDateString(isEn ? 'en' : 'ar')}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        {inv.status === 'pending' && (
-                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-800">
-                            {isEn ? 'Waiting for recipient response' : 'في انتظار رد الطرف المدعو'}
-                          </span>
-                        )}
-                        {inv.status === 'accepted' && (
-                          <button
-                            type="button"
-                            onClick={() => onUpdateInvitationStatus(inv.id, 'revoked')}
-                            className="min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-red-200 bg-red-50 text-red-800"
-                          >
-                            {isEn ? 'Revoke' : 'سحب الصلاحية'}
-                          </button>
+                        {(inv.status === 'pending' || inv.status === 'accepted') && (
+                          confirmRevokeId === inv.id ? (
+                            <>
+                              <button type="button" aria-label={isEn ? `Yes, revoke invitation for ${locText(inv.recipientName, language)}` : `أيوه، اسحب دعوة ${locText(inv.recipientName, language)}`} onClick={() => { setConfirmRevokeId(null); onUpdateInvitationStatus(inv.id, 'revoked'); window.requestAnimationFrame(() => document.getElementById('perm-invitations-heading')?.focus({ preventScroll: true })); }} className="min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-red-600 text-white">
+                                {isEn ? 'Yes, revoke' : 'أيوه، اسحبها'}
+                              </button>
+                              <button type="button" autoFocus onClick={() => { setConfirmRevokeId(null); window.requestAnimationFrame(() => document.getElementById(`perm-revoke-${inv.id}`)?.focus({ preventScroll: true })); }} className="min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] bg-white text-[var(--color-text)]">
+                                {isEn ? 'Keep it' : 'خلّيها'}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              id={`perm-revoke-${inv.id}`}
+                              type="button"
+                              onClick={() => setConfirmRevokeId(inv.id)}
+                              aria-label={isEn ? `${inv.status === 'pending' ? 'Cancel invitation' : 'Revoke'} for ${locText(inv.recipientName, language)}` : `${inv.status === 'pending' ? 'إلغاء دعوة' : 'سحب صلاحية'} ${locText(inv.recipientName, language)}`}
+                              className="min-h-11 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-red-200 bg-red-50 text-red-800"
+                            >
+                              {inv.status === 'pending' ? (isEn ? 'Cancel invitation' : 'إلغاء الدعوة') : (isEn ? 'Revoke' : 'سحب الصلاحية')}
+                            </button>
+                          )
                         )}
                       </div>
                     </div>
@@ -1358,13 +1613,13 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
           </div>
 
           <div className="rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2.5 shadow-2xs">
-            <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
+            <h3 id="perm-members-heading" tabIndex={-1} className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
               👥 {isEn ? `Linked Family Members (${family.length})` : `أفراد العائلة المرتبطون بالحساب (${family.length})`}
             </h3>
 
             {family.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[var(--color-border)] p-5 text-center text-xs font-bold text-[var(--color-muted)]">
-                {isEn ? 'No family members added yet.' : 'لا يوجد أفراد مسجلون بعد.'}
+                {isEn ? 'No family members yet — add the first person whenever you are ready.' : 'لسه مفيش أفراد هنا — ضيفوا أول فرد وقت ما تكونوا جاهزين.'}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2.5">
@@ -1375,13 +1630,18 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                   if (p?.routine) activeScopes.push(isEn ? 'Routine' : 'الروتين');
                   if (p?.calendar || person.events) activeScopes.push(isEn ? 'Calendar' : 'المواعيد');
                   if (p?.wishes || person.wishes) activeScopes.push(isEn ? 'Wishes' : 'الأمنيات');
+                  if (p?.growth) activeScopes.push(isEn ? 'Growth' : 'النمو');
                   if (p?.health && !disputeFreezeActive) activeScopes.push(isEn ? 'Health 🩺' : 'الصحة 🩺');
+                  if (p?.privatePhotos && !disputeFreezeActive) activeScopes.push(isEn ? 'Private photos' : 'الصور الخاصة');
+                  if (p?.emergencyAccess) activeScopes.push(isEn ? 'Emergency' : 'الطوارئ');
 
-                  const assignedKidsLabel = person.assignedKidIds?.length
-                    ? kids
-                        .filter((k) => person.assignedKidIds?.includes(k.id))
-                        .map((k) => locText(k.name, language))
-                        .join(isEn ? ', ' : '، ')
+                  const assignedKidNames = kids
+                    .filter((k) => person.assignedKidIds?.includes(k.id))
+                    .map((k) => locText(k.name, language));
+                  const assignedKidsLabel = assignedKidNames.length
+                    ? assignedKidNames.join(isEn ? ', ' : '، ')
+                    : person.assignedKidIds?.length
+                    ? (isEn ? 'No current child profile' : 'مفيش ملف طفل حالي')
                     : isEn
                     ? 'All Children'
                     : 'كل الأطفال';
@@ -1396,10 +1656,10 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                           {person.emoji || '👤'}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-extrabold text-xs sm:text-sm text-[var(--color-text)]">
+                          <div className="break-words font-extrabold text-xs sm:text-sm text-[var(--color-text)]">
                             {locText(person.name, language)}
                           </div>
-                          <div className="text-[11px] font-bold text-[var(--color-muted)]">
+                          <div className="break-words text-[11px] font-bold text-[var(--color-muted)]">
                             {locText(person.role, language)} · 👶 {assignedKidsLabel}
                           </div>
                           <div className="text-[11px] font-bold text-teal-900 mt-0.5">
@@ -1412,18 +1672,31 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                         <button
                           type="button"
                           onClick={() => onOpenPermModal(person)}
+                          aria-label={isEn ? `Permissions for ${locText(person.name, language)}` : `صلاحيات ${locText(person.name, language)}`}
                           className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] bg-white text-[var(--color-text)]"
                         >
                           ⚙️ {isEn ? 'Permissions' : 'الصلاحيات'}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeletePerson(person.id)}
-                          aria-label={`حذف ${person.name}`}
-                          className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-red-200 bg-white text-red-700"
-                        >
-                          {isEn ? 'Remove' : 'حذف'}
-                        </button>
+                        {confirmRemoveId === person.id ? (
+                          <>
+                            <button type="button" onClick={() => { setConfirmRemoveId(null); onDeletePerson(person.id); window.requestAnimationFrame(() => document.getElementById('perm-members-heading')?.focus({ preventScroll: true })); }} className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-red-600 text-white">
+                              {isEn ? 'Yes, remove' : 'أيوه، احذف'}
+                            </button>
+                            <button type="button" autoFocus onClick={() => { setConfirmRemoveId(null); window.requestAnimationFrame(() => document.getElementById(`perm-remove-${person.id}`)?.focus({ preventScroll: true })); }} className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-[var(--color-border)] bg-white text-[var(--color-text)]">
+                              {isEn ? 'Keep' : 'خلّيه'}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            id={`perm-remove-${person.id}`}
+                            type="button"
+                            onClick={() => setConfirmRemoveId(person.id)}
+                            aria-label={isEn ? `Remove ${locText(person.name, language)}` : `حذف ${locText(person.name, language)}`}
+                            className="min-h-11 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border border-red-200 bg-white text-red-700"
+                          >
+                            {isEn ? 'Remove' : 'حذف'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1436,12 +1709,12 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
 
       {/* Compact Privacy & Parental Safeguard Toggle */}
       <div className="rounded-[20px] border border-rose-200/80 bg-rose-50/60 p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
-        <label className="flex items-center gap-2 cursor-pointer">
+        <label className="min-h-11 flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
             checked={disputeFreezeActive}
             onChange={(e) => onToggleDisputeFreeze(e.target.checked)}
-            className="w-4 h-4 accent-[var(--color-accent)]"
+            className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
           />
           <span className="text-xs font-extrabold text-[var(--color-text)]">
             🔒 {isEn

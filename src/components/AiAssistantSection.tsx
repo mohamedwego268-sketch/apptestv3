@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ChildProfile,
   LanguageCode,
@@ -7,7 +7,13 @@ import {
   sanitizeUserText,
 } from '../domain/familySpaceCore';
 import { PrimaryCtaButton } from './DesignSystem';
-import { NekbaarAgentAvatar, NekbaarAgentMood, NekbaarAgentProfile } from './NekbaarAgentAvatar';
+import {
+  NekbaarAgentAvatar,
+  NekbaarAgentMoment,
+  NekbaarAgentMood,
+  NekbaarAgentProfile,
+  useNekbaarAgentProfile,
+} from './NekbaarAgentAvatar';
 import {
   NekbaarAgentReply,
   NekbaarAgentRole,
@@ -72,7 +78,9 @@ const QUICK_CHIPS: Record<NekbaarAgentRole, Array<{ topic: NekbaarAgentTopic; ar
   ],
 };
 
-export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
+// memo: خصائص الأب ثابتة المرجع (أطفال/نصوص/دوال مستقرة)، فتوست أو
+// سكرول أو ساعة بره ما يعيدوش رسم المحادثة كلها.
+export const AiAssistantSection: React.FC<AiAssistantSectionProps> = React.memo(({
   kids,
   parentName,
   language,
@@ -84,21 +92,38 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
   // بداية محايدة: مفيش دور مفترض بصمت (لا ماما ولا غيرها) لحد ما اللي بيكلم يختار بنفسه.
   const [role, setRole] = useState<NekbaarAgentRole | null>(null);
   const [selectedKidId, setSelectedKidId] = useState<number>(kids[0]?.id || 0);
-  const selectedKid = kids.find((k) => k.id === selectedKidId) || kids[0];
+  // من غير fallback صامت لأول طفل: لو المختار اتحذف/اتبدّل، الإرسال
+  // والإضافة يقفوا لحظة لحد ما تأثير المزامنة يبدأ محادثة نضيفة بالجديد.
+  const selectedKid = kids.find((k) => k.id === selectedKidId);
   const kidAge = selectedKid ? calculateChildAge(selectedKid.birth, language) : null;
   const displayParentName = locText(parentName, language);
   const displayKidName = selectedKid
     ? locText(selectedKid.name, language)
     : isEn ? 'your child' : 'طفلك';
+  // بصمة هوية المحادثة: تبديل حساب/أسرة أو تعديل اسم الطفل واهتماماته
+  // من بره ما يسيبش ردودًا قديمة باسم أو سياق ما عادش الحالي.
+  const identitySignatureFor = (kid: ChildProfile | undefined) =>
+    JSON.stringify([
+      parentName,
+      kid?.id ?? null,
+      kid?.name ?? null,
+      kid?.birth ?? null,
+      kid?.interests ?? null,
+    ]);
+  const identitySignature = identitySignatureFor(selectedKid);
 
   // السياق بيتبني بس لدور مختار فعلًا — مفيش رد مخصص قبل الاختيار.
-  const contextFor = (forRole: NekbaarAgentRole, kidName = displayKidName) => ({
+  const contextFor = (
+    forRole: NekbaarAgentRole,
+    kid: ChildProfile | undefined = selectedKid,
+  ) => ({
     role: forRole,
     language: (isEn ? 'en' : 'ar') as 'ar' | 'en',
     parentName: displayParentName,
-    childName: kidName,
-    childAgeLabel: kidAge?.label,
-    childInterests: selectedKid ? locText(selectedKid.interests, language) : undefined,
+    childName: kid ? locText(kid.name, language) : displayKidName,
+    // العمر والاهتمامات من نفس الطفل اللي الاسم منه — مش من اختيار قديم.
+    childAgeLabel: kid ? calculateChildAge(kid.birth, language).label : undefined,
+    childInterests: kid ? locText(kid.interests, language) : undefined,
   });
 
   const nextIdRef = useRef(1);
@@ -109,12 +134,17 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
    * تلقائي. الخطوة بتظهر بس لو الدخول كان مقصودًا لموضوع معين
    * (تنظيم اليوم/السلوك من الدرج) فما نضيّعش قصد اللي فتح.
    */
-  const greeting = (forRole: NekbaarAgentRole, kidName = displayKidName, withStep = false): ChatMessage => {
+  const greeting = (
+    forRole: NekbaarAgentRole,
+    kid: ChildProfile | undefined = selectedKid,
+    withStep = false,
+  ): ChatMessage => {
+    const kidName = kid ? locText(kid.name, language) : displayKidName;
     const reply = withStep
       ? generateLocalReply({
           message: '',
           topicHint: MODEL_TO_TOPIC[initialModelId],
-          context: contextFor(forRole, kidName),
+          context: contextFor(forRole, kid),
         })
       : undefined;
     const hello =
@@ -142,20 +172,36 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
   });
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => [neutralGreeting()]);
+  // أقفال فورية: حالة React لوحدها ممكن تتأخر لحظة عن ضغطة تانية.
+  const thinkingRef = useRef(false);
+  const addedMessageIdsRef = useRef<Set<number>>(new Set());
   // حالة بصرية حية: ترحيب في الأول، تفكير لحظة قبل الرد، احتفال عند إضافة خطوة.
   const [mood, setMood] = useState<NekbaarAgentMood>('welcome');
   const [thinking, setThinking] = useState(false);
-  // إيقاف الحركة اختياري وبيتخزن محليًا على الجهاز بس.
-  const [motionEnabled, setMotionEnabled] = useState<boolean>(() => {
-    try { return window.localStorage.getItem('nekbaar-agent-motion') !== 'off'; } catch { return true; }
-  });
+  // الحركة من المصدر الموحد بس عشان إيقافها هنا يسري على التطبيق كله
+  // (وبره الـProvider الـhook نفسه بيقرأ نفس المصدر). بناخد الحركة فقط:
+  // سياق صاحب الحساب — أم أو غيرها — ما بيفرضش دورًا جوه المساعد أبدًا،
+  // الدور اختيار اللي بيكلم بنفسه من الأزرار اللي تحت.
+  const { motionEnabled, toggleMotionEnabled } = useNekbaarAgentProfile();
   const timersRef = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => {
-    timersRef.current.push(window.setTimeout(fn, ms));
+    // المؤقت اللي خلص يتشال من القايمة — محادثة طويلة ما تكدّسش
+    // معرّفات ميتة في الذاكرة لحد ما المحادثة تتصفّر أو تتقفل.
+    const timer = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== timer);
+      fn();
+    }, ms);
+    timersRef.current.push(timer);
   };
+  const scrollFrameRef = useRef<number | null>(null);
   const clearTimers = () => {
     timersRef.current.forEach((t) => window.clearTimeout(t));
     timersRef.current = [];
+    // إطار سكرول معلّق من محادثة اتصفّرت/اتقفلت ما يزوّقش الجديدة.
+    if (scrollFrameRef.current !== null) {
+      cancelAnimationFrame(scrollFrameRef.current);
+      scrollFrameRef.current = null;
+    }
   };
   useEffect(() => {
     // نجوم الترحيب تهدى بعد شوية وتسيب التنفس الهادي بس.
@@ -163,36 +209,37 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     return clearTimers;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const toggleMotion = () => {
-    setMotionEnabled((prev) => {
-      try { window.localStorage.setItem('nekbaar-agent-motion', prev ? 'off' : 'on'); } catch { /* تخزين محلي اختياري */ }
-      return !prev;
-    });
-  };
+  const toggleMotion = () => toggleMotionEnabled?.();
   // شخصية الأفاتار بتتبع الدور المختار فورًا، وقبل الاختيار تفضل محايدة.
   const avatarProfile: NekbaarAgentProfile = role ?? 'neutral';
   const [input, setInput] = useState('');
   const [showMoreChips, setShowMoreChips] = useState(false);
   const [addedMessageIds, setAddedMessageIds] = useState<ReadonlySet<number>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
+  const inputId = useId();
   const roleButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const scrollToEnd = () =>
-    requestAnimationFrame(() => {
+  const scrollToEnd = () => {
+    if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current);
+    scrollFrameRef.current = requestAnimationFrame(() => {
+      scrollFrameRef.current = null;
       const reduceMotion = !motionEnabled || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
     });
+  };
 
   const resetConversation = (
     forRole: NekbaarAgentRole | null,
-    kidName = displayKidName,
+    kid: ChildProfile | undefined = selectedKid,
     withStep = false,
   ) => {
     clearTimers();
+    thinkingRef.current = false;
+    addedMessageIdsRef.current = new Set();
     setThinking(false);
     setMood('welcome');
     later(() => setMood((m) => (m === 'welcome' ? 'idle' : m)), 3600);
-    setMessages([forRole ? greeting(forRole, kidName, withStep) : neutralGreeting()]);
+    setMessages([forRole ? greeting(forRole, kid, withStep) : neutralGreeting()]);
     setInput('');
     setShowMoreChips(false);
     setAddedMessageIds(new Set());
@@ -203,7 +250,7 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     // أول اختيار بس: لو الدخول كان لموضوع مقصود (تنظيم/سلوك) الخطوة تظهر دلوقتي بالدور الصح.
     const firstChoice = role === null;
     setRole(next);
-    resetConversation(next, displayKidName, firstChoice && initialModelId !== 'consultant');
+    resetConversation(next, selectedKid, firstChoice && initialModelId !== 'consultant');
   };
 
   const onRoleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -222,16 +269,68 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     roleButtonRefs.current[nextIndex]?.focus();
   };
 
+  // الطفل المختار اتحذف/اتبدّل من بره: ما نكمّلش محادثة عنه ولا نخمّن
+  // أول طفل بصمت — نزامن الاختيار ونبدأ نضيف بالاسم الجديد.
+  useEffect(() => {
+    if (!kids.length) {
+      if (selectedKidId !== 0) setSelectedKidId(0);
+      return;
+    }
+    if (!kids.some((k) => k.id === selectedKidId)) {
+      const nextKid = kids[0];
+      setSelectedKidId(nextKid.id);
+      resetConversation(role, nextKid);
+    }
+    // resetConversation/displayKidName بيتجددوا كل رسم؛ المزامنة على تغيّر القايمة بس.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kids, selectedKidId]);
+
+  // قصد جديد من الدرج والمساعد مفتوح أصلًا: نبدأ نضيف عشان الخطوة
+  // المقصودة تظهر بعد اختيار الدور، مش تفضل نية قديمة معلّقة.
+  const prevInitialModelRef = useRef(initialModelId);
+  useEffect(() => {
+    if (prevInitialModelRef.current === initialModelId) return;
+    prevInitialModelRef.current = initialModelId;
+    setRole(null);
+    resetConversation(null, selectedKid);
+    // resetConversation/selectedKid بيتجددوا كل رسم؛ القصد بس هو المحفّز.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialModelId]);
+
+  // تبديل اللغة والمحادثة مفتوحة: ما نخلطش لغتين ولا اسم قديم في نفس الخيط.
+  const prevLanguageRef = useRef(language);
+  useEffect(() => {
+    if (prevLanguageRef.current === language) return;
+    prevLanguageRef.current = language;
+    resetConversation(role, selectedKid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language]);
+
+  const identitySignatureRef = useRef(identitySignature);
+  useEffect(() => {
+    if (identitySignatureRef.current === identitySignature) return;
+    identitySignatureRef.current = identitySignature;
+    resetConversation(role, selectedKid);
+    // resetConversation/selectedKid بيتجددوا كل رسم؛ بصمة الهوية بس هي المحفّز.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identitySignature]);
+
   const chooseKid = (kidId: number) => {
+    if (kidId === selectedKidId) return;
     const kid = kids.find((k) => k.id === kidId);
+    if (!kid) return;
+    identitySignatureRef.current = identitySignatureFor(kid);
     setSelectedKidId(kidId);
     // المحادثة القديمة كانت عن طفل تاني — نبدأ نضيف باسم الطفل الجديد.
-    resetConversation(role, kid ? locText(kid.name, language) : displayKidName);
+    resetConversation(role, kid);
   };
 
   const send = (rawText: string, topicHint?: NekbaarAgentTopic) => {
     // من غير دور مختار مفيش إرسال ولا رد — خصوصًا عشان حدود سلامة الطفل تتطبق صح.
-    if (!role) return;
+    // لحظة التفكير واحدة: ضغطة تانية ما تعملش ردين فوق بعض.
+    if (!role || thinkingRef.current) return;
+    // طفل مختار مش موجود في القايمة الحالية (حذف/مزامنة): ما نردش عنه.
+    if (kids.length > 0 && !selectedKid) return;
     const text = sanitizeUserText(rawText, 500);
     if (!text && !topicHint) return;
     const reply = generateLocalReply({ message: text, topicHint, context: contextFor(role) });
@@ -240,7 +339,7 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     // ما نعيدش عرض أسرار/بيانات حساسة في فقاعة المستخدم؛ الرد بيشرح السبب بهدوء.
     const hideUserText = reply.safety === 'privacy' || reply.safety === 'sensitive-child';
     setMessages((prev) => [
-      ...prev,
+      ...prev.slice(-59),
       {
         id: userId,
         sender: 'user',
@@ -251,21 +350,27 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     ]);
     setInput('');
     // لحظة تفكير بصرية قصيرة قبل الرد المحلي — من غير ادعاء ذكاء حي.
+    thinkingRef.current = true;
     setThinking(true);
     setMood('thinking');
     scrollToEnd();
     later(() => {
+      thinkingRef.current = false;
       setThinking(false);
       setMood('idle');
-      setMessages((prev) => [...prev, { id: agentId, sender: 'agent', text: reply.text, reply }]);
+      setMessages((prev) => [...prev.slice(-59), { id: agentId, sender: 'agent', text: reply.text, reply }]);
       scrollToEnd();
-    }, motionEnabled ? 650 : 60);
+    }, motionEnabled && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 650 : 60);
   };
 
   const addStepToRoutine = (messageId: number, reply: NekbaarAgentReply) => {
-    if (addedMessageIds.has(messageId)) return;
+    if (addedMessageIdsRef.current.has(messageId)) return;
+    // الخطوة كانت عن الطفل المختار وقت الرد؛ لو اتحذف/اتبدّل ما تتضافش
+    // لطفل تاني ولا لفراغ بصمت.
+    if (!selectedKid || role === 'child') return;
+    addedMessageIdsRef.current.add(messageId);
     setAddedMessageIds((prev) => new Set(prev).add(messageId));
-    onAddSuggestedRoutineTask(`${reply.oneStep} (${displayKidName})`, '07:30 م', selectedKid?.id ?? null);
+    onAddSuggestedRoutineTask(`${reply.oneStep} (${displayKidName})`, '07:30 م', selectedKid.id);
     setMood('celebrate');
     later(() => setMood((m) => (m === 'celebrate' ? 'idle' : m)), 2000);
     onShowToast(
@@ -282,43 +387,46 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
     : [];
 
   return (
-    <section className={`${role ? 'min-h-[calc(100vh-145px)]' : ''} flex flex-col`} aria-label={isEn ? 'Nekbaar family helper' : 'مساعد نكبر للأسرة'}>
+    <section className={`${role ? 'min-h-[calc(100vh-145px)]' : ''} flex flex-col ${motionEnabled ? '' : 'nk-agent-still'}`} aria-label={isEn ? 'Nekbaar family helper' : 'مساعد نكبر للأسرة'}>
       <div className={`${role ? 'flex-1 min-h-[calc(100vh-155px)]' : ''} rounded-3xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 flex flex-col gap-3 shadow-sm soft-card-surface relative overflow-hidden`}>
         {/* ترحيب هادي: شخصية صغيرة + سطرين + إفصاح صادق ظاهر */}
-        <div className="flex items-center gap-3">
-          <NekbaarAgentAvatar
-            size={64}
-            variant="full"
-            profile={avatarProfile}
-            mood={mood}
-            lively
-            motionEnabled={motionEnabled}
-            eager
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          {/* حضور واحد: وقت التفكير/الاحتفال الجرعة الصغيرة تحت هي اللي
+              بتتكلم، فوش الهيدر بيختفي (بنفس مكانه) لحد ما تخلص. */}
+          {mood === 'thinking' || mood === 'celebrate' ? (
+            <span aria-hidden="true" className="h-16 w-16 shrink-0" />
+          ) : (
+            <NekbaarAgentAvatar
+              size={64}
+              variant="full"
+              profile={avatarProfile}
+              mood={mood}
+              lively={mood === 'welcome'}
+              eager
+            />
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-base sm:text-lg font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
               {isEn ? 'Nekbaar Helper 💛' : 'مساعد نكبر 💛'}
             </p>
             {/* إفصاح واحد ثابت — الترحيب بيقول الباقي، فمفيش تكرار. */}
-            <p role="note" className="mt-0.5 text-xs font-bold leading-relaxed text-[#0d9488] dark:text-[#2DD4BF]">
+            <p role="note" className="mt-0.5 text-xs font-bold leading-relaxed text-[#0f766e] dark:text-[#2DD4BF]">
               {isEn
                 ? 'Replies are local & experimental on this device — not live AI yet.'
                 : 'ردودي محلية وتجريبية على الجهاز — مش ذكاء حي لسه.'}
             </p>
-            {(mood === 'thinking' || mood === 'celebrate') && (
-              <p aria-live="polite" className="mt-0.5 text-xs font-extrabold text-[#e86a3d]">
-                {mood === 'thinking'
-                  ? isEn ? 'One moment — preparing a simple local reply…' : 'لحظة… بجهّز رد بسيط من الجهاز 💛'
-                  : isEn ? 'Bravo! One small step added 💛' : 'برافو! خطوة صغيرة اتضافت 💛'}
-              </p>
-            )}
           </div>
           <button
             type="button"
             onClick={toggleMotion}
             aria-pressed={!motionEnabled}
+            aria-label={
+              motionEnabled
+                ? isEn ? 'Pause motion' : 'إيقاف الحركة'
+                : isEn ? 'Resume motion' : 'تشغيل الحركة'
+            }
             data-testid="ai-motion-toggle"
-            className="min-h-[44px] shrink-0 rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+            className="ms-auto min-h-[44px] shrink-0 rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
           >
             {motionEnabled
               ? isEn ? '⏸ Pause motion' : '⏸ إيقاف الحركة'
@@ -358,11 +466,12 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
           </div>
           {role !== null && kids.length > 1 && (
             <select
-              value={selectedKid?.id || 0}
+              value={selectedKid?.id ?? ''}
               onChange={(e) => chooseKid(Number(e.target.value))}
               aria-label={isEn ? 'Select child' : 'اختيار الطفل'}
               className="min-h-[44px] rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
             >
+              {!selectedKid && <option value="" disabled>{isEn ? 'Choose a child' : 'اختاروا الطفل'}</option>}
               {kids.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.emoji || '👶'} {locText(k.name, language)} ({calculateChildAge(k.birth, language).label})
@@ -373,15 +482,16 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
         </div>
 
         {/* المحادثة */}
-        <div ref={listRef} role="log" aria-live="polite" aria-relevant="additions" aria-label={isEn ? 'Conversation' : 'المحادثة'} tabIndex={0} className={`${role ? 'flex-1 overflow-y-auto' : ''} rounded-2xl px-1 sm:px-3 py-2 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]`}>
+        <div ref={listRef} role="log" aria-live="polite" aria-relevant="additions" aria-busy={thinking} aria-label={isEn ? 'Conversation' : 'المحادثة'} tabIndex={0} className={`${role ? 'flex-1 overflow-y-auto' : ''} rounded-2xl px-1 sm:px-3 py-2 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]`}>
           <div className="max-w-3xl w-full mx-auto space-y-3">
             {messages.map((msg) => {
               const isUser = msg.sender === 'user';
               return (
                 <div key={msg.id} className={`flex items-end gap-2 ${isUser ? 'flex-row-reverse' : ''}`}>
-                  {!isUser && (
-                    <NekbaarAgentAvatar size={32} profile={avatarProfile} motionEnabled={motionEnabled} />
-                  )}
+                  {/* من غير وش جنب كل فقاعة — وش الهيدر/اللحظة هو الحضور الواحد.
+                      عمود المحاذاة بيختفي على الموبايل عشان الفقاعة تاخد
+                      عرضها كله، ويرجع من الشاشات الأوسع. */}
+                  {!isUser && <span aria-hidden="true" className="hidden w-8 shrink-0 sm:block" />}
                   <div
                     className={`max-w-[92%] sm:max-w-[82%] rounded-3xl p-3.5 sm:p-4 space-y-2 shadow-2xs ${
                       isUser
@@ -393,18 +503,22 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
                     {!isUser && msg.reply && (
                       /* الخطوة جزء من نفس الفقاعة — من غير كارت جوه كارت. */
                       <div className="border-t border-[var(--color-border)] dark:border-[#1E3646] pt-2.5 space-y-2">
-                        <div className="text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF]">
+                        <div className="text-xs font-extrabold text-[#0f766e] dark:text-[#2DD4BF]">
                           {role === 'child'
                             ? isEn ? '⭐ Your one mission' : '⭐ مهمتك الواحدة'
                             : isEn ? '✅ One small step' : '✅ خطوة واحدة صغيرة'}
                         </div>
                         <p className="text-sm font-bold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">{msg.reply.oneStep}</p>
+                        {/* aria-disabled مش disabled: الزرار اللي اتضغط
+                            ما يتعطّلش تحت التركيز فيضيع على body،
+                            والحارس في addStepToRoutine بيمنع التكرار. */}
                         {msg.reply.canAddToRoutine && role !== 'child' && (
                           <PrimaryCtaButton
                             variant="teal"
                             size="sm"
                             data-testid="ai-add-step-routine-btn"
-                            disabled={addedMessageIds.has(msg.id)}
+                            aria-disabled={addedMessageIds.has(msg.id) || undefined}
+                            className={addedMessageIds.has(msg.id) ? 'cursor-not-allowed opacity-60' : ''}
                             onClick={() => addStepToRoutine(msg.id, msg.reply!)}
                           >
                             {addedMessageIds.has(msg.id)
@@ -419,12 +533,16 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
               );
             })}
             {thinking && (
-              <div className="flex items-end gap-2" role="status" aria-label={isEn ? 'Preparing a reply' : 'بيجهّز الرد'}>
-                <NekbaarAgentAvatar size={32} profile={avatarProfile} mood="thinking" motionEnabled={motionEnabled} />
-                <div className="rounded-3xl rounded-es-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/75 dark:bg-[#142430] px-4 py-3 text-sm font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                  {isEn ? 'One moment…' : 'لحظة واحدة…'}
-                </div>
-              </div>
+              <NekbaarAgentMoment
+                kind="loading"
+                announce={false}
+                variant="inline"
+                size={36}
+                language={isEn ? 'en' : 'ar'}
+                profile={avatarProfile}
+                message={isEn ? 'One moment — preparing a simple local reply…' : 'لحظة… بجهّز رد بسيط من الجهاز 💛'}
+                data-testid="ai-thinking-moment"
+              />
             )}
           </div>
         </div>
@@ -432,6 +550,20 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
         {/* الاقتراحات والكتابة بيظهروا بس بعد اختيار مين بيكلم — بداية هادية من غير زحمة. */}
         {role !== null && (
           <>
+            {/* جرعة احتفال صغيرة عند إضافة خطوة — بتختفي لوحدها مع رجوع المزاج هادي */}
+            {mood === 'celebrate' && (
+              <div className="max-w-3xl w-full mx-auto">
+                <NekbaarAgentMoment
+                  kind="success"
+                  announce={false}
+                  size={40}
+                  language={isEn ? 'en' : 'ar'}
+                  profile={avatarProfile}
+                  message={isEn ? 'Bravo! One small step added 💛' : 'برافو! خطوة صغيرة اتضافت 💛'}
+                  data-testid="ai-success-moment"
+                />
+              </div>
+            )}
             {/* اقتراحات سريعة: ٣ بس، والباقي ورا «المزيد» */}
           <div className="max-w-3xl w-full mx-auto">
             <p className="mb-1.5 text-xs font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
@@ -444,8 +576,9 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
               <button
                 key={chip.topic + chip.ar}
                 type="button"
+                aria-disabled={thinking || undefined}
                 onClick={() => send(isEn ? chip.en : chip.ar, chip.topic)}
-                className="min-h-[44px] px-4 py-2 rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/60 dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+                className={`min-h-[44px] px-4 py-2 rounded-full border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/60 dark:bg-[#142430] hover:border-[#0d9488] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] transition-colors motion-reduce:transition-none focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] ${thinking ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
               >
                 {isEn ? chip.en : chip.ar}
               </button>
@@ -455,7 +588,7 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
                 type="button"
                 aria-expanded={showMoreChips}
                 onClick={() => setShowMoreChips((v) => !v)}
-                className="min-h-[44px] px-4 py-2 rounded-full border border-dashed border-[#0d9488]/60 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+                className="min-h-[44px] px-4 py-2 rounded-full border border-dashed border-[#0d9488]/60 text-xs font-extrabold text-[#0f766e] dark:text-[#2DD4BF] transition-colors motion-reduce:transition-none cursor-pointer focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
               >
                 {showMoreChips ? (isEn ? 'Less' : 'أقل') : isEn ? 'More ideas' : 'أفكار أكتر'}
               </button>
@@ -468,11 +601,11 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
             className="max-w-3xl w-full mx-auto pt-3 border-t border-[var(--color-border)] dark:border-[#1E3646] flex items-center gap-2.5"
             onSubmit={(e) => { e.preventDefault(); send(input); }}
           >
-            <label htmlFor="nekbaar-agent-input" className="sr-only">
+            <label htmlFor={inputId} className="sr-only">
               {isEn ? 'Write your message' : 'اكتب رسالتك'}
             </label>
             <input
-              id="nekbaar-agent-input"
+              id={inputId}
               type="text"
               maxLength={500}
               autoComplete="off"
@@ -486,7 +619,7 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
               }
               className="flex-1 min-w-0 min-h-[48px] rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-4 py-2.5 text-base sm:text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] focus:outline-none focus:border-[#0d9488] focus-visible:ring-[3px] focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
             />
-            <PrimaryCtaButton variant="teal" size="sm" type="submit" disabled={!input.trim()}>
+            <PrimaryCtaButton variant="teal" size="sm" type="submit" aria-disabled={!input.trim() || thinking || undefined} className={!input.trim() || thinking ? 'cursor-not-allowed opacity-60' : ''} aria-busy={thinking}>
               {isEn ? 'Send' : 'إرسال'}
             </PrimaryCtaButton>
           </form>
@@ -495,4 +628,4 @@ export const AiAssistantSection: React.FC<AiAssistantSectionProps> = ({
       </div>
     </section>
   );
-};
+});

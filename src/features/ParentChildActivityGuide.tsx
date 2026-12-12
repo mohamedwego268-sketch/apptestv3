@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, X } from 'lucide-react';
+import { useNekbaarDialogFocus } from '../components/NekbaarAgentAvatar';
 
 export interface GuidedActivity {
   id: string;
@@ -136,7 +137,7 @@ const PLAY_CHALLENGES: Record<string, { ar: string[]; en: string[] }> = {
 
 export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> = ({ activity, language, ageMonths, onClose, onComplete }) => {
   const isEn = language === 'en';
-  const basePlan = (isEn ? ENGLISH_PLANS[activity.id] : PLANS[activity.id]) ?? PLANS['family-connection'];
+  const basePlan = (isEn ? ENGLISH_PLANS[activity.id] : PLANS[activity.id]) ?? (isEn ? ENGLISH_PLANS['family-connection'] : PLANS['family-connection']);
   const plan = activity.id === 'sensory-play' && ageMonths !== null && ageMonths < 18
     ? {
         ...basePlan,
@@ -177,12 +178,37 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
   const [reflectionNote, setReflectionNote] = useState('');
   const [chosenChallenge, setChosenChallenge] = useState('');
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundUnavailable, setSoundUnavailable] = useState(false);
+  const elapsedBaseRef = useRef(0);
+  const elapsedStretchStartRef = useRef<number | null>(null);
   const [childResponse, setChildResponse] = useState<GuidedActivity['childResponse']>();
+  const [saveFailed, setSaveFailed] = useState(false);
+  // حبس تركيز + Escape + رجوع التركيز للي فتح، بنفس خطاف نكبر الموحّد.
+  const dialogRef = useNekbaarDialogFocus<HTMLDivElement>({ open: true, onEscape: onClose });
+  const cueContextRef = useRef<AudioContext | null>(null);
+  // نغمة واحدة بس: دوسة جديدة أو قفل النشاط يقفل اللي قبلها.
+  useEffect(() => () => {
+    const ctx = cueContextRef.current;
+    cueContextRef.current = null;
+    if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => undefined);
+  }, []);
 
-  const playCue = () => {
-    if (!soundEnabled || typeof window === 'undefined' || !('AudioContext' in window)) return;
+  const playCue = (force = false): boolean => {
+    if ((!soundEnabled && !force) || typeof window === 'undefined' || !('AudioContext' in window)) return false;
+    // صوت واحد: نغمة النشاط توقف أي وسائط/قراءة شغالة.
+    document.querySelectorAll<HTMLMediaElement>('video, audio').forEach((media) => media.pause());
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     try {
+      const previous = cueContextRef.current;
+      if (previous && previous.state !== 'closed') void previous.close().catch(() => undefined);
       const audio = new window.AudioContext();
+      cueContextRef.current = audio;
+      // سياق موقوف = صوت مش مسموع؛ ما نقولش إنه اشتغل.
+      if (audio.state === 'suspended') {
+        void audio.resume().catch(() => undefined);
+        void audio.close().catch(() => undefined);
+        return false;
+      }
       const oscillator = audio.createOscillator();
       const gain = audio.createGain();
       oscillator.type = 'sine';
@@ -195,9 +221,11 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
       gain.connect(audio.destination);
       oscillator.start();
       oscillator.stop(audio.currentTime + 0.19);
-      oscillator.onended = () => { void audio.close(); };
+      oscillator.onended = () => { if (cueContextRef.current === audio) cueContextRef.current = null; void audio.close().catch(() => undefined); };
+      return true;
     } catch {
       // Sound is optional; the activity remains fully usable if audio is unavailable.
+      return false;
     }
   };
   const baseChallenges = PLAY_CHALLENGES[activity.id] ?? PLAY_CHALLENGES['family-connection'];
@@ -226,48 +254,110 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
     ? (isEn ? 'Food activity: use only foods and textures already known to be suitable for your child. An adult handles preparation; never leave a child eating unattended.' : 'تنبيه وقت الطعام: استخدموا أطعمة وقوامًا سبق التأكد من مناسبتها لطفلك. ولي الأمر يتولى التحضير، ولا تتركوا الطفل يأكل من غير إشراف.')
     : null;
 
-  useEffect(() => {
+  const savingRef = useRef(false);
+  const activityGenerationRef = useRef(0);
+  const activityIdentity = `${activity.id}:${activity.title.slice(0, 160)}:${activity.topic.slice(0, 80)}:${ageMonths ?? 'unknown'}:${language}`;
+  const [previousActivityIdentity, setPreviousActivityIdentity] = useState(activityIdentity);
+  // تصفير قبل الرسم: ملاحظة/حفظ نشاط سابق ما يبانش لحظة على نشاط جديد.
+  if (previousActivityIdentity !== activityIdentity) {
+    setPreviousActivityIdentity(activityIdentity);
+    setSaving(false);
     setStep(0);
     setElapsed(0);
     setReflectionNote('');
     setChosenChallenge('');
     setChildResponse(undefined);
     setSaved(false);
-  }, [activity.id]);
+    setSaveFailed(false);
+    // موافقة صوت نشاط/طفل سابق ما تتورّثش للنشاط الجديد.
+    setSoundEnabled(false);
+    setSoundUnavailable(false);
+  }
+  useEffect(() => {
+    activityGenerationRef.current += 1;
+    savingRef.current = false;
+    elapsedBaseRef.current = 0;
+    elapsedStretchStartRef.current = document.visibilityState === 'hidden' ? null : Date.now();
+  }, [activityIdentity]);
 
   useEffect(() => {
-    if (saved) return;
-    const timer = window.setInterval(() => setElapsed((value) => value + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, [saved]);
+    const currentElapsed = () => Math.min(
+      4 * 60 * 60,
+      elapsedBaseRef.current + (elapsedStretchStartRef.current === null
+        ? 0
+        : Math.floor((Date.now() - elapsedStretchStartRef.current) / 1000)),
+    );
+    if (saved) {
+      elapsedBaseRef.current = currentElapsed();
+      elapsedStretchStartRef.current = null;
+      setElapsed(elapsedBaseRef.current);
+      return;
+    }
+    // وقت النشاط الظاهر بس: زمن التبويب المخفي ما يتحسبش لحظة عائلية.
+    if (elapsedStretchStartRef.current === null && document.visibilityState !== 'hidden') {
+      elapsedStretchStartRef.current = Date.now();
+    }
+    const timer = window.setInterval(() => setElapsed(currentElapsed()), 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        elapsedBaseRef.current = currentElapsed();
+        elapsedStretchStartRef.current = null;
+        setElapsed(elapsedBaseRef.current);
+      } else if (elapsedStretchStartRef.current === null) {
+        elapsedStretchStartRef.current = Date.now();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [saved, activityIdentity]);
 
   const finish = async () => {
+    if (savingRef.current || saved) return;
+    savingRef.current = true;
+    const generation = activityGenerationRef.current;
     setSaving(true);
+    setSaveFailed(false);
     try {
-      const ok = await onComplete({ ...activity, durationMinutes: Math.max(1, Math.round(elapsed / 60)), reflectionNote: reflectionNote.trim() || undefined, chosenChallenge: chosenChallenge || undefined, childResponse });
-      if (ok) setSaved(true);
+      const currentElapsed = Math.min(4 * 60 * 60, elapsedBaseRef.current + (elapsedStretchStartRef.current === null ? 0 : Math.floor((Date.now() - elapsedStretchStartRef.current) / 1000)));
+      const ok = await onComplete({ ...activity, durationMinutes: Math.min(240, Math.max(1, Math.round(currentElapsed / 60))), reflectionNote: reflectionNote.trim() || undefined, chosenChallenge: chosenChallenge || undefined, childResponse });
+      // نتيجة نشاط سابق ما تعلّمش النشاط الحالي إنه اتحفظ.
+      if (generation !== activityGenerationRef.current) return;
+      if (ok) setSaved(true); else setSaveFailed(true);
+    } catch {
+      if (generation === activityGenerationRef.current) setSaveFailed(true);
     } finally {
-      setSaving(false);
+      if (generation === activityGenerationRef.current) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="nekbaar-guided-activity-title" dir={isEn ? 'ltr' : 'rtl'}>
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="nekbaar-guided-activity-title" dir={isEn ? 'ltr' : 'rtl'}>
       <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] border border-white/15 bg-[#F8FCFB] p-4 text-slate-900 shadow-2xl dark:bg-[#10212A] dark:text-white sm:rounded-[2rem] sm:p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-48">
             <span className="text-[11px] font-black tracking-widest text-teal-700 dark:text-teal-300">{isEn ? 'PARENT + CHILD MODE' : 'وقت حلو مع طفلك'}</span>
-            <h2 id="nekbaar-guided-activity-title" className="mt-1 text-lg font-black">{activity.title}</h2>
+            <h2 id="nekbaar-guided-activity-title" className="mt-1 break-words text-lg font-black leading-snug">{activity.title.slice(0, 160)}</h2>
           </div>
-          <button type="button" onClick={() => setSoundEnabled((value) => !value)} aria-pressed={soundEnabled} aria-label={isEn ? 'Toggle sound effects' : 'تشغيل أو إيقاف صوت التفاعل'} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition ${soundEnabled ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-white'}`}><span aria-hidden="true">{soundEnabled ? '🔊' : '🔈'}</span></button>
-          <button type="button" onClick={onClose} aria-label={isEn ? 'Close activity' : 'إغلاق النشاط'} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-700 transition hover:rotate-90 dark:bg-white/10 dark:text-white"><X size={19} /></button>
+          <button type="button" onClick={() => { if (soundEnabled) { setSoundEnabled(false); setSoundUnavailable(false); } else { const heard = playCue(true); setSoundEnabled(heard); setSoundUnavailable(!heard); } }} aria-pressed={soundEnabled} aria-label={isEn ? 'Toggle sound effects' : 'تشغيل أو إيقاف صوت التفاعل'} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${soundEnabled ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-white'}`}><span aria-hidden="true">{soundEnabled ? '🔊' : '🔈'}</span></button>
+          <button type="button" onClick={onClose} aria-label={isEn ? 'Close activity' : 'إغلاق النشاط'} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-700 transition motion-safe:hover:rotate-90 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:bg-white/10 dark:text-white"><X size={19} /></button>
         </div>
+        {soundUnavailable && !saved && (
+          <p role="status" className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {isEn ? 'Sound is not available on this device right now — the activity works without it.' : 'الصوت مش متاح على الجهاز ده دلوقتي، والنشاط شغال من غيره عادي.'}
+          </p>
+        )}
         {saved ? (
           <div className="space-y-4 py-8 text-center">
             <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"><CheckCircle2 size={42} /></div>
             <h3 className="text-xl font-black">{isEn ? 'A real moment, saved!' : 'لحظة حلوة اتحفظت!'}</h3>
             <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">{isEn ? 'This shared activity is now part of your child’s timeline.' : 'حفظنا التجربة دي في ملف طفلك، وتقدروا ترجعولها وقت ما تحبوا.'}</p>
-            <button type="button" onClick={onClose} className="min-h-12 w-full rounded-2xl bg-teal-600 px-4 py-3 text-sm font-black text-white">{isEn ? 'Back to our day' : 'نرجع ليومنا'}</button>
+            <button type="button" onClick={onClose} className="min-h-12 w-full rounded-2xl bg-teal-600 px-4 py-3 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2">{isEn ? 'Back to our day' : 'نرجع ليومنا'}</button>
           </div>
         ) : (
           <>
@@ -285,12 +375,11 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
               <div className="flex flex-wrap gap-2">{plan.materials.map((item) => <span key={item} className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold dark:bg-white/10">{item}</span>)}</div>
             </div>
             <div className="mb-3 flex items-center justify-between"><span className="text-xs font-black">{isEn ? 'Do it together, step by step' : 'يلا نعملها خطوة خطوة'}</span><span className="text-[11px] font-black text-teal-700 dark:text-teal-300">{step + 1}/{plan.steps.length}</span></div>
-            <div className="mb-4 flex gap-1.5">{plan.steps.map((item, index) => <div key={item.title} className={`h-1.5 flex-1 rounded-full transition-colors ${index <= step ? 'bg-teal-500' : 'bg-slate-200 dark:bg-white/10'}`} />)}</div>
+            <div className="mb-4 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={plan.steps.length} aria-valuenow={step + 1} aria-label={isEn ? `Step ${step + 1} of ${plan.steps.length}` : `الخطوة ${step + 1} من ${plan.steps.length}`}>{plan.steps.map((item, index) => <div key={item.title} className={`h-1.5 flex-1 rounded-full transition-colors ${index <= step ? 'bg-teal-500' : 'bg-slate-200 dark:bg-white/10'}`} />)}</div>
             <div className="min-h-[170px] rounded-[1.5rem] bg-gradient-to-br from-[#0D4850] to-[#174A69] p-5 text-white shadow-lg">
               <span className="text-3xl">{['🤝', '🌱', '✨'][step]}</span>
               <h3 className="mt-3 text-xl font-black">{plan.steps[step].title}</h3>
               <p className="mt-2 text-sm leading-7 text-white/85">{plan.steps[step].prompt}</p>
-              <p className="mt-3 text-[12px] font-bold text-teal-100">{ageGuidance}</p>
             </div>
             {step === 1 && (
               <section className="mt-3 rounded-2xl border border-teal-200 bg-teal-50/80 p-3 dark:border-teal-300/15 dark:bg-teal-400/10" aria-label={isEn ? 'Choose a mini game' : 'اختاروا تحديًا صغيرًا'}>
@@ -340,9 +429,10 @@ export const ParentChildActivityGuide: React.FC<ParentChildActivityGuideProps> =
               </label>
             )}
             <div className="mt-4 flex gap-2">
-              <button type="button" aria-label={isEn ? 'Previous step' : 'الخطوة اللي فاتت'} disabled={step === 0} onClick={() => setStep((value) => Math.max(0, value - 1))} className="grid min-h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 disabled:opacity-30 dark:border-white/10">{isEn ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}</button>
-              {step < plan.steps.length - 1 ? <button type="button" onClick={() => { setStep((value) => Math.min(plan.steps.length - 1, value + 1)); playCue(); }} className="min-h-12 flex-1 rounded-xl bg-teal-600 px-4 py-3 text-sm font-black text-white transition hover:bg-teal-500">{isEn ? 'Next step →' : 'خلصنا الخطوة.. نكمل ←'}</button> : <button type="button" disabled={saving} onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white transition hover:bg-emerald-500 disabled:opacity-60">{saving ? (isEn ? 'Saving…' : 'جارٍ حفظ اللحظة…') : (isEn ? 'We did it — save our moment ✓' : 'خلصنا.. سجّلوا اللحظة دي ✓')}</button>}
+              <button type="button" aria-label={isEn ? 'Previous step' : 'الخطوة اللي فاتت'} aria-disabled={step === 0} onClick={() => { if (step > 0) setStep((value) => Math.max(0, value - 1)); }} className="grid min-h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 aria-disabled:opacity-30 aria-disabled:cursor-default dark:border-white/10">{isEn ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}</button>
+              {step < plan.steps.length - 1 ? <button type="button" onClick={() => { setStep((value) => Math.min(plan.steps.length - 1, value + 1)); playCue(); }} className="min-h-12 flex-1 rounded-xl bg-teal-600 px-4 py-3 text-sm font-black text-white transition hover:bg-teal-500">{isEn ? 'Next step →' : 'خلصنا الخطوة.. نكمل ←'}</button> : <button type="button" aria-disabled={saving} aria-busy={saving} onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white transition hover:bg-emerald-500 aria-disabled:opacity-60 aria-disabled:cursor-default">{saving ? (isEn ? 'Saving…' : 'جارٍ حفظ اللحظة…') : (isEn ? 'We did it — save our moment ✓' : 'خلصنا.. سجّلوا اللحظة دي ✓')}</button>}
             </div>
+            {saveFailed && <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-center text-xs font-bold leading-6 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{isEn ? 'We could not save this moment yet. Your note is still here — please try again.' : 'لسه ما اتحفظتش اللحظة، وملاحظتكم موجودة هنا. جرّبوا مرة تانية.'}</p>}
             <p className="mt-3 text-center text-[12px] leading-5 text-slate-500 dark:text-slate-400">{plan.reflection}</p>
           </>
         )}

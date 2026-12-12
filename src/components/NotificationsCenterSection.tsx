@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   FamilySpaceState,
   LanguageCode,
@@ -8,7 +8,8 @@ import {
   locText,
 } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
-import { FriendlyEmptyState, MasterPatternCard, PrimaryCtaButton, SoftFilledIcon } from './DesignSystem';
+import { MasterPatternCard, PrimaryCtaButton, SoftFilledIcon } from './DesignSystem';
+import { NekbaarAgentAvatar, NekbaarAgentMoment, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 
 interface NotificationsCenterSectionProps {
   state: FamilySpaceState;
@@ -31,10 +32,21 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
   onShowToast,
 }) => {
   const isEn = language === 'en';
-  const [isDismissedAll, setIsDismissedAll] = useState(false);
+  // جمهور السطح: أهل فقط، ورسائل الدعم حساسة بطبيعتها —
+  // ما يتركبش في وضع طفل ولا تظهر في أسطحه.
   const activeParent = state.activeParentAccount;
+  const dismissScope = `${state.verifiedFamilyId ?? ''}:${state.parentAccounts[activeParent]?.remoteUserId ?? ''}:${activeParent}`;
+  const [dismissedScope, setDismissedScope] = useState<string | null>(null);
+  // إخفاء تذكيرات ولي أمر ما يسرّبش لولي الأمر التاني، ولا حتى لحظة.
+  const isDismissedAll = dismissedScope === dismissScope;
+  const setIsDismissedAll = (next: boolean) => setDismissedScope(next ? dismissScope : null);
   const parentProfile = state.parentAccounts[activeParent];
   const prefs = parentProfile.notificationPrefs;
+  // وقت محفوظ تالف ما يظهرش كأنه موعد حقيقي ولا يكسر حقل الوقت.
+  const safeTime = (value: unknown) => {
+    const text = String(value || '');
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? text : '';
+  };
   const rawNotifications = generateThreeDailyNotifications(state, activeParent);
   // Clearing routine alerts must never remove the parent's always-available wellbeing support messages.
   const notifications = isDismissedAll
@@ -43,10 +55,18 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
   const supportNotifications = notifications.filter((notification) => notification.slot === 'support');
   const routineNotifications = notifications.filter((notification) => notification.slot !== 'support');
   const unreadCount = notifications.filter((n) => !n.read).length;
+  // العدد اللي جنب «تنبيهات الأسرة» يخصها هي بس، مش رسائل الدعم اللي فوق.
+  const routineUnreadCount = routineNotifications.filter((n) => !n.read).length;
+  // الدور معروف من الحساب النشط (أم مرجانية/أب تيل)؛ من السياق بناخد إيقاف الحركة بس.
+  const { motionEnabled } = useNekbaarAgentProfile();
   const emptyNotifCopy = getEmptyStateCopy('notifications', language);
+  const familyAlertsHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 ${motionEnabled ? '' : 'nk-section-still'}`}>
+      {!motionEnabled && (
+        <style>{`.nk-section-still, .nk-section-still * { animation: none !important; transition: none !important; }`}</style>
+      )}
       {/* Top Active Parent Image Background Hero Card */}
       <div
         className="image-bg-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 space-y-2.5"
@@ -57,18 +77,14 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
             <span className="image-card-badge px-2.5 py-1 rounded-full text-[11px] font-extrabold leading-snug inline-flex items-center gap-1.5 text-center">
               <SoftFilledIcon id="notifications" size={16} />
               <span>
-                {isEn ? 'Family reminders & parent support' : 'تذكيرات الأسرة ودعم الأب والأم'} · {prefs.quietHoursStart}–{prefs.quietHoursEnd}
+                {isEn ? 'Family reminders & parent support' : 'تذكيرات الأسرة ودعم الأب والأم'} · {safeTime(prefs.quietHoursStart) || '—'}–{safeTime(prefs.quietHoursEnd) || '—'}
               </span>
-            </span>
-            <span className="image-card-badge px-2.5 py-1 rounded-full text-[11px] font-extrabold leading-snug inline-flex items-center gap-1 text-center">
-              <SoftFilledIcon id="family" size={14} />
-              <span>{isEn ? locText(parentProfile.fullName, language) : parentProfile.fullName}</span>
             </span>
           </div>
           <h2 className="section-heading-centered image-card-title text-base sm:text-xl">
             {isEn
-              ? `Today's Notifications — ${locText(parentProfile.fullName, language)}`
-              : `إشعارات اليوم — ${parentProfile.fullName}`}
+              ? `Today's Notifications — ${locText(parentProfile.fullName, language).slice(0, 60)}`
+              : `إشعارات اليوم — ${locText(parentProfile.fullName, language).slice(0, 60)}`}
           </h2>
         </div>
       </div>
@@ -79,15 +95,19 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
           className="rounded-[24px] border border-rose-200/80 dark:border-rose-900/50 bg-gradient-to-br from-rose-50/80 via-white to-teal-50/70 dark:from-[#241D28] dark:via-[#101D26] dark:to-[#142B2A] p-4 sm:p-5 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="flex items-start gap-2.5 min-w-0">
+              {/* الشخصية بتتبع الحساب النشط فعلًا: مرجانية للأم وتيل للأب. */}
+              <NekbaarAgentAvatar size={44} profile={activeParent} mood="welcome" />
+              <div className="min-w-0">
               <h3 id="parent-support-notifications-heading" className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
                 💚 {isEn ? 'A little support for you, Mom & Dad' : 'رسائل دعم لطيفة للأب والأم'}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">
                 {isEn
-                  ? 'These stay here even if daily reminders are cleared or paused.'
-                  : 'بتفضل ظاهرة هنا حتى لو مسحتوا التذكيرات اليومية أو وقفتوها.'}
+                  ? 'These stay here even if daily reminders are hidden or paused.'
+                  : 'بتفضل ظاهرة هنا حتى لو خفيتوا التذكيرات اليومية أو وقفتوها.'}
               </p>
+              </div>
             </div>
             <span className="rounded-full bg-rose-100 dark:bg-rose-950/60 px-3 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-200">
               {supportNotifications.length} {isEn ? 'messages' : 'رسائل'}
@@ -115,6 +135,7 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                 </p>
                 <button
                   type="button"
+                  aria-pressed={notif.read}
                   onClick={() => onToggleReadNotification(notif.id)}
                   className="min-h-11 w-full rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 text-xs font-bold text-rose-800 dark:text-rose-100 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors"
                 >
@@ -133,73 +154,70 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
         <div className="lg:col-span-2 rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-4 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--color-border)] dark:border-[#1E3646]">
             <div className="flex items-center gap-2">
-              <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
+              <h3 ref={familyAlertsHeadingRef} tabIndex={-1} className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 rounded-lg">
                 {isEn
                   ? `Family alerts (${routineNotifications.length})`
                   : `تنبيهات الأسرة (${routineNotifications.length})`}
               </h3>
               <span className="px-2 py-0.5 rounded-md bg-teal-500/10 text-[11px] font-extrabold text-[#0f766e] dark:text-[#2DD4BF]">
-                {isEn ? `Unread: ${unreadCount}` : `غير مقروءة: ${unreadCount}`}
+                {isEn ? `Unread: ${routineUnreadCount}` : `غير مقروءة: ${routineUnreadCount}`}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 id="toggle-empty-notifications-btn"
                 type="button"
+                aria-pressed={isDismissedAll}
                 onClick={() => {
                   const next = !isDismissedAll;
                   setIsDismissedAll(next);
-                  if (next) {
-                    onMarkAllRead();
-                  }
+                  // الإخفاء عرض بس: ما نعلّمش الكل كمقروء، عشان رسائل
+                  // الدعم اللي بتفضل ظاهرة ما تتأثرش بزرار التذكيرات.
                   onShowToast?.(
                     next
                       ? isEn
-                        ? 'Notifications cleared & marked as read'
-                        : 'تم مسح قائمة الإشعارات وتحديدها كمقروءة'
+                        ? 'Daily reminders hidden here'
+                        : 'اتخفت التذكيرات اليومية هنا'
                       : isEn
-                      ? 'Notifications restored'
-                      : 'تمت استعادة الإشعارات اليومية بنجاح'
+                      ? 'Daily reminders shown again'
+                      : 'رجعت التذكيرات اليومية تظهر'
                   );
                 }}
                 className="min-h-11 px-3 py-1 rounded-lg text-[11px] font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[var(--color-accent)] transition-colors cursor-pointer"
               >
                 {isDismissedAll
                   ? isEn
-                    ? '🔄 Restore Alerts'
-                    : '🔄 استعادة الإشعارات'
+                    ? '🔄 Show daily reminders'
+                    : '🔄 إظهار التذكيرات اليومية'
                   : isEn
-                  ? '🗑️ Clear List'
-                  : '🗑️ مسح الإشعارات'}
+                  ? '🙈 Hide daily reminders'
+                  : '🙈 إخفاء التذكيرات اليومية'}
               </button>
               {notifications.length > 0 && unreadCount > 0 && (
                 <PrimaryCtaButton
                   variant="orange"
                   size="sm"
-                  onClick={onMarkAllRead}
+                  onClick={() => { onMarkAllRead(); window.requestAnimationFrame(() => familyAlertsHeadingRef.current?.focus({ preventScroll: true })); }}
                 >
-                  ✓ {isEn ? 'Mark All as Read' : 'تحديد الكل كمقروء'}
+                  ✓ {isEn ? 'Mark all today as read' : 'تحديد إشعارات اليوم كلها كمقروءة'}
                 </PrimaryCtaButton>
               )}
             </div>
           </div>
 
-          {routineNotifications.length === 0 ? (
-            <FriendlyEmptyState
-              id="empty-notifications-state"
-              iconId="notifications"
-              tone="amber"
-              title={emptyNotifCopy.title}
-              subtitle={emptyNotifCopy.subtitle}
-              actionLabel={emptyNotifCopy.actionLabel}
-              onAction={() => {
-                setIsDismissedAll(false);
-                onShowToast?.(
-                  isEn
-                    ? 'Daily notifications restored'
-                    : 'تمت استعادة الإشعارات اليومية بنجاح'
-                );
-              }}
+          {routineNotifications.length === 0 && supportNotifications.length > 0 ? (
+            // شخصية الدعم ظاهرة فوق أصلًا: الفراغ هنا نص هادي، مش حضور تاني.
+            <div className="rounded-2xl border border-[var(--color-border)] p-4 text-center space-y-2">
+              <p className="text-xs font-extrabold text-[var(--color-text)]">{emptyNotifCopy.title}</p>
+              <p className="text-[12px] leading-relaxed text-[var(--color-muted)]">{emptyNotifCopy.subtitle}</p>
+            </div>
+          ) : routineNotifications.length === 0 ? (
+            <NekbaarAgentMoment
+              kind="empty"
+              profile={activeParent}
+              language={isEn ? 'en' : 'ar'}
+              message={emptyNotifCopy.title}
+              detail={emptyNotifCopy.subtitle}
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -244,14 +262,10 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
                         {isEn ? notif.bodyEn : notif.bodyAr}
                       </p>
                     }
-                    footerLeft={
-                      <span className="text-[11px] font-extrabold text-[var(--color-muted)] dark:text-[#A5F3FC]">
-                        {isEn ? parentProfile.fullName : parentProfile.fullName}
-                      </span>
-                    }
                     footerRight={
                       <button
                         type="button"
+                        aria-pressed={notif.read}
                         onClick={() => onToggleReadNotification(notif.id)}
                         className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] hover:border-[var(--color-accent)] transition-colors cursor-pointer"
                       >
@@ -276,6 +290,11 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
           <h3 className="text-base font-extrabold text-[var(--color-text)]">
             ⚙️ {isEn ? 'Notification Schedule' : 'مواعيد الإشعارات وساعات الهدوء'}
           </h3>
+          <p className="text-[12px] leading-relaxed text-[var(--color-muted)]">
+            {isEn
+              ? 'These times are for reminders inside Nekbaar — they are not phone notifications outside the app.'
+              : 'المواعيد دي لظهور التذكيرات جوه نكبر، ومش إشعارات موبايل بره التطبيق.'}
+          </p>
 
           <label className="flex min-h-11 items-center gap-2.5 p-3 rounded-2xl bg-amber-50/70 dark:bg-[#142430] border border-amber-200/80 dark:border-[#1E3646] cursor-pointer">
             <input
@@ -290,7 +309,7 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
           </label>
 
           <div className="space-y-2.5 pt-1">
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <label className="flex min-h-11 items-center gap-2 font-extrabold text-[var(--color-text)]">
                 <input
                   type="checkbox"
@@ -306,16 +325,16 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
               <input
                 type="time"
                 aria-label={isEn ? 'Morning notification time' : 'وقت إشعار الصباح'}
-                value={prefs.morningTime}
+                value={safeTime(prefs.morningTime)}
                 disabled={!prefs.enabled || !prefs.morningEnabled}
                 onChange={(e) =>
-                  onUpdateNotificationPrefs(activeParent, { morningTime: e.target.value })
+                  e.target.value && onUpdateNotificationPrefs(activeParent, { morningTime: e.target.value })
                 }
-                className="min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
+                className="min-h-11 min-w-0 max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <label className="flex min-h-11 items-center gap-2 font-extrabold text-[var(--color-text)]">
                 <input
                   type="checkbox"
@@ -331,16 +350,16 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
               <input
                 type="time"
                 aria-label={isEn ? 'Midday notification time' : 'وقت إشعار الظهيرة'}
-                value={prefs.middayTime}
+                value={safeTime(prefs.middayTime)}
                 disabled={!prefs.enabled || !prefs.middayEnabled}
                 onChange={(e) =>
-                  onUpdateNotificationPrefs(activeParent, { middayTime: e.target.value })
+                  e.target.value && onUpdateNotificationPrefs(activeParent, { middayTime: e.target.value })
                 }
-                className="min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
+                className="min-h-11 min-w-0 max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <label className="flex min-h-11 items-center gap-2 font-extrabold text-[var(--color-text)]">
                 <input
                   type="checkbox"
@@ -356,12 +375,12 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
               <input
                 type="time"
                 aria-label={isEn ? 'Evening notification time' : 'وقت إشعار المساء'}
-                value={prefs.eveningTime}
+                value={safeTime(prefs.eveningTime)}
                 disabled={!prefs.enabled || !prefs.eveningEnabled}
                 onChange={(e) =>
-                  onUpdateNotificationPrefs(activeParent, { eveningTime: e.target.value })
+                  e.target.value && onUpdateNotificationPrefs(activeParent, { eveningTime: e.target.value })
                 }
-                className="min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
+                className="min-h-11 min-w-0 max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1 text-xs font-bold tabular-nums"
               />
             </div>
           </div>
@@ -370,33 +389,38 @@ export const NotificationsCenterSection: React.FC<NotificationsCenterSectionProp
             <div className="text-xs font-extrabold text-[var(--color-text)]">
               🌙 {isEn ? 'Quiet Hours' : 'ساعات الهدوء ليلاً'}
             </div>
+            <p className="text-[12px] leading-relaxed text-[var(--color-muted)]">
+              {isEn
+                ? 'Quiet hours are saved as your preference. Reminders still appear here when you open Nekbaar — nothing is sent to your phone.'
+                : 'ساعات الهدوء بتتحفظ كتفضيل ليكم، والتذكيرات بتفضل باينة هنا لما تفتحوا نكبر — ومفيش حاجة بتتبعت للموبايل.'}
+            </p>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="quiet-hours-start" className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
                   {isEn ? 'From' : 'من'}
                 </label>
                 <input
                   id="quiet-hours-start"
                   type="time"
-                  value={prefs.quietHoursStart}
+                  value={safeTime(prefs.quietHoursStart)}
                   onChange={(e) =>
-                    onUpdateNotificationPrefs(activeParent, { quietHoursStart: e.target.value })
+                    e.target.value && onUpdateNotificationPrefs(activeParent, { quietHoursStart: e.target.value })
                   }
-                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="quiet-hours-end" className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
                   {isEn ? 'Until' : 'حتى'}
                 </label>
                 <input
                   id="quiet-hours-end"
                   type="time"
-                  value={prefs.quietHoursEnd}
+                  value={safeTime(prefs.quietHoursEnd)}
                   onChange={(e) =>
-                    onUpdateNotificationPrefs(activeParent, { quietHoursEnd: e.target.value })
+                    e.target.value && onUpdateNotificationPrefs(activeParent, { quietHoursEnd: e.target.value })
                   }
-                  className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-2.5 py-1.5 text-xs font-bold tabular-nums"
                 />
               </div>
             </div>

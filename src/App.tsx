@@ -92,6 +92,7 @@ import { useMasterController } from './services/MasterAppController';
 import { getLocalizedDocumentTitle, locText } from './utils/familyFormatters';
 import { FamilyAppProvider, PageId } from './context/FamilyAppContext';
 import { HomeDashboardSection } from './features/HomeDashboardSection';
+import { nourDateKeyForTimeZoneDisplay } from './features/NourDailyDelight';
 import type { AiModelId } from './components/AiAssistantSection';
 import { OnboardingFlowModal } from './components/OnboardingFlowModal';
 import {
@@ -104,7 +105,11 @@ import {
   ThreeDIcon,
   ThreeDIconId,
 } from './components/ThreeDVisuals';
-import { NekbaarAgentAvatar } from './components/NekbaarAgentAvatar';
+import {
+  NekbaarAgentAvatar,
+  NekbaarAgentProfileProvider,
+  readNekbaarMotionEnabled,
+} from './components/NekbaarAgentAvatar';
 import {
   FullScreenNavigationLoader,
   GlobalToastSnackbar,
@@ -134,12 +139,92 @@ const NotificationsCenterSection = React.lazy(() => import('./components/Notific
 const LegalAndContactSection = React.lazy(() => import('./components/LegalAndContactSection').then((module) => ({ default: module.LegalAndContactSection })));
 const FamilyAppModals = React.lazy(() => import('./components/modals/FamilyAppModals').then((module) => ({ default: module.FamilyAppModals })));
 
+// حجم الخط المحفوظ يتطبق مع تحميل الوحدة، قبل أول رسم للتطبيق —
+// فمفيش وميض بخط افتراضي ولا انتظار لزيارة البروفايل. قيمة غير
+// معروفة أو تخزين مقفول يسيب الافتراضي زي ما هو من غير كسر.
+try {
+  const savedFontScale = window.localStorage.getItem('nekbaar-font-scale-v1');
+  document.documentElement.dataset.fontScale =
+    savedFontScale === 'compact' || savedFontScale === 'large' ? savedFontScale : 'standard';
+} catch {
+  // Keep the default size when storage is unavailable.
+}
+
 const PREVIEW_ACCESS_BYPASS = false; // Production and shared-preview builds must use the real authentication flow.
+
+// رسائل هادية ثابتة للمستخدم — أخطاء الخدمات الخام (إنجليزية/تقنية/فيها
+// تفاصيل داخلية) ما بتتعرضش أبدًا في توست أو بانر؛ بنقول اللي حصل بلطف
+// وإيه اللي محفوظ وإيه الخطوة الجاية بس.
+const GENTLE_CLOUD_LOAD_AR = 'الاتصال مش متاح دلوقتي، فشغالين بالنسخة المحفوظة على الجهاز. هنحاول تاني لما الاتصال يرجع 💛';
+const GENTLE_CLOUD_LOAD_EN = 'Connection is unavailable right now, so we are using the copy saved on this device. We will retry when it returns 💛';
+const GENTLE_LOCATION_SAVE_AR = 'اتحدّث موقعك على الجهاز، بس المزامنة ما كملتش دلوقتي. هنحاول تاني بهدوء.';
+const GENTLE_LOCATION_SAVE_EN = 'Your location is updated on this device, but sync did not finish yet. We will retry calmly.';
+const GENTLE_LIFE_RECORD_AR = 'اتحفظ التحديث في يومكم، بس ما اتسجلش في حكاية الطفل دلوقتي. هنحاول تاني لما الاتصال يستقر.';
+const GENTLE_LIFE_RECORD_EN = 'Saved in your day, but it could not be added to your child’s story yet. We will retry when the connection settles.';
 
 export default function App() {
   const [state, setState] = useState<FamilySpaceState>(() => createEmptyFamilySpaceState());
   const stateRef = React.useRef(state);
   const savingRoutineTaskIdsRef = React.useRef(new Set<number>());
+  // تسلسلات ضد السباقات: كل عملية حفظ/تحميل ليها رقم، ونتيجة قديمة
+  // وصلت متأخر ما بتكتبش فوق أحدث منها ولا بتلغي رسالتها.
+  const hydrationSeqRef = React.useRef(0);
+  const cloudSyncSeqRef = React.useRef(0);
+  const realtimeSeqRef = React.useRef(0);
+  const locationSeqRef = React.useRef(0);
+  const childPhotoSeqRef = React.useRef(0);
+  const importSeqRef = React.useRef(0);
+  // جيل الجلسة: بيزيد مع كل خروج/دخول/تبديل حساب، فأي قراءة ملف أو
+  // تحقق بدأ في جلسة قديمة ما يطبّقش نتيجته على حساب تاني أبدًا.
+  const sessionGenerationRef = React.useRef(0);
+  const importReaderRef = React.useRef<FileReader | null>(null);
+  const settingsPhoneBusyRef = React.useRef(false);
+  const localSaveWarnedRef = React.useRef(false);
+  const childCloudChainRef = React.useRef(new Map<number, Promise<unknown>>());
+  // مزامنة الأسرة كلها في طابور واحد: لقطة قديمة ما تخلصش بعد الأحدث
+  // فترجّع السحابة لورا، ولقطة جلسة خلصت ما بتترفعش أصلًا لو لسه في الطابور.
+  const cloudSyncChainRef = React.useRef<Promise<unknown>>(Promise.resolve());
+  const quickWishLockRef = React.useRef(new Map<string, number>());
+  const wishSaveBusyRef = React.useRef(false);
+  // معرّفات محلية متزايدة: خطة كاملة بتتضاف في نفس المللي ثانية،
+  // وDate.now()+عشوائي صغير كان ممكن يصادم معرّفين في نفس الدفعة.
+  const localIdSeqRef = React.useRef(0);
+  const nextLocalId = React.useCallback((): number => {
+    const candidate = Date.now() * 1000;
+    localIdSeqRef.current = Math.max(candidate, localIdSeqRef.current + 1);
+    return localIdSeqRef.current;
+  }, []);
+  const activeFamilyScopeRef = React.useRef<string | null>(null);
+  const invalidatePendingAsync = React.useCallback(() => {
+    sessionGenerationRef.current += 1;
+    // قراءة الاستيراد الشغالة بتتلغي فعلًا، مش بس نتيجتها بتتتجاهل.
+    if (importReaderRef.current) {
+      try { importReaderRef.current.abort(); } catch { /* القراءة خلصت خلاص */ }
+      importReaderRef.current = null;
+    }
+    hydrationSeqRef.current += 1;
+    cloudSyncSeqRef.current += 1;
+    realtimeSeqRef.current += 1;
+    locationSeqRef.current += 1;
+    childPhotoSeqRef.current += 1;
+    importSeqRef.current += 1;
+  }, []);
+  // حفظ الطفل سحابيًا بالتسلسل لكل طفل: تعديل سريع ورا تعديل (أو حذف)
+  // ما يوصلش للسحابة بترتيب معكوس فيرجّع قيمة قديمة.
+  const enqueueChildCloudSave = React.useCallback(
+    <T,>(kidId: number, job: () => Promise<T>): Promise<T> => {
+      const previous = childCloudChainRef.current.get(kidId) ?? Promise.resolve();
+      const run = previous.catch(() => undefined).then(job);
+      childCloudChainRef.current.set(kidId, run);
+      void run.catch(() => undefined).finally(() => {
+        if (childCloudChainRef.current.get(kidId) === run) {
+          childCloudChainRef.current.delete(kidId);
+        }
+      });
+      return run;
+    },
+    []
+  );
   stateRef.current = state;
   const activeParentProfile = state.parentAccounts[state.activeParentAccount];
   const activeParentCountry = activeParentProfile?.country || state.country;
@@ -152,8 +237,11 @@ export default function App() {
     city: activeParentCity,
     currency: activeParentCurrency,
   };
-  const skipNextCloudSyncRef = React.useRef(false);
+  // التخطي مربوط بلقطة التحميل/المزامنة نفسها، مش علم عام: تغيير محلي
+  // تاني ما يستهلكش التخطي ويضيع من غير ما يتزامن.
+  const skipNextCloudSyncRef = React.useRef<FamilySpaceState | null>(null);
   const [activeFamilyStorageScope, setActiveFamilyStorageScope] = useState<string | null>(null);
+  activeFamilyScopeRef.current = activeFamilyStorageScope;
   const [hydratedFamilyStorageScope, setHydratedFamilyStorageScope] = useState<string | null>(null);
   const [activePage, setActivePage] = useState<PageId>('home');
   const [isTabLoading, setIsTabLoading] = useState<boolean>(false);
@@ -167,6 +255,7 @@ export default function App() {
   }>({ visible: false, fadingOut: false, targetPage: 'home' });
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastSeq, setToastSeq] = useState(0);
   const [showInnerSettings, setShowInnerSettings] = useState<boolean>(false);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [geoStatus, setGeoStatus] = useState<'idle' | 'locating' | 'active'>('idle');
@@ -215,6 +304,7 @@ export default function App() {
 
   useEffect(() => {
     if (!splashScreen.visible) return;
+    if (splashFadeTimerRef.current) window.clearTimeout(splashFadeTimerRef.current);
     splashFadeTimerRef.current = window.setTimeout(() => {
       handleDismissSplashScreen();
     }, 9000);
@@ -238,9 +328,13 @@ export default function App() {
     return () => window.clearTimeout(tId);
   }, [festivalCelebration]);
 
+  const isScrolledRef = React.useRef(false);
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
+      const nextIsScrolled = window.scrollY > 10;
+      if (isScrolledRef.current === nextIsScrolled) return;
+      isScrolledRef.current = nextIsScrolled;
+      setIsScrolled(nextIsScrolled);
     };
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -278,21 +372,25 @@ export default function App() {
     dateLocalISO(new Date())
   );
 
+  const liveClockMinutesRef = React.useRef(liveClockMinutes);
+  const currentLocalDateISORef = React.useRef(currentLocalDateISO);
   useEffect(() => {
     const interval = setInterval(() => {
       const now = new Date();
-      setLiveClockMinutes(now.getHours() * 60 + now.getMinutes());
+      const nextMinutes = now.getHours() * 60 + now.getMinutes();
+      if (nextMinutes !== liveClockMinutesRef.current) {
+        liveClockMinutesRef.current = nextMinutes;
+        setLiveClockMinutes(nextMinutes);
+      }
       const nextDateISO = dateLocalISO(now);
-      setCurrentLocalDateISO((prevDateISO) => {
-        if (prevDateISO !== nextDateISO) {
-          setState((prevState) => ({
-            ...prevState,
-            tasks: refreshTasksForCurrentDate(prevState.tasks, nextDateISO),
-          }));
-          return nextDateISO;
-        }
-        return prevDateISO;
-      });
+      if (nextDateISO !== currentLocalDateISORef.current) {
+        currentLocalDateISORef.current = nextDateISO;
+        setCurrentLocalDateISO(nextDateISO);
+        setState((prevState) => ({
+          ...prevState,
+          tasks: refreshTasksForCurrentDate(prevState.tasks, nextDateISO),
+        }));
+      }
     }, 30000);
     return () => clearInterval(interval);
   }, []);
@@ -379,9 +477,64 @@ export default function App() {
   const clearPendingServiceBooking = React.useCallback(() => setPendingServiceBooking(null), []);
   const [confirmResetModal, setConfirmResetModal] = useState<boolean>(false);
 
-  const showToast = (msg: string) => {
+  // قفل كل واجهات الجلسة العابرة عند الخروج/تبديل الحساب: مخطط أو
+  // مودال أمنية من أسرة قديمة ما يفضلش مفتوح فوق بوابة الدخول.
+  const closeTransientSessionUi = React.useCallback(() => {
+    setSmartPlannerModalOpen(false);
+    setChildModalOpen(false);
+    setEditingChild(null);
+    setChildPhotoDraft(undefined);
+    setConfirmDeleteChildId(null);
+    setTaskModalOpen(false);
+    setEditingTask(null);
+    setEventModalOpen(false);
+    setEditingEvent(null);
+    setWishModalOpen(false);
+    setEditingWish(null);
+    setPersonModalOpen(false);
+    setPermModalMember(null);
+    setRoleModalOpen(false);
+    setActiveMediaModal(null);
+    setActiveCommercialModal(null);
+    setSelectedModalVariant('');
+    setPendingServiceBooking(null);
+    setConfirmResetModal(false);
+    setWishKidTab('all');
+    setRoutineKidFilter('all');
+    setAiInitialModelId('consultant');
+    setAiInitialHistoryOpen(false);
+    setSettingsOtpStep(false);
+    setSettingsOtpCode('');
+    setFestivalCelebration(null);
+    quickWishLockRef.current.clear();
+  }, []);
+
+  const recognizedProfileRef = React.useRef<UserSessionProfile | null>(null);
+  recognizedProfileRef.current = recognizedProfile;
+  const onboardingModalOpenRef = React.useRef(onboardingModalOpen);
+  onboardingModalOpenRef.current = onboardingModalOpen;
+  const pendingAuthUserMismatchRef = React.useRef<string | null>(null);
+
+  // خروج/تبديل حساب من تبويب تاني: نفس قفل الجلسة في كل المسارات،
+  // فبيانات الأسرة القديمة ما تفضلش ظاهرة ولا قابلة للمزامنة.
+  const clearRecognizedSession = React.useCallback(() => {
+    pendingAuthUserMismatchRef.current = null;
+    invalidatePendingAsync();
+    closeTransientSessionUi();
+    setRecognizedProfile(null);
+    setActiveFamilyStorageScope(null);
+    setHydratedFamilyStorageScope(null);
+    setState(createEmptyFamilySpaceState());
+    setOnboardingModalOpen(true);
+    setActivePage('home');
+  }, [invalidatePendingAsync, closeTransientSessionUi]);
+
+  // مرجع ثابت: بيعدي لأقسام memo فما يعيدش رسمها مع كل رسم للأب.
+  const showToast = React.useCallback((msg: string) => {
     setToastMsg(msg);
-  };
+    // نفس الرسالة مرتين ورا بعض لازم تاخد وقتها كامل من جديد.
+    setToastSeq((seq) => seq + 1);
+  }, []);
 
   const handlePersonalLocationSaved = React.useCallback((country: CountryCode, city: string) => {
     setState((prev) => ({
@@ -400,6 +553,8 @@ export default function App() {
 
   const handleEnterPreviewMode = () => {
     // Bundled sample data only: no verified family scope, cloud hydration, or family storage writes.
+    invalidatePendingAsync();
+    closeTransientSessionUi();
     previewModeRef.current = true;
     setIsPreviewMode(true);
     setActiveFamilyStorageScope(null);
@@ -415,9 +570,11 @@ export default function App() {
 
   useEffect(() => {
     if (!toastMsg) return;
-    const timer = setTimeout(() => setToastMsg(null), 2800);
+    // وقت قراءة على قد الرسالة، بهدوء ومن غير ما تختفي قبل ما تتقري.
+    const duration = Math.min(6500, Math.max(3400, 2600 + toastMsg.length * 45));
+    const timer = setTimeout(() => setToastMsg(null), duration);
     return () => clearTimeout(timer);
-  }, [toastMsg]);
+  }, [toastMsg, toastSeq]);
 
   // Sync theme, color mode (light/dark), direction, language, document title, and localStorage
   useEffect(() => {
@@ -429,7 +586,17 @@ export default function App() {
     document.documentElement.dir = state.language === 'en' ? 'ltr' : 'rtl';
     document.title = getLocalizedDocumentTitle(state.language);
     if (activeFamilyStorageScope && !saveFamilySpaceStateForFamily(state, activeFamilyStorageScope)) {
-      showToast('تعذر الحفظ في المتصفح. صدّر نسخة احتياطية من الإعدادات.');
+      // تنبيه واحد هادي لحد ما الحفظ يرجع ينجح — مش توست مع كل تغيير.
+      if (!localSaveWarnedRef.current) {
+        localSaveWarnedRef.current = true;
+        showToast(
+          state.language === 'en'
+            ? 'This browser could not save locally. Please export a backup from Settings when you can.'
+            : 'المتصفح ما قدرش يحفظ على الجهاز دلوقتي. صدّروا نسخة احتياطية من الإعدادات لما تقدروا.'
+        );
+      }
+    } else {
+      localSaveWarnedRef.current = false;
     }
   }, [state, activeFamilyStorageScope]);
 
@@ -440,31 +607,88 @@ export default function App() {
   const [supabaseStatus, setSupabaseStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [supabaseErrorMsg, setSupabaseErrorMsg] = useState<string | null>(null);
 
+  const enqueueCloudSync = React.useCallback(
+    (scope: string, snapshot: FamilySpaceState): Promise<boolean> => {
+      const generation = sessionGenerationRef.current;
+      const run = cloudSyncChainRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (
+            generation !== sessionGenerationRef.current ||
+            activeFamilyScopeRef.current !== scope ||
+            previewModeRef.current
+          ) {
+            return false;
+          }
+          return master.forceSyncNow(snapshot);
+        });
+      cloudSyncChainRef.current = run;
+      return run;
+    },
+    [master.forceSyncNow]
+  );
+
+  // مسار تحميل سحابي واحد (بداية + إعادة محاولة + رجوع الاتصال) برقم
+  // تسلسل: نتيجة قديمة ما بتكتبش فوق أحدث، ولو الأسرة/الجلسة اتغيرت
+  // أثناء التحميل النتيجة بتتساب. الرسالة المعروضة ثابتة ولطيفة دايمًا.
   const loadFromSupabase = React.useCallback(async () => {
-    if (!activeFamilyStorageScope) {
+    const scope = activeFamilyStorageScope;
+    if (!scope) {
       setHydratedFamilyStorageScope(null);
       setSupabaseStatus('ready');
       setSupabaseErrorMsg(null);
       return;
     }
+    const seq = ++hydrationSeqRef.current;
+    const isCurrent = () =>
+      seq === hydrationSeqRef.current && activeFamilyScopeRef.current === scope;
     setHydratedFamilyStorageScope(null);
     setSupabaseStatus('loading');
-    setSupabaseErrorMsg(null);
-    const { hydratedState, snapshot } = await master.controller.bootstrapWithAppState(state);
-    skipNextCloudSyncRef.current = true;
-    setState(hydratedState);
-    if (
-      snapshot.lifecycleState === 'Offline-Fallback' ||
-      hydratedState.verifiedFamilyId !== activeFamilyStorageScope
-    ) {
+    // الرسالة اللطيفة تفضل ظاهرة أثناء إعادة المحاولة عشان التركيز ما يضيعش
+    // والبانر ما يومضش؛ بتتشال بس لما التحميل ينجح فعلًا.
+    try {
+      let baseState = stateRef.current;
+      let { hydratedState, snapshot } =
+        await master.controller.bootstrapWithAppState(baseState);
+      if (!isCurrent()) return;
+      if (stateRef.current !== baseState) {
+        // تعديل محلي حصل أثناء التحميل: نعيد الدمج على الأحدث بدل ما
+        // نتيجة التحميل تمسحه بصمت.
+        baseState = stateRef.current;
+        ({ hydratedState, snapshot } =
+          await master.controller.bootstrapWithAppState(baseState));
+        if (!isCurrent()) return;
+        if (stateRef.current !== baseState) {
+          setSupabaseStatus('error');
+          setSupabaseErrorMsg(
+            stateRef.current.language === 'en' ? GENTLE_CLOUD_LOAD_EN : GENTLE_CLOUD_LOAD_AR
+          );
+          return;
+        }
+      }
+      skipNextCloudSyncRef.current = hydratedState;
+      setState(hydratedState);
+      if (
+        snapshot.lifecycleState === 'Offline-Fallback' ||
+        hydratedState.verifiedFamilyId !== scope
+      ) {
+        setSupabaseStatus('error');
+        setSupabaseErrorMsg(
+          stateRef.current.language === 'en' ? GENTLE_CLOUD_LOAD_EN : GENTLE_CLOUD_LOAD_AR
+        );
+      } else {
+        setHydratedFamilyStorageScope(scope);
+        setSupabaseStatus('ready');
+        setSupabaseErrorMsg(null);
+      }
+    } catch {
+      if (!isCurrent()) return;
       setSupabaseStatus('error');
-      setSupabaseErrorMsg(snapshot.retryTelemetry.lastError || 'تعذر تحميل بيانات الأسرة من السحابة.');
-    } else {
-      setHydratedFamilyStorageScope(activeFamilyStorageScope);
-      setSupabaseStatus('ready');
-      setSupabaseErrorMsg(null);
+      setSupabaseErrorMsg(
+        stateRef.current.language === 'en' ? GENTLE_CLOUD_LOAD_EN : GENTLE_CLOUD_LOAD_AR
+      );
     }
-  }, [master.controller, activeFamilyStorageScope, state]);
+  }, [master.controller, activeFamilyStorageScope]);
 
   // Hydrate cloud data only after verified family ownership is active.
   useEffect(() => {
@@ -473,33 +697,39 @@ export default function App() {
       setSupabaseErrorMsg(null);
       return;
     }
-    let isMounted = true;
-    setHydratedFamilyStorageScope(null);
-    setSupabaseStatus('loading');
-    master.controller.bootstrapWithAppState(state).then(({ hydratedState, snapshot }) => {
-      if (!isMounted) return;
-      skipNextCloudSyncRef.current = true;
-      setState(hydratedState);
-      if (
-        snapshot.lifecycleState === 'Offline-Fallback' ||
-        hydratedState.verifiedFamilyId !== activeFamilyStorageScope
-      ) {
-        setSupabaseStatus('error');
-        setSupabaseErrorMsg(snapshot.retryTelemetry.lastError || 'تعذر تحميل بيانات الأسرة من السحابة.');
-      } else {
-        setHydratedFamilyStorageScope(activeFamilyStorageScope);
-        setSupabaseStatus('ready');
-        setSupabaseErrorMsg(null);
-      }
-    }).catch((error: unknown) => {
-      if (!isMounted) return;
-      setSupabaseStatus('error');
-      setSupabaseErrorMsg(error instanceof Error ? error.message : 'تعذر تحميل بيانات الأسرة من السحابة.');
-    });
+    void loadFromSupabase();
     return () => {
-      isMounted = false;
+      // تغيير النطاق/فك الشاشة يلغي أي تحميل لسه شغال من المسار ده.
+      hydrationSeqRef.current += 1;
     };
-  }, [master.controller, activeFamilyStorageScope]);
+  }, [activeFamilyStorageScope, loadFromSupabase]);
+
+  // إعادة مزامنة هادية من البانر لما التحميل ناجح بس رفع تغييرات اتأخر —
+  // من غير إعادة تحميل تمسح تغييرات محلية لسه ما اترفعتش.
+  const retryCloudSyncCalmly = React.useCallback(async () => {
+    const scope = activeFamilyScopeRef.current;
+    if (!scope) return;
+    const seq = ++cloudSyncSeqRef.current;
+    const snapshot = stateRef.current;
+    try {
+      const synced = await enqueueCloudSync(scope, snapshot);
+      if (seq !== cloudSyncSeqRef.current || activeFamilyScopeRef.current !== scope) return;
+      setSupabaseErrorMsg(
+        synced
+          ? null
+          : snapshot.language === 'en'
+            ? 'Some changes could not sync yet. They stay saved on this device and will retry when the connection returns.'
+            : 'بعض التغييرات لسه ما اتزامنتش. هي محفوظة على الجهاز، وهنحاول تاني لما الاتصال يرجع.'
+      );
+    } catch {
+      if (seq !== cloudSyncSeqRef.current || activeFamilyScopeRef.current !== scope) return;
+      setSupabaseErrorMsg(
+        snapshot.language === 'en'
+          ? 'Some changes could not sync yet. They stay saved on this device and will retry when the connection returns.'
+          : 'بعض التغييرات لسه ما اتزامنتش. هي محفوظة على الجهاز، وهنحاول تاني لما الاتصال يرجع.'
+      );
+    }
+  }, [enqueueCloudSync]);
 
   // Smart Startup Profile Recognition — require a verified family UUID before loading private data.
   useEffect(() => {
@@ -509,10 +739,13 @@ export default function App() {
       return;
     }
     let active = true;
+    const generationAtDetect = sessionGenerationRef.current;
     OnboardingFlowController.detectInitialState().then(
       ({ step, profile, restoredChildren }) => {
-        if (!active || previewModeRef.current) return;
+        // دخول/معاينة/خروج حصل أثناء كشف البداية يغلب نتيجة الكشف القديمة.
+        if (!active || previewModeRef.current || generationAtDetect !== sessionGenerationRef.current) return;
         if (step === 'DASHBOARD' && profile && isValidUuid(profile.verifiedFamilyId)) {
+          invalidatePendingAsync();
           const familyState = loadFamilySpaceStateForFamily(profile.verifiedFamilyId);
           setActiveFamilyStorageScope(profile.verifiedFamilyId);
           setHydratedFamilyStorageScope(null);
@@ -582,6 +815,8 @@ export default function App() {
             kids: nextKids,
           });
         } else {
+          invalidatePendingAsync();
+          closeTransientSessionUi();
           setActiveFamilyStorageScope(null);
     setHydratedFamilyStorageScope(null);
           setRecognizedProfile(null);
@@ -594,21 +829,46 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [invalidatePendingAsync, closeTransientSessionUi]);
 
   // Keep the visible workspace synchronized with real Supabase Auth transitions.
   useEffect(() => {
-    return OnboardingFlowController.subscribeToAuthSessionChanges(({ event, authenticated }) => {
+    return OnboardingFlowController.subscribeToAuthSessionChanges(({ event, authenticated, userId }) => {
       if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !authenticated)) {
-        setRecognizedProfile(null);
-        setActiveFamilyStorageScope(null);
-    setHydratedFamilyStorageScope(null);
-        setState(createEmptyFamilySpaceState());
-        setOnboardingModalOpen(true);
-        setActivePage('home');
+        // أي حفظ/تحميل من الجلسة اللي خلصت ما يرجّعش بياناتها بعد الخروج.
+        if (!previewModeRef.current) clearRecognizedSession();
+        return;
+      }
+      const recognizedUserId = recognizedProfileRef.current?.userId;
+      if (
+        (event === 'SIGNED_IN' || event === 'USER_UPDATED') &&
+        authenticated &&
+        userId &&
+        recognizedUserId &&
+        recognizedUserId !== userId &&
+        !previewModeRef.current
+      ) {
+        // تبديل حساب من تبويب تاني. لو التسجيل مفتوح هنا، نستنى قفله:
+        // إكمال التسجيل هيظبط الحساب الجديد، ولو اتقفل من غير إكمال
+        // التأثير اللي تحت يقفل الجلسة القديمة فورًا.
+        if (onboardingModalOpenRef.current) {
+          pendingAuthUserMismatchRef.current = userId;
+        } else {
+          clearRecognizedSession();
+        }
       }
     });
-  }, []);
+  }, [clearRecognizedSession]);
+
+  useEffect(() => {
+    const pendingUserId = pendingAuthUserMismatchRef.current;
+    if (!pendingUserId || onboardingModalOpen) return;
+    if (recognizedProfile?.userId === pendingUserId) {
+      pendingAuthUserMismatchRef.current = null;
+      return;
+    }
+    if (recognizedProfile && !isPreviewMode) clearRecognizedSession();
+  }, [onboardingModalOpen, recognizedProfile, isPreviewMode, clearRecognizedSession]);
 
   // Persist shared and private workspace changes only after the verified cloud state is hydrated.
   useEffect(() => {
@@ -622,25 +882,40 @@ export default function App() {
     ) return;
 
     if (skipNextCloudSyncRef.current) {
-      skipNextCloudSyncRef.current = false;
-      return;
+      const skipSnapshot = skipNextCloudSyncRef.current;
+      skipNextCloudSyncRef.current = null;
+      // التخطي للقطة التحميل/المزامنة نفسها بس؛ أي حالة أحدث تتزامن عادي.
+      if (skipSnapshot === state) return;
     }
 
-    const syncTimer = window.setTimeout(() => {
-      void master.forceSyncNow(state).then((synced) => {
-        if (!synced) {
-          setSupabaseErrorMsg('تعذر مزامنة بعض التغييرات حالياً. ستظل محفوظة محلياً وتُعاد المحاولة عند الاتصال.');
-        } else {
-          setSupabaseErrorMsg(null);
-        }
-      });
-    }, 1200);
-
-    const retryWhenOnline = () => {
-      void master.forceSyncNow(stateRef.current).then((synced) => {
-        if (synced) setSupabaseErrorMsg(null);
-      });
+    const scope = activeFamilyStorageScope;
+    const runSync = (snapshot: FamilySpaceState) => {
+      const seq = ++cloudSyncSeqRef.current;
+      const isCurrent = () =>
+        seq === cloudSyncSeqRef.current && activeFamilyScopeRef.current === scope;
+      void enqueueCloudSync(scope, snapshot)
+        .then((synced) => {
+          if (!isCurrent()) return;
+          setSupabaseErrorMsg(
+            synced
+              ? null
+              : snapshot.language === 'en'
+                ? 'Some changes could not sync yet. They stay saved on this device and will retry when the connection returns.'
+                : 'بعض التغييرات لسه ما اتزامنتش. هي محفوظة على الجهاز، وهنحاول تاني لما الاتصال يرجع.'
+          );
+        })
+        .catch(() => {
+          if (!isCurrent()) return;
+          setSupabaseErrorMsg(
+            snapshot.language === 'en'
+              ? 'Some changes could not sync yet. They stay saved on this device and will retry when the connection returns.'
+              : 'بعض التغييرات لسه ما اتزامنتش. هي محفوظة على الجهاز، وهنحاول تاني لما الاتصال يرجع.'
+          );
+        });
     };
+    const syncTimer = window.setTimeout(() => runSync(state), 1200);
+
+    const retryWhenOnline = () => runSync(stateRef.current);
     window.addEventListener('online', retryWhenOnline);
 
     return () => {
@@ -648,7 +923,7 @@ export default function App() {
       window.removeEventListener('online', retryWhenOnline);
     };
   }, [
-    master.forceSyncNow,
+    enqueueCloudSync,
     activeFamilyStorageScope,
     hydratedFamilyStorageScope,
     supabaseStatus,
@@ -676,6 +951,7 @@ export default function App() {
     state.recentlyViewedProductIds,
     state.shippingAddress,
     state.orders,
+    state.serviceBookings,
     state.darkMode,
     state.communityState,
     state.chatState,
@@ -721,9 +997,20 @@ export default function App() {
           async (payload) => {
             const newRow = payload.new as Record<string, unknown> | null;
             if (!newRow || newRow.updated_by === context.userId) return;
-            const result = await fetchFamilySpaceFromSupabase(stateRef.current, client);
-            if (!active || result.error) return;
-            skipNextCloudSyncRef.current = true;
+            const seq = ++realtimeSeqRef.current;
+            let baseState = stateRef.current;
+            let result = await fetchFamilySpaceFromSupabase(baseState, client);
+            // تحديثان ورا بعض: الأحدث بس هو اللي يتعرض، والقديم المتأخر يعدّي.
+            if (!active || seq !== realtimeSeqRef.current || result.error) return;
+            if (stateRef.current !== baseState) {
+              // تعديل محلي أثناء الجلب ما يتمسحش: نعيد الجلب على الأحدث مرة.
+              baseState = stateRef.current;
+              result = await fetchFamilySpaceFromSupabase(baseState, client);
+              if (!active || seq !== realtimeSeqRef.current || result.error) return;
+              if (stateRef.current !== baseState) return;
+            }
+            if (activeFamilyScopeRef.current !== activeFamilyStorageScope) return;
+            skipNextCloudSyncRef.current = result.nextState;
             setState(result.nextState);
           }
         )
@@ -766,8 +1053,17 @@ export default function App() {
   // The shared Vercel review URL must expose clearly labelled sample store listings when the live catalog is empty.
   const isMarketplacePreview = isPreviewMode || (typeof window !== 'undefined' && window.location.hostname === 'apptestv3.vercel.app');
   const todayISO = currentLocalDateISO;
+  // عنوان «النهاردة» للعرض بس: منسّق التقويم بيعرض ظهر اليوم بتوقيت بلد
+  // الأسرة، فجهاز في منطقة بعيدة كان يزوّد/ينقّص يوم. بنعوّض المفتاح
+  // بمساعد نور قبل التنسيق، وتاريخ النهاردة نفسه ما بيتغيّرش.
   const todayFormatted = useMemo(
-    () => formatGregorianAndHijri(todayISO, state.country, state.language, state.calendarMode),
+    () =>
+      formatGregorianAndHijri(
+        nourDateKeyForTimeZoneDisplay(todayISO, getCountryTimezone(state.country)),
+        state.country,
+        state.language,
+        state.calendarMode
+      ),
     [todayISO, state.country, state.language, state.calendarMode]
   );
 
@@ -795,7 +1091,13 @@ export default function App() {
     [state.cart]
   );
 
-  const navigateTo = (page: PageId) => {
+  const navigateTo = React.useCallback((page: PageId, options?: { preserveAiIntent?: boolean }) => {
+    // دخول المساعد من التنقل العادي بداية هادية؛ قصد الدرج بس هو اللي
+    // يفتح على موضوع معين، وما يفضلش معلّق لزيارات بعد كده.
+    if (page === 'assistant' && page !== activePage && !options?.preserveAiIntent) {
+      setAiInitialModelId('consultant');
+      setAiInitialHistoryOpen(false);
+    }
     if (tabLoadingTimerRef.current) {
       window.clearTimeout(tabLoadingTimerRef.current);
       tabLoadingTimerRef.current = null;
@@ -837,8 +1139,57 @@ export default function App() {
     }
 
     setActivePage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+    const reduceMotion =
+      !readNekbaarMotionEnabled() ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (page !== activePage) {
+      // التنقل من درج/زرار رجوع بيفكّ العنصر المركّز مع الصفحة القديمة،
+      // فالتركيز كان بيضيع على body. لو ضاع فعلًا ومفيش مودال مفتوح
+      // بيحبس التركيز، يروح لمحتوى الصفحة الجديدة؛ زرار تنقل ثابت
+      // (الشريط السفلي) بيحتفظ بتركيزه زي ما هو.
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        const focusLost = !active || active === document.body || !active.isConnected;
+        if (!focusLost || document.querySelector('[aria-modal="true"]')) return;
+        document.getElementById('nekbaar-main-content')?.focus({ preventScroll: true });
+      });
+    }
+  }, [activePage]);
+
+  const handleOpenProfileDrawer = React.useCallback(() => setRoleModalOpen(true), []);
+
+  // خطوة المساعد: مرجع ثابت لقسم memo، ونفس حارس الطفل الموجود.
+  const handleAddAssistantRoutineTask = React.useCallback(
+    (taskName: string, timeStr: string, kidId: number | null) => {
+      if (kidId !== null && !stateRef.current.kids.some((kid) => kid.id === kidId)) {
+        return;
+      }
+      const taskId = nextLocalId();
+      setState((prev) => {
+        if (kidId !== null && !prev.kids.some((kid) => kid.id === kidId)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          tasks: [
+            {
+              id: taskId,
+              name: taskName,
+              kidId,
+              category: 'تربية ونمو',
+              time: timeStr,
+              owner: prev.role === 'dad' ? 'الأب' : 'الأم',
+              cadence: 'daily' as const,
+              done: false,
+            },
+            ...prev.tasks,
+          ],
+        };
+      });
+    },
+    [nextLocalId]
+  );
 
   // Instant Top Bar Language Toggle (Arabic RTL <-> English LTR)
   const handleToggleTopLanguage = () => {
@@ -883,6 +1234,25 @@ export default function App() {
     });
   };
 
+  // حفظ الموقع سحابيًا: أحدث اختيار بس هو اللي يكلّم المستخدم لو المزامنة
+  // اتأخرت، وبرسالة لطيفة ثابتة — مش خطأ الخدمة الخام.
+  const saveLocationCalmly = (
+    seq: number,
+    payload: Parameters<typeof saveMyParentLocation>[0]
+  ) => {
+    void saveMyParentLocation(payload)
+      .then((result) => {
+        if (result.error && seq === locationSeqRef.current) {
+          showToast(lang === 'en' ? GENTLE_LOCATION_SAVE_EN : GENTLE_LOCATION_SAVE_AR);
+        }
+      })
+      .catch(() => {
+        if (seq === locationSeqRef.current) {
+          showToast(lang === 'en' ? GENTLE_LOCATION_SAVE_EN : GENTLE_LOCATION_SAVE_AR);
+        }
+      });
+  };
+
   // Header and dashboard location controls update the active parent's private location,
   // never the shared family service-area fields.
   const handleSelectPreciseCity = (combinedValue: string) => {
@@ -901,6 +1271,8 @@ export default function App() {
     if (!cityObj) return;
 
     const nextCurrency = getSuggestedCurrencyForCountry(nextCountry);
+    // اختيار يدوي أحدث من أي تحديد موقع لسه شغال — المتأخر ما يرجّعش مدينة قديمة.
+    const seq = ++locationSeqRef.current;
     setState((prev) => ({
       ...prev,
       parentAccounts: {
@@ -917,13 +1289,11 @@ export default function App() {
     setUserCoords({ lat: cityObj.lat, lng: cityObj.lng });
     setGeoStatus('active');
     if (state.verifiedFamilyId) {
-      void saveMyParentLocation({
+      saveLocationCalmly(seq, {
         country: nextCountry,
         city: cityObj.id,
         currency: nextCurrency,
         timezone: getCountryTimezone(nextCountry),
-      }).then((result) => {
-        if (result.error) showToast(result.error);
       });
     }
     showToast(
@@ -935,11 +1305,18 @@ export default function App() {
 
   // Geolocation Permission Trigger ("Use my current location")
   const handleUseCurrentLocation = () => {
+    const seq = ++locationSeqRef.current;
     setGeoStatus('locating');
     const applyDetectedCoords = (lat: number, lng: number, fromGps: boolean) => {
-      const nearest = findNearestCityByCoords(lat, lng);
+      if (seq !== locationSeqRef.current) return;
+      // خصوصية: الإحداثيات الخام ما بتتحفظش أبدًا — بنقرّبها لمستوى مدينة
+      // (~11 كم) عشان نلاقي أقرب مدينة، واللي بيقعد في الحالة هو مركز
+      // المدينة بس، فالطقس/الخدمات القريبة تشتغل من غير موقع دقيق.
+      const coarseLat = Math.round(lat * 10) / 10;
+      const coarseLng = Math.round(lng * 10) / 10;
+      const nearest = findNearestCityByCoords(coarseLat, coarseLng);
       const nextCurrency = getSuggestedCurrencyForCountry(nearest.country);
-      setUserCoords({ lat, lng });
+      setUserCoords({ lat: nearest.city.lat, lng: nearest.city.lng });
       setGeoStatus('active');
       setState((prev) => ({
         ...prev,
@@ -954,13 +1331,11 @@ export default function App() {
         },
       }));
       if (state.verifiedFamilyId) {
-        void saveMyParentLocation({
+        saveLocationCalmly(seq, {
           country: nearest.country,
           city: nearest.city.id,
           currency: nextCurrency,
           timezone: getCountryTimezone(nearest.country),
-        }).then((result) => {
-          if (result.error) showToast(result.error);
         });
       }
       showToast(
@@ -997,6 +1372,7 @@ export default function App() {
 
   // Child CRUD handlers (with 3D Avatar Theme + Real Photo Upload Preservation)
   const openAddChild = () => {
+    childPhotoSeqRef.current += 1;
     setEditingChild(null);
     setChildPhotoDraft(undefined);
     setChildUse3DAvatarDraft(true);
@@ -1004,6 +1380,7 @@ export default function App() {
   };
 
   const openEditChild = (kid: ChildProfile) => {
+    childPhotoSeqRef.current += 1;
     setEditingChild(kid);
     setChildPhotoDraft(kid.photoDataUrl);
     setChildUse3DAvatarDraft(kid.photoDataUrl ? Boolean(kid.useIllustratedAvatar) : true);
@@ -1031,21 +1408,32 @@ export default function App() {
       e.target.value = '';
       return;
     }
+    const seq = ++childPhotoSeqRef.current;
     const reader = new FileReader();
     reader.onload = () => {
+      // صورة أحدث أو قفل/فتح مودال تاني يلغي نتيجة القراءة المتأخرة دي.
+      if (seq !== childPhotoSeqRef.current) return;
       if (typeof reader.result === 'string') {
         const validation = validateAndSanitizeImageDataUrl(reader.result);
         if (!validation.valid || !validation.sanitized) {
           showToast(
             lang === 'en'
-              ? validation.errorEn || 'Invalid image file'
-              : validation.errorAr || 'ملف الصورة غير صالح'
+              ? 'That photo could not be used safely. Please choose a JPG, PNG, or WebP photo.'
+              : 'الصورة دي ما نفعش نستخدمها بأمان. اختاروا صورة JPG أو PNG أو WebP.'
           );
           return;
         }
         setChildPhotoDraft(validation.sanitized);
         setChildUse3DAvatarDraft(false);
       }
+    };
+    reader.onerror = () => {
+      if (seq !== childPhotoSeqRef.current) return;
+      showToast(
+        lang === 'en'
+          ? 'That photo could not be read. Please try another one.'
+          : 'ما قدرناش نقرأ الصورة دي. جرّبوا صورة تانية.'
+      );
     };
     reader.readAsDataURL(file);
   };
@@ -1071,7 +1459,12 @@ export default function App() {
 
     const validation = validateChildInput({ name, birth, interests }, todayISO);
     if (!validation.valid) {
-      showToast(validation.error || 'بيانات غير صالحة');
+      wishSaveBusyRef.current = false;
+      showToast(
+        lang === 'en'
+          ? 'Please check the child details and try again.'
+          : validation.error || 'راجعوا بيانات الطفل وحاولوا تاني.'
+      );
       return;
     }
 
@@ -1144,8 +1537,10 @@ export default function App() {
       null;
 
     if (verifiedFamilyUuid) {
+      const generationAtSave = sessionGenerationRef.current;
+      const scopeAtSave = activeFamilyScopeRef.current;
       const existingKidObj = state.kids.find((k) => k.id === targetLocalId);
-      void saveOnboardingChildrenToSupabase({
+      void enqueueChildCloudSave(targetLocalId, () => saveOnboardingChildrenToSupabase({
         familyId: verifiedFamilyUuid,
         childrenList: [
           {
@@ -1162,7 +1557,14 @@ export default function App() {
             growthWeightKg: growthWeightKg ?? existingKidObj?.growthWeightKg,
           },
         ],
-      }).then((saveRes) => {
+      })).then((saveRes) => {
+        // خروج/تبديل أسرة أثناء الحفظ: الـremoteId ما يتلزقش على طفل
+        // بنفس الرقم المحلي في حساب تاني.
+        if (
+          generationAtSave !== sessionGenerationRef.current ||
+          scopeAtSave !== activeFamilyScopeRef.current ||
+          previewModeRef.current
+        ) return;
         if (saveRes.synced && saveRes.savedChildren[0]?.remote_id) {
           const assignedRemoteId = saveRes.savedChildren[0].remote_id;
           setState((prev) => ({
@@ -1217,7 +1619,7 @@ export default function App() {
       null;
 
     if (verifiedFamilyUuid && !isPreviewMode) {
-      void saveOnboardingChildrenToSupabase({
+      void enqueueChildCloudSave(targetKid.id, () => saveOnboardingChildrenToSupabase({
         familyId: verifiedFamilyUuid,
         childrenList: [
           {
@@ -1234,7 +1636,7 @@ export default function App() {
             growthWeightKg: targetKid.growthWeightKg,
           },
         ],
-      });
+      }));
     }
 
     const themeSpec = getChildVisualIdentitySpec(colorTheme);
@@ -1249,10 +1651,11 @@ export default function App() {
     if (confirmDeleteChildId === null) return;
     const targetChild = state.kids.find((k) => k.id === confirmDeleteChildId);
     if (targetChild && isValidUuid(targetChild.remoteId)) {
-      void deleteChildFromSupabase({
-        remoteId: targetChild.remoteId,
-        childName: targetChild.name,
-      });
+      const remoteId = targetChild.remoteId;
+      // الحذف يستنى أي حفظ شغال لنفس الطفل عشان الحفظ المتأخر ما يرجّعوش.
+      void enqueueChildCloudSave(targetChild.id, () =>
+        deleteChildFromSupabase({ remoteId, childName: targetChild.name })
+      );
     }
     setState((prev) => deleteChildCascade(prev, confirmDeleteChildId));
     setConfirmDeleteChildId(null);
@@ -1358,6 +1761,12 @@ export default function App() {
     );
 
     if (done && (alreadyCompletedOnTargetDate || savingRoutineTaskIdsRef.current.has(id))) return;
+    const generationAtToggle = sessionGenerationRef.current;
+    const scopeAtToggle = activeFamilyScopeRef.current;
+    const isSameToggleSession = () =>
+      generationAtToggle === sessionGenerationRef.current &&
+      scopeAtToggle === activeFamilyScopeRef.current &&
+      !previewModeRef.current;
     if (done) savingRoutineTaskIdsRef.current.add(id);
     try {
       setState((prev) => ({
@@ -1404,10 +1813,11 @@ export default function App() {
               scheduledTime: targetTask.time,
             },
           });
-          if (savedRecord.error) {
-            showToast(`تم تحديث الروتين، لكن تعذر حفظه في حكاية الطفل: ${savedRecord.error}`);
+          if (savedRecord.error && isSameToggleSession()) {
+            showToast(lang === 'en' ? GENTLE_LIFE_RECORD_EN : GENTLE_LIFE_RECORD_AR);
           }
         }
+        if (!isSameToggleSession()) return;
         setFestivalCelebration({
           id: Date.now(),
           titleAr: targetTask ? `برافو! اكتملت مهمة «${targetTask.name}» ✨` : 'برافو! اكتملت المهمة بنجاح ✨',
@@ -1523,6 +1933,12 @@ export default function App() {
   // Wishes CRUD
   const handleSaveWish = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // ضغطة/Enter مزدوجة قبل قفل المودال ما تعملش أمنيتين.
+    if (wishSaveBusyRef.current) return;
+    wishSaveBusyRef.current = true;
+    window.setTimeout(() => {
+      wishSaveBusyRef.current = false;
+    }, 600);
     const fd = new FormData(e.currentTarget);
     const name = sanitizeUserText(String(fd.get('name') || ''), 160);
     const price = Number(fd.get('price'));
@@ -1531,14 +1947,36 @@ export default function App() {
     const goalType = sanitizeUserText(String(fd.get('goalType') || 'هدية / أمنية'), 80);
     const emoji = sanitizeUserText(String(fd.get('emoji') || '🎁'), 16);
 
-    const validation = validateWishInput({ name, price, kid, progress }, state.kids);
+    const validation = validateWishInput({ name, price, kid, progress }, stateRef.current.kids);
     if (!validation.valid) {
-      showToast(validation.error || 'بيانات غير صالحة');
+      showToast(
+        lang === 'en'
+          ? 'Please check the wish details and try again.'
+          : validation.error || 'راجعوا بيانات الأمنية وحاولوا تاني.'
+      );
       return;
     }
 
+    // الأمنية/الطفل ممكن يكونوا اتحذفوا والمودال مفتوح (مزامنة/جلسة):
+    // ما ندّعيش الحفظ ولا نضيف لطفل مش موجود.
+    const latestState = stateRef.current;
+    if (
+      !latestState.kids.some((item) => item.id === kid) ||
+      (editingWish && !latestState.wishes.some((w) => w.id === editingWish.id))
+    ) {
+      wishSaveBusyRef.current = false;
+      showToast(
+        lang === 'en'
+          ? 'That wish or child changed elsewhere. Please review and try again.'
+          : 'الأمنية أو الطفل اتغيّروا من مكان تاني. راجعوا وحاولوا تاني.'
+      );
+      return;
+    }
+    const newWishId = editingWish ? null : nextLocalId();
     setState((prev) => {
+      if (!prev.kids.some((item) => item.id === kid)) return prev;
       if (editingWish) {
+        if (!prev.wishes.some((w) => w.id === editingWish.id)) return prev;
         return {
           ...prev,
           wishes: prev.wishes.map((w) =>
@@ -1553,7 +1991,7 @@ export default function App() {
         wishes: [
           ...prev.wishes,
           {
-            id: Date.now() + Math.floor(Math.random() * 100),
+            id: newWishId ?? nextLocalId(),
             name,
             kid,
             price,
@@ -1572,30 +2010,89 @@ export default function App() {
     showToast(editingWish ? 'تم تحديث الأمنية' : 'تمت إضافة الأمنية');
   };
 
-  const handleQuickAddWish = (name: string, priceEGP: number, priceSAR: number, emoji: string) => {
-    if (!state.kids.length) {
-      showToast('أضف ملف طفل أولًا لإضافة أمنية');
+  const handleQuickAddWish = (
+    name: string,
+    priceEGP: number,
+    priceSAR: number,
+    emoji: string,
+    kidId?: number | null
+  ) => {
+    const cleanName = sanitizeUserText(name, 160);
+    if (!cleanName || ![priceEGP, priceSAR].every((price) => Number.isFinite(price) && price >= 0)) {
+      showToast(
+        lang === 'en'
+          ? 'That wish could not be added safely. Please try another item.'
+          : 'الأمنية دي ما نفعش تتضاف بأمان. جرّبوا حاجة تانية.'
+      );
       return;
     }
-    const price = convertCatalogPrice(priceEGP, priceSAR, state.currency);
-    setState((prev) => ({
-      ...prev,
-      wishes: [
-        ...prev.wishes,
-        {
-          id: Date.now() + Math.floor(Math.random() * 100),
-          name,
-          kid: prev.kids[0].id,
-          price,
-          currency: prev.currency,
-          emoji,
-          reserved: false,
-          progress: 35,
-          goalType: 'من المتجر والأفكار',
-        },
-      ],
-    }));
-    showToast(`تمت إضافة "${name}" إلى قائمة أمنيات ${state.kids[0].name}`);
+    if (!state.kids.length) {
+      showToast(
+        lang === 'en' ? 'Add a child profile first to add a wish' : 'أضف ملف طفل أولًا لإضافة أمنية'
+      );
+      return;
+    }
+    // الطفل المختار بس: صريح من اللي نادى، أو تبويب الأمنيات الحالي،
+    // أو الطفل الوحيد. مع أكتر من طفل ومن غير اختيار ما بنخمّنش أول طفل.
+    // طفل صريح من اللي نادى لو مش موجود (اتحذف/جلسة تانية) ما نبدّلوش
+    // بتبويب أو طفل وحيد بصمت — الأمنية لازم تروح للي اتختار فعلًا.
+    const explicitKid =
+      kidId === undefined || kidId === null
+        ? undefined
+        : state.kids.find((kid) => kid.id === kidId);
+    const selectedKid =
+      kidId !== undefined && kidId !== null
+        ? explicitKid
+        : (wishKidTab !== 'all'
+            ? state.kids.find((kid) => String(kid.id) === wishKidTab)
+            : undefined) ||
+          (state.kids.length === 1 ? state.kids[0] : undefined);
+    if (!selectedKid) {
+      showToast(
+        lang === 'en'
+          ? 'Choose a child first, then add the wish for them.'
+          : 'اختاروا الطفل الأول، وبعدها ضيفوا الأمنية ليه.'
+      );
+      navigateTo('wishes');
+      return;
+    }
+    // ضغطة مزدوجة على نفس الأمنية لنفس الطفل ما تعملش نسختين.
+    const lockKey = `${selectedKid.id}:${cleanName}`;
+    const now = Date.now();
+    if (now - (quickWishLockRef.current.get(lockKey) || 0) < 1200) return;
+    // تنضيف الأقفال القديمة عشان الخريطة ما تكبرش طول الجلسة.
+    quickWishLockRef.current.forEach((lockedAt, key) => {
+      if (now - lockedAt >= 1200) quickWishLockRef.current.delete(key);
+    });
+    quickWishLockRef.current.set(lockKey, now);
+    // عملة سياق الأسرة الحالية (دولة صاحب الحساب) هي عملة المتجر والكتالوج.
+    const price = convertCatalogPrice(priceEGP, priceSAR, activeParentCurrency);
+    setState((prev) => {
+      // الطفل ممكن يكون اتحذف بين الضغطة والتحديث — ما نضيفش لحد مش موجود.
+      if (!prev.kids.some((kid) => kid.id === selectedKid.id)) return prev;
+      return {
+        ...prev,
+        wishes: [
+          ...prev.wishes,
+          {
+            id: nextLocalId(),
+            name: cleanName,
+            kid: selectedKid.id,
+            price,
+            currency: activeParentCurrency,
+            emoji: sanitizeUserText(emoji, 16) || '🎁',
+            reserved: false,
+            progress: 35,
+            goalType: 'من المتجر والأفكار',
+          },
+        ],
+      };
+    });
+    showToast(
+      lang === 'en'
+        ? `Added "${cleanName}" to ${selectedKid.name}'s wishes`
+        : `تمت إضافة "${cleanName}" إلى قائمة أمنيات ${selectedKid.name}`
+    );
   };
 
   const handleToggleWishReserve = (id: number) => {
@@ -1779,8 +2276,8 @@ export default function App() {
       emergencyAccess: fd.get('emergencyAccess') === 'on',
       viewEducational: fd.get('viewEducational') === 'on',
       uploadReports: fd.get('uploadReports') === 'on',
-      health: state.disputeFreezeActive ? false : fd.get('health') === 'on',
-      privatePhotos: state.disputeFreezeActive ? false : fd.get('privatePhotos') === 'on',
+      health: fd.get('health') === 'on',
+      privatePhotos: fd.get('privatePhotos') === 'on',
     };
 
     setState((prev) => ({
@@ -1791,7 +2288,15 @@ export default function App() {
               ...m,
               wishes: updatedPerms.wishes,
               events: updatedPerms.calendar,
-              permissions: updatedPerms,
+              // تجميد الحماية بيمنع تغيير الصحية والصور، مش بيصفّرهم:
+              // القيم الأصلية الحالية للفرد تفضل زي ما هي لحد فك التجميد.
+              permissions: prev.disputeFreezeActive
+                ? {
+                    ...updatedPerms,
+                    health: m.permissions.health,
+                    privatePhotos: m.permissions.privatePhotos,
+                  }
+                : updatedPerms,
             }
           : m
       ),
@@ -1824,6 +2329,11 @@ export default function App() {
 
   const handleSaveGeneralSettings = () => {
     const isDad = settingsRole === 'dad';
+    // تبديل حساب الأم/الأب جيل جلسة جديد: استيراد أو تحقق شغال من
+    // الحساب اللي فات ما يكمّلش على الحساب الجديد.
+    if ((isDad ? 'father' : 'mother') !== state.activeParentAccount) {
+      invalidatePendingAsync();
+    }
     setState((prev) => ({
       ...prev,
       parentName: settingsParentName.trim() || prev.parentName || (isDad ? 'الأب' : 'الأم'),
@@ -1840,9 +2350,21 @@ export default function App() {
   };
 
   const handleSaveBottomInternationalAndPhone = async () => {
+    // ضغطة مزدوجة ما تبعتش تحققين ولا تحفظ مرتين.
+    if (settingsPhoneBusyRef.current) return;
+    settingsPhoneBusyRef.current = true;
+    try {
+    const generation = sessionGenerationRef.current;
+    const accountAtStart = state.activeParentAccount;
+    const isSameSession = () =>
+      generation === sessionGenerationRef.current &&
+      stateRef.current.activeParentAccount === accountAtStart;
     const currentParent = state.parentAccounts[state.activeParentAccount];
     const personalCountry = resolveCountryCode(currentParent.country, state.country);
-    const phoneCheck = validatePhoneForCountry(settingsPhoneInput, personalCountry);
+    // التحقق بدولة الاختيار الظاهرة جنب الرقم وكودها، مش دولة الحساب
+    // القديمة — الرقم اللي شايفه المستخدم هو اللي بيتحقق منه.
+    const selectedCountry = settingsCountry;
+    const phoneCheck = validatePhoneForCountry(settingsPhoneInput, selectedCountry);
     if (!phoneCheck.valid) {
       showToast(
         lang === 'en'
@@ -1852,7 +2374,9 @@ export default function App() {
       return;
     }
 
-    const phoneOrCountryChanged = phoneCheck.normalized !== currentParent.phoneNumber;
+    const phoneOrCountryChanged =
+      phoneCheck.normalized !== currentParent.phoneNumber ||
+      selectedCountry !== personalCountry;
 
     if (phoneOrCountryChanged && !settingsOtpStep && !isPreviewMode) {
       setSettingsOtpStep(true);
@@ -1884,15 +2408,16 @@ export default function App() {
         token: settingsOtpCode.trim(),
         type: 'sms',
       });
+      // خروج/تبديل حساب أثناء التحقق: النتيجة ما تتحفظش على حساب تاني.
+      if (!isSameSession()) return;
 
       if (verifyRes.verified && verifyRes.phoneVerified) {
         genuinePhoneVerified = true;
       } else {
         showToast(
-          verifyRes.error ||
-            (lang === 'en'
-              ? 'Incorrect OTP verification code. Please check and try again.'
-              : 'رمز التحقق غير صحيح. يرجى التأكد والمحاولة مرة أخرى.')
+          lang === 'en'
+            ? 'That code did not work. Please check it, or request a new one, and try again.'
+            : 'الرمز ده ما نفعش. اتأكدوا منه أو اطلبوا رمز جديد وحاولوا تاني.'
         );
         return;
       }
@@ -1913,7 +2438,9 @@ export default function App() {
           ...prev.parentAccounts,
           [pid]: {
             ...prev.parentAccounts[pid],
-            phoneCode: getCountryDialCode(personalCountry),
+            country: selectedCountry,
+            city: settingsCity,
+            phoneCode: getCountryDialCode(selectedCountry),
             phoneNumber: phoneCheck.normalized,
             // Never mark phoneVerified true unless genuinely confirmed by Supabase Auth!
             phoneVerified: genuinePhoneVerified,
@@ -1933,6 +2460,9 @@ export default function App() {
         ? 'Settings saved on this device. Phone verification is still pending.'
         : 'تم حفظ الإعدادات على هذا الجهاز. لم يكتمل التحقق من رقم الجوال بعد.'
     );
+    } finally {
+      settingsPhoneBusyRef.current = false;
+    }
   };
 
   const handleExportJson = () => {
@@ -1943,25 +2473,100 @@ export default function App() {
     }
   };
 
-  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // بيرجع Promise بتتحل لما القراءة تخلص فعلًا (نجاح/رفض/خطأ/إلغاء)،
+  // عشان قفل الاستيراد في البروفايل يفك بإشارة اكتمال مش بالمؤقّت بس.
+  // حفظ الهاتف/الدولة (handleSaveBottomInternationalAndPhone) async أصلًا،
+  // فإشارة اكتماله موجودة بنفس العقد.
+  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = String(reader.result || '');
-      const result = validateImportedJson(text);
-      if (!result.valid || !result.data) {
-        showToast(result.error || 'ملف غير صالح');
-        return;
-      }
-      setState(result.data);
-      showToast('تم استيراد البيانات والتحقق من سلامتها بنجاح');
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    if (!file) return Promise.resolve();
+    const seq = ++importSeqRef.current;
+    // لقطة هوية الجلسة لحظة اختيار الملف: خروج أو دخول أو تبديل
+    // حساب/أسرة/معاينة بعدها يلغي التطبيق مهما وصلت القراءة متأخر.
+    const generation = sessionGenerationRef.current;
+    const scopeAtStart = activeFamilyScopeRef.current;
+    const accountAtStart = stateRef.current.activeParentAccount;
+    const familyAtStart = stateRef.current.verifiedFamilyId ?? null;
+    const previewAtStart = previewModeRef.current;
+    const isSameSession = () =>
+      seq === importSeqRef.current &&
+      generation === sessionGenerationRef.current &&
+      scopeAtStart === activeFamilyScopeRef.current &&
+      accountAtStart === stateRef.current.activeParentAccount &&
+      familyAtStart === (stateRef.current.verifiedFamilyId ?? null) &&
+      previewAtStart === previewModeRef.current;
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const reader = new FileReader();
+      importReaderRef.current = reader;
+      reader.onload = () => {
+        try {
+          if (importReaderRef.current === reader) importReaderRef.current = null;
+          // ملف أحدث أو جلسة أحدث تكسب؛ قراءة قديمة ما تبدّلش البيانات.
+          if (!isSameSession()) return;
+          const text = String(reader.result || '');
+          const result = validateImportedJson(text);
+          if (!result.valid || !result.data) {
+            showToast(
+              lang === 'en'
+                ? 'That file is not a valid Nekbaar backup. Your current data is unchanged.'
+                : 'الملف ده مش نسخة نكبر صالحة للاستيراد. بياناتكم الحالية زي ما هي، ما اتغيرتش.'
+            );
+            return;
+          }
+          invalidatePendingAsync();
+          setState(result.data);
+          showToast(
+            lang === 'en'
+              ? 'Your backup was imported and checked successfully.'
+              : 'تم استيراد النسخة الاحتياطية والتحقق من سلامتها بنجاح'
+          );
+        } finally {
+          finish();
+        }
+      };
+      reader.onerror = () => {
+        try {
+          if (importReaderRef.current === reader) importReaderRef.current = null;
+          if (!isSameSession()) return;
+          showToast(
+            lang === 'en'
+              ? 'That file could not be read. Your current data is unchanged.'
+              : 'ما قدرناش نقرأ الملف ده. بياناتكم الحالية زي ما هي، ما اتغيرتش.'
+          );
+        } finally {
+          finish();
+        }
+      };
+      reader.onabort = () => {
+        if (importReaderRef.current === reader) importReaderRef.current = null;
+        finish();
+      };
+      try {
+        reader.readAsText(file);
+      } catch {
+        if (importReaderRef.current === reader) importReaderRef.current = null;
+        if (isSameSession()) {
+          showToast(
+            lang === 'en'
+              ? 'That file could not be read. Your current data is unchanged.'
+              : 'ما قدرناش نقرأ الملف ده. بياناتكم الحالية زي ما هي، ما اتغيرتش.'
+          );
+        }
+        finish();
+      }
+    });
   };
 
   const handleSignOut = () => {
+    invalidatePendingAsync();
+    closeTransientSessionUi();
     previewModeRef.current = false;
     setIsPreviewMode(false);
     OnboardingFlowController.clearSession();
@@ -1970,13 +2575,13 @@ export default function App() {
     setActiveFamilyStorageScope(null);
     setHydratedFamilyStorageScope(null);
     setState(createEmptyFamilySpaceState());
-    setRoleModalOpen(false);
-    setChildModalOpen(false);
     setOnboardingModalOpen(true);
     setActivePage('home');
   };
 
   const handleResetAllData = () => {
+    invalidatePendingAsync();
+    closeTransientSessionUi();
     OnboardingFlowController.clearSession();
     setRecognizedProfile(null);
     setActiveFamilyStorageScope(null);
@@ -2110,6 +2715,16 @@ export default function App() {
     return state.wishes.filter((w) => String(w.kid) === wishKidTab);
   }, [state.wishes, wishKidTab]);
 
+  // تبويب طفل اتحذف/اتبدّل مع الجلسة ما يفضلش مختار بصمت.
+  useEffect(() => {
+    if (
+      wishKidTab !== 'all' &&
+      !state.kids.some((kid) => String(kid.id) === wishKidTab)
+    ) {
+      setWishKidTab('all');
+    }
+  }, [state.kids, wishKidTab]);
+
   const navItems: {
     id: PageId;
     label: string;
@@ -2168,8 +2783,32 @@ export default function App() {
   };
 
   const isDashboardUnlocked = PREVIEW_ACCESS_BYPASS || isPreviewMode || hasVerifiedFamilyAccess(recognizedProfile);
+  // هوية صريحة لنطاق الأسرة/الحساب: أقسام الميديا والمجتمع تصفّر محليّها
+  // عند تبديل أسرة حتى لو الدور والاسم والمدينة زي ما هم.
+  const familyScopeKey = `${activeFamilyStorageScope ?? (isPreviewMode ? 'preview' : 'guest')}:${recognizedProfile?.userId ?? ''}`;
 
   return (
+    // سياق حضور الشخصيتين لكل الأقسام: الأم مرجانية، الأب تيل، وغيرهم محايد.
+    // ده ملف صاحب الحساب بس — المساعد ما بيفرضش دور على اللي بيكلمه.
+    // إيقاف الحركة مصدره واحد وبيتطبق من أول تحميل على المساعد وكلاسات
+    // nk-motion معًا (NekbaarAgentAvatar)، فمفيش تمرير حركة من هنا.
+    <NekbaarAgentProfileProvider
+      profile={
+        recognizedProfile
+          ? recognizedProfile.role === 'mom'
+            ? 'mother'
+            : recognizedProfile.role === 'dad'
+              ? 'father'
+              : 'neutral'
+          : isPreviewMode
+            ? state.role === 'mom'
+              ? 'mother'
+              : state.role === 'dad'
+                ? 'father'
+                : 'neutral'
+            : 'neutral'
+      }
+    >
     <FamilyAppProvider
       value={{
         state,
@@ -2181,7 +2820,7 @@ export default function App() {
     >
       <div
         data-testid="mobile-app-viewport-frame"
-        className="mobile-app-shell max-w-[430px] mx-auto min-h-dvh w-full pt-safe pb-safe bg-slate-50 dark:bg-gray-900 shadow-2xl border-x border-gray-200/80 dark:border-[#1E3646] relative flex flex-col justify-start overflow-x-hidden pb-24 transition-all duration-300 ease-in-out"
+        className="mobile-app-shell max-w-[430px] mx-auto min-h-dvh w-full pt-safe pb-safe bg-slate-50 dark:bg-gray-900 shadow-2xl border-x border-gray-200/80 dark:border-[#1E3646] relative flex flex-col justify-start overflow-x-hidden pb-24"
       >
         {isDashboardUnlocked && (
           <a
@@ -2206,8 +2845,13 @@ export default function App() {
                 type="button"
                 data-testid="preview-return-to-login-btn"
                 onClick={() => {
+                  invalidatePendingAsync();
+                  closeTransientSessionUi();
                   previewModeRef.current = false;
                   setIsPreviewMode(false);
+                  setRecognizedProfile(null);
+                  setActiveFamilyStorageScope(null);
+                  setHydratedFamilyStorageScope(null);
                   setState(createEmptyFamilySpaceState());
                   setOnboardingModalOpen(true);
                   setActivePage('home');
@@ -2223,38 +2867,19 @@ export default function App() {
           <>
             <HeaderBar
               lang={lang}
-              brandName={t(lang, 'brandName')}
               darkMode={Boolean(state.darkMode)}
               unreadNotifCount={unreadNotifCount}
-              openTasksCount={state.tasks.filter((tItem) => !tItem.done).length}
-              parentProfileSpec={{
-                role: parentProfileSpec.role,
-                displayNameAr: parentProfileSpec.displayNameAr,
-                displayNameEn: parentProfileSpec.displayNameEn,
-                badgeBgCss: parentProfileSpec.badgeBgCss,
-                badgeTextCss: parentProfileSpec.badgeTextCss,
-                badgeBorderCss: parentProfileSpec.badgeBorderCss,
-              }}
               activePage={activePage}
-              navItems={navItems.map((n) => ({ id: n.id, shortLabel: n.shortLabel }))}
               onNavigate={navigateTo}
-              onToggleDarkMode={handleToggleDarkMode}
-              onToggleLanguage={handleToggleTopLanguage}
-              onOpenSmartPlanner={() => setSmartPlannerModalOpen(true)}
-              onOpenProfileDrawer={() => setRoleModalOpen(true)}
+              onOpenProfileDrawer={handleOpenProfileDrawer}
+              isProfileDrawerOpen={roleModalOpen}
               isScrolled={isScrolled}
-              bedtimeMode={bedtimeMode}
-              onToggleBedtimeMode={handleToggleBedtimeMode}
-              country={activeParentCountry}
-              city={activeParentCity}
-              userCoords={userCoords}
-              onSelectCity={(cCode, cName) => handleSelectPreciseCity(`${cCode}:${cName}`)}
             />
 
             {/* Main Mobile Workspace Container */}
             <div className="w-full max-w-[430px] mx-auto px-3 pt-2.5 pb-28 flex-1">
               {/* Main Viewport */}
-              <main key={activePage} id="nekbaar-main-content" tabIndex={-1} className="min-w-0 space-y-4 animate-page-enter transition-all duration-300 ease-in-out focus:outline-none">
+              <main key={activePage} id="nekbaar-main-content" tabIndex={-1} className="min-w-0 space-y-4 animate-page-enter motion-reduce:animate-none focus:outline-none">
             {/* Unified Top App Bar with Functional Back Button for Sub-Pages Only (not Main Dock Sections) */}
             {(() => {
               const innerScreenMeta: Partial<
@@ -2391,28 +3016,33 @@ export default function App() {
             })()}
 
             {/* SUPABASE NETWORK ERROR FALLBACK BANNER */}
-            {supabaseStatus === 'error' && supabaseErrorMsg && (
+            {supabaseErrorMsg && (
               <div
                 role="status"
                 aria-live="polite"
                 data-testid="supabase-fallback-banner"
                 className="mb-4 rounded-2xl border border-amber-500/40 bg-amber-50/90 dark:bg-[#142430] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-amber-900 dark:text-amber-200 shadow-2xs"
               >
-                <div className="flex items-center gap-2">
-                  <span aria-hidden="true" className="text-base">☁️</span>
-                  <span>
-                    {lang === 'en'
-                      ? 'Working in offline-safe mode with local family profiles (Ahmad, Maryam, Hamza, Laila & Youssef).'
-                      : 'يعمل التطبيق حالياً بالنسخة المحلية الآمنة لملفات العائلة (أحمد، مريم، حمزة، ليلى، ويوسف) لحين استعادة الاتصال.'}
-                  </span>
+                <div className="flex min-w-0 items-center gap-2">
+                  {/* حضور واحد: وش البانر هو اللي بيكلّم، ووش الترحيب تحت بيهدى. */}
+                  <NekbaarAgentAvatar size={36} />
+                  <span className="min-w-0 leading-relaxed">{supabaseErrorMsg}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={loadFromSupabase}
-                    className={`min-h-[48px] px-3.5 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white font-extrabold transition cursor-pointer ${NEKBAAR_FOCUS_RING}`}
+                    onClick={() => void (supabaseStatus === 'ready' ? retryCloudSyncCalmly() : loadFromSupabase())}
+                    disabled={supabaseStatus === 'loading'}
+                    aria-busy={supabaseStatus === 'loading'}
+                    className={`min-h-[48px] px-3.5 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white font-extrabold transition motion-reduce:transition-none cursor-pointer disabled:cursor-wait disabled:opacity-70 ${NEKBAAR_FOCUS_RING}`}
                   >
-                    {lang === 'en' ? 'Retry Sync' : 'إعادة المزامنة'}
+                    {supabaseStatus === 'loading'
+                      ? lang === 'en'
+                        ? 'Retrying…'
+                        : 'بنحاول تاني…'
+                      : lang === 'en'
+                        ? 'Retry Sync'
+                        : 'إعادة المزامنة'}
                   </button>
                   <button
                     type="button"
@@ -2433,9 +3063,11 @@ export default function App() {
                 className="mb-3 rounded-2xl border border-[#0d9488]/30 bg-teal-500/8 dark:bg-[#142430] px-3 py-2.5 flex items-center justify-between gap-2 shadow-2xs"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-xl bg-[#0d9488] text-white flex items-center justify-center text-sm shadow-2xs shrink-0">
-                    {recognizedProfile ? '👋' : '✨'}
-                  </span>
+                  {supabaseErrorMsg ? (
+                    <span aria-hidden="true" className="h-10 w-10 shrink-0" />
+                  ) : (
+                    <NekbaarAgentAvatar size={40} mood="welcome" lively />
+                  )}
                   <div className="min-w-0">
                     <div className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC] truncate">
                       {recognizedProfile
@@ -2486,9 +3118,7 @@ export default function App() {
                       type="button"
                       data-testid="sign-out-open-gateway-btn"
                       onClick={() => {
-                        OnboardingFlowController.clearSession();
-                        setRecognizedProfile(null);
-                        setOnboardingModalOpen(true);
+                        handleSignOut();
                         showToast(
                           lang === 'en'
                             ? 'Signed out successfully.'
@@ -2798,6 +3428,12 @@ export default function App() {
                     );
                   }}
                   onBookDoctorAppointment={async (doctorName, childId, date, time, note) => {
+                    const generationAtBooking = sessionGenerationRef.current;
+                    const scopeAtBooking = activeFamilyScopeRef.current;
+                    const isSameBookingSession = () =>
+                      generationAtBooking === sessionGenerationRef.current &&
+                      scopeAtBooking === activeFamilyScopeRef.current &&
+                      !previewModeRef.current;
                     setState((prev) => ({
                       ...prev,
                       events: [
@@ -2840,9 +3476,18 @@ export default function App() {
                         },
                       });
                       if (savedRecord.error) {
-                        showToast(`تمت إضافة الطلب للتقويم، لكن تعذر حفظه في حكاية الطفل: ${savedRecord.error}`);
+                        if (!isSameBookingSession()) return;
+                        // رسالة واحدة صادقة: في التقويم، ولسه مش في حكاية الطفل —
+                        // من غير ما توست النجاح يغطي على التنبيه.
+                        showToast(
+                          lang === 'en'
+                            ? 'Added to your calendar, but not to your child’s story yet. The appointment is not confirmed yet.'
+                            : 'اتضاف الطلب للتقويم، بس لسه ما اتسجلش في حكاية الطفل. والموعد نفسه لسه مش مؤكد.'
+                        );
+                        return;
                       }
                     }
+                    if (!isSameBookingSession()) return;
                     showToast(
                       lang === 'en'
                         ? `Appointment request saved to your Family Calendar: ${doctorName}`
@@ -2857,6 +3502,7 @@ export default function App() {
             {/* PAGE 6B: MEDIA, VIDEOS & VERTICAL REELS 9:16 HUB */}
             {activePage === 'media' && (
 <React.Suspense fallback={<SectionSkeletonLoader section="media" language={state.language} />}>              <MediaPlatformSection
+                familyScopeKey={familyScopeKey}
                 savedMediaIds={state.savedMediaIds}
                 language={state.language}
                 onShowToast={showToast}
@@ -2881,6 +3527,7 @@ export default function App() {
                 <SectionSkeletonLoader section="community" language={state.language} />
               ) : (
 <React.Suspense fallback={<SectionSkeletonLoader section="community" language={state.language} />}>                <ParentsCommunitySection
+                  familyScopeKey={familyScopeKey}
                   parentName={state.parentName}
                   city={activeParentCity}
                   language={state.language}
@@ -3013,6 +3660,7 @@ export default function App() {
             {/* PAGE 10: IN-APP AI PARENTING ASSISTANT */}
             {activePage === 'assistant' && (
 <React.Suspense fallback={<SectionSkeletonLoader section="assistant" language={state.language} />}>              <AiAssistantSection
+                key={activeFamilyStorageScope ?? (isPreviewMode ? 'preview' : 'guest')}
                 kids={state.kids}
                 parentName={state.parentName}
                 city={activeParentCity}
@@ -3020,29 +3668,7 @@ export default function App() {
                 darkMode={Boolean(state.darkMode)}
                 initialModelId={aiInitialModelId}
                 initialHistoryOpen={aiInitialHistoryOpen}
-                onAddSuggestedRoutineTask={(taskName, timeStr, kidId) => {
-                  setState((prev) => ({
-                    ...prev,
-                    tasks: [
-                      {
-                        id: Date.now() + Math.floor(Math.random() * 100),
-                        name: taskName,
-                        kidId,
-                        category: 'تربية ونمو',
-                        time: timeStr,
-                        owner: prev.role === 'dad' ? 'الأب' : 'الأم',
-                        cadence: 'daily',
-                        done: false,
-                      },
-                      ...prev.tasks,
-                    ],
-                  }));
-                  showToast(
-                    lang === 'en'
-                      ? `Added "${taskName}" to Daily Routine!`
-                      : `تمت إضافة «${taskName}» إلى الروتين اليومي!`
-                  );
-                }}
+                onAddSuggestedRoutineTask={handleAddAssistantRoutineTask}
                 onShowToast={showToast}
               />
               </React.Suspense>
@@ -3095,6 +3721,8 @@ export default function App() {
                   }));
                 }}
                 onCreateCoParentInvitation={async (payload) => {
+                  const generationAtInvite = sessionGenerationRef.current;
+                  const scopeAtInvite = activeFamilyScopeRef.current;
                   const currentState = stateRef.current;
                   const activeProfile = currentState.parentAccounts[currentState.activeParentAccount];
                   const result = await linkCoParentAccountInSupabase({
@@ -3106,9 +3734,21 @@ export default function App() {
                     country: activeProfile?.country || currentState.country,
                     method: 'qr_token',
                   });
+                  // نتيجة دعوة من جلسة خلصت ما تتقالش على حساب تاني.
+                  if (
+                    generationAtInvite !== sessionGenerationRef.current ||
+                    scopeAtInvite !== activeFamilyScopeRef.current ||
+                    previewModeRef.current
+                  ) {
+                    return { success: false, error: null };
+                  }
                   return {
                     success: result.invitationCreated === true && !result.error,
-                    error: result.error,
+                    error: result.error
+                      ? lang === 'en'
+                        ? 'The invitation could not be prepared yet. Please check the details and try again.'
+                        : 'ما قدرناش نجهّز الدعوة دلوقتي. راجعوا البيانات وحاولوا تاني بهدوء.'
+                      : null,
                   };
                 }}
                 onUpdateInvitationStatus={(invitationId, status) => {
@@ -3472,7 +4112,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('home')}
                     aria-current={activePage === 'home' ? 'page' : undefined}
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 motion-reduce:active:scale-100 transition-colors motion-reduce:transition-none duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       isHomeBranch
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3500,7 +4140,7 @@ export default function App() {
                           : `المتجر، ${cartItemCount} في السلة`
                         : undefined
                     }
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 motion-reduce:active:scale-100 transition-colors motion-reduce:transition-none duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       activePage === 'services'
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3531,14 +4171,15 @@ export default function App() {
                       onClick={() => navigateTo('assistant')}
                       aria-current={activePage === 'assistant' ? 'page' : undefined}
                       aria-label={lang === 'en' ? 'Nekbaar Helper' : 'مساعد نكبر'}
-                      className="-mt-4 min-h-12 min-w-[44px] flex flex-col items-center justify-center group rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 active:scale-95 motion-reduce:transition-none transition-all duration-200 max-w-full"
+                      className="-mt-4 min-h-12 min-w-[44px] flex flex-col items-center justify-center group rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 active:scale-95 motion-reduce:active:scale-100 motion-reduce:transition-none transition-transform duration-200 max-w-full"
                     >
                       <span
                         className={`rounded-full border-2 border-[var(--color-surface)] transition-transform duration-200 motion-reduce:transition-none ${
                           activePage === 'assistant' ? 'scale-105' : 'group-hover:scale-105'
                         }`}
                       >
-                        <NekbaarAgentAvatar size={42} profile={state.role === 'mom' ? 'mother' : state.role === 'dad' ? 'father' : 'neutral'} />
+                        {/* أيقونة تنقل هادية — جرعة الحيوية مكانها الترحيب/المساعد، مش شريط التنقل. */}
+                        <NekbaarAgentAvatar size={42} />
                       </span>
                       <span
                         className={`mt-0.5 px-1 py-0.5 rounded-full text-[11px] tracking-tight font-extrabold leading-tight text-center whitespace-nowrap truncate max-w-full transition-colors ${
@@ -3557,7 +4198,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('community')}
                     aria-current={activePage === 'community' ? 'page' : undefined}
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 motion-reduce:active:scale-100 transition-colors motion-reduce:transition-none duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       activePage === 'community'
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3580,7 +4221,7 @@ export default function App() {
                     type="button"
                     onClick={() => navigateTo('settings')}
                     aria-current={activePage === 'settings' ? 'page' : undefined}
-                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 transition-all duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
+                    className={`relative min-h-11 py-0.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] tracking-tight leading-tight font-bold active:scale-95 motion-reduce:active:scale-100 transition-colors motion-reduce:transition-none duration-200 min-w-0 ${NEKBAAR_FOCUS_RING} ${
                       isProfileBranch
                         ? 'bg-[var(--color-accent-soft)] text-[var(--color-role-text)] font-extrabold shadow-2xs'
                         : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -3603,6 +4244,7 @@ export default function App() {
 
         {/* Registration, Login, Country & City Selection, Parent & Child Onboarding Wizard */}
         <OnboardingFlowModal
+          key={activeFamilyStorageScope ?? (isPreviewMode ? 'preview' : 'guest')}
           isOpen={onboardingModalOpen}
           isMandatoryGateway={!recognizedProfile}
           initialCountry={state.country}
@@ -3638,6 +4280,7 @@ export default function App() {
             persistedSession,
             syncedToDb,
           }) => {
+            invalidatePendingAsync();
             const verifiedFamilyUuid =
               persistedSession && isValidUuid(persistedSession.verifiedFamilyId)
                 ? persistedSession.verifiedFamilyId.trim()
@@ -3813,7 +4456,7 @@ export default function App() {
               setAiInitialModelId(action.modelId);
             }
             setAiInitialHistoryOpen(Boolean(action.openHistory));
-            navigateTo('assistant');
+            navigateTo('assistant', { preserveAiIntent: true });
           }}
           onReplaySplashFromDrawer={() => {
             setRoleModalOpen(false);
@@ -3851,6 +4494,7 @@ export default function App() {
         {smartPlannerModalOpen && (
           <React.Suspense fallback={null}>
             <FamilySmartPlannerModal
+          key={activeFamilyStorageScope ?? (isPreviewMode ? 'preview' : 'guest')}
           open={smartPlannerModalOpen}
           onClose={() => setSmartPlannerModalOpen(false)}
           lang={lang}
@@ -3861,8 +4505,26 @@ export default function App() {
           events={state.events}
           tasks={state.tasks}
           onSaveEvent={(payload) => {
+            if (
+              payload.id !== undefined &&
+              !stateRef.current.events.some((ev) => ev.id === payload.id)
+            ) {
+              showToast(
+                lang === 'en'
+                  ? 'That occasion changed elsewhere. Please review and try again.'
+                  : 'الموعد ده اتغيّر من مكان تاني. راجعوا وحاولوا تاني.'
+              );
+              return;
+            }
+            const safeChildId =
+              payload.childId !== null &&
+              stateRef.current.kids.some((kid) => kid.id === payload.childId)
+                ? payload.childId
+                : null;
+            const newEventId = payload.id === undefined ? nextLocalId() : null;
             setState((prev) => {
               if (payload.id !== undefined) {
+                if (!prev.events.some((ev) => ev.id === payload.id)) return prev;
                 return {
                   ...prev,
                   events: prev.events.map((ev) =>
@@ -3873,7 +4535,7 @@ export default function App() {
                           date: payload.date,
                           time: payload.time,
                           type: payload.type,
-                          childId: payload.childId,
+                          childId: safeChildId,
                           repeat: payload.repeat,
                           note: payload.note,
                         }
@@ -3885,12 +4547,12 @@ export default function App() {
                 ...prev,
                 events: [
                   {
-                    id: Date.now() + Math.floor(Math.random() * 100),
+                    id: newEventId ?? nextLocalId(),
                     title: payload.title,
                     date: payload.date,
                     time: payload.time,
                     type: payload.type,
-                    childId: payload.childId,
+                    childId: safeChildId,
                     repeat: payload.repeat,
                     note: payload.note,
                     createdAt: new Date().toISOString(),
@@ -3911,8 +4573,26 @@ export default function App() {
           }}
           onDeleteEvent={handleDeleteEvent}
           onSaveTask={(payload) => {
+            if (
+              payload.id !== undefined &&
+              !stateRef.current.tasks.some((task) => task.id === payload.id)
+            ) {
+              showToast(
+                lang === 'en'
+                  ? 'That task changed elsewhere. Please review and try again.'
+                  : 'المهمة دي اتغيّرت من مكان تاني. راجعوا وحاولوا تاني.'
+              );
+              return;
+            }
+            const safeKidId =
+              payload.kidId !== null &&
+              stateRef.current.kids.some((kid) => kid.id === payload.kidId)
+                ? payload.kidId
+                : null;
+            const newTaskId = payload.id === undefined ? nextLocalId() : null;
             setState((prev) => {
               if (payload.id !== undefined) {
+                if (!prev.tasks.some((task) => task.id === payload.id)) return prev;
                 return {
                   ...prev,
                   tasks: prev.tasks.map((tItem) =>
@@ -3921,7 +4601,7 @@ export default function App() {
                           ...tItem,
                           name: payload.name,
                           time: payload.time,
-                          kidId: payload.kidId,
+                          kidId: safeKidId,
                           category: payload.category,
                           owner: payload.owner,
                           cadence: payload.cadence,
@@ -3935,11 +4615,11 @@ export default function App() {
                 ...prev,
                 tasks: [
                   {
-                    id: Date.now() + Math.floor(Math.random() * 100),
+                    id: newTaskId ?? nextLocalId(),
                     name: payload.name,
                     time: payload.time,
                     done: false,
-                    kidId: payload.kidId,
+                    kidId: safeKidId,
                     category: payload.category,
                     owner: payload.owner,
                     cadence: payload.cadence,
@@ -3950,15 +4630,17 @@ export default function App() {
                 ],
               };
             });
-            showToast(
-              payload.id !== undefined
-                ? lang === 'en'
-                  ? 'Family task updated!'
-                  : 'تم تحديث المهمة في قائمة مهام العيلة'
-                : lang === 'en'
-                ? 'Added new task to Family To-Do list!'
-                : 'تمت إضافة المهمة الجديدة لقائمة مهام العيلة'
-            );
+            if (!payload.silentToast) {
+              showToast(
+                payload.id !== undefined
+                  ? lang === 'en'
+                    ? 'Family task updated!'
+                    : 'تم تحديث المهمة في قائمة مهام العيلة'
+                  : lang === 'en'
+                  ? 'Added new task to Family To-Do list!'
+                  : 'تمت إضافة المهمة الجديدة لقائمة مهام العيلة'
+              );
+            }
           }}
           onToggleTask={handleToggleTask}
             onDeleteTask={handleDeleteTask}
@@ -3979,9 +4661,9 @@ export default function App() {
                 mixBlendMode: 'multiply',
               }}
             />
-            <div className="fixed bottom-20 lg:bottom-5 start-4 z-[95] flex items-center gap-2 rounded-full border border-amber-400/60 bg-[#1C1917]/95 text-amber-200 px-3.5 py-1.5 text-[11px] font-extrabold shadow-lg backdrop-blur-md">
-              <span>🛌</span>
-              <span>
+            <div className="fixed bottom-20 lg:bottom-5 start-4 z-[95] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-3xl border border-amber-400/60 bg-[#1C1917]/95 text-amber-200 px-3.5 py-1.5 text-[11px] font-extrabold shadow-lg backdrop-blur-md">
+              <span aria-hidden="true" className="shrink-0">🛌</span>
+              <span className="min-w-0 leading-relaxed">
                 {lang === 'en'
                   ? 'Warm Bedtime Reading Filter Active'
                   : 'وضع هدوء المساء الدافئ مفعّل لراحة العين'}
@@ -3989,7 +4671,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleBedtimeMode}
-                className={`ms-1 inline-flex min-h-11 items-center px-3.5 rounded-full bg-amber-500/25 hover:bg-amber-500 text-amber-100 hover:text-slate-950 transition-all cursor-pointer font-black ${NEKBAAR_FOCUS_RING}`}
+                className={`ms-1 inline-flex min-h-11 shrink-0 items-center px-3.5 rounded-full bg-amber-500/25 hover:bg-amber-500 text-amber-100 hover:text-slate-950 transition-colors motion-reduce:transition-none cursor-pointer font-black ${NEKBAAR_FOCUS_RING}`}
               >
                 {lang === 'en' ? 'Turn Off' : 'إيقاف'}
               </button>
@@ -4053,5 +4735,6 @@ export default function App() {
         />
       </div>
     </FamilyAppProvider>
+    </NekbaarAgentProfileProvider>
   );
 }

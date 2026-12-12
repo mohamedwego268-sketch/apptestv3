@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Film, Sparkles, Video } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Film } from 'lucide-react';
+import { NekbaarAgentMoment, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 import { calculateChildAge, ChildProfile, LanguageCode, locText } from '../domain/familySpaceCore';
 import {
   BedtimeStoryRecord,
@@ -80,10 +81,36 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
   onShowToast,
   onScheduleStoryTask,
   onOpenChildren,
-  kids,
+  kids: rawKids,
 }) => {
+  const kids = useMemo(() => {
+    const seen = new Set<number>();
+    return rawKids.slice(0, 50).filter((kid) => !seen.has(kid.id) && seen.add(kid.id));
+  }, [rawKids]);
   const isEn = lang === 'en';
+  // آخر دفعة «عرض المزيد» بتشيل الزرار نفسه: التركيز يروح لأول عنصر
+  // جديد ظهر (أو اللي بعده) بدل ما يقع على body.
+  const focusAfterShowMore = (event: React.MouseEvent<HTMLButtonElement>, remaining: number, increment: number) => {
+    if (remaining > increment) return;
+    const button = event.currentTarget;
+    const root = button.closest('section') || button.closest('#stories-library-view');
+    if (!root) return;
+    const selector = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const index = Array.from(root.querySelectorAll<HTMLElement>(selector)).indexOf(button);
+    window.requestAnimationFrame(() => {
+      const next = Array.from(root.querySelectorAll<HTMLElement>(selector));
+      (next[index] || next[Math.max(0, index - 1)])?.focus({ preventScroll: true });
+    });
+  };
+
+  // جمهور السطح مختلط بوضوح: الإعداد والاختيار للأهل، واللعب جوه
+  // الحدوتة للطفل مع أهله — وده سبب اختلاف الشخصية بين الجزأين.
   const master = useMasterController();
+  // سياق سارة: لحظات الأهل (فراغ/إعداد) بتتبع صاحب الحساب — الأم مرجانية —
+  // ومن غير فرض دور على الطفل: رفيق الحدوتة نفسه يفضل بشخصية الطفل التيل.
+  const { profile: agentProfile, motionEnabled } = useNekbaarAgentProfile();
+  const parentProfile =
+    agentProfile === 'mother' || agentProfile === 'father' ? agentProfile : 'neutral';
 
   const [selectedChildFilter, setSelectedChildFilter] = useState<'all' | number>('all');
   const [generatorChildId, setGeneratorChildId] = useState<number>(() => kids[0]?.id ?? 0);
@@ -97,13 +124,82 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
   const [endingChoice, setEndingChoice] = useState<'hug' | 'song' | null>(null);
   const [tappedStars, setTappedStars] = useState<number[]>([]);
   const [characterLine, setCharacterLine] = useState<string>('');
-  const storyCelebrated = endingChoice !== null || tappedStars.length >= 5;
+  const [scheduledStoryIds, setScheduledStoryIds] = useState<string[]>([]);
+  const [visibleStoryCount, setVisibleStoryCount] = useState(30);
+  const speechCancelIntentionalRef = useRef(false);
+  const speechGenerationRef = useRef(0);
+  const speechWatchdogRef = useRef<number | null>(null);
+  const generatingTokenRef = useRef(0);
+  const activeGeneratingTokenRef = useRef(0);
+  const scheduledRef = useRef<Set<string>>(new Set());
+  const generatorChildIdRef = useRef(generatorChildId);
+  const themePromptRef = useRef(themePrompt);
+  const kidsRef = useRef(kids);
+  useEffect(() => { kidsRef.current = kids; }, [kids]);
+  useEffect(() => { generatorChildIdRef.current = generatorChildId; }, [generatorChildId]);
+  useEffect(() => { themePromptRef.current = themePrompt; }, [themePrompt]);
+
+  // الصوت ما يكملش في الخلفية: إخفاء التبويب يوقف القراءة بهدوء.
+  useEffect(() => {
+    const stopWhenHidden = () => {
+      if (document.visibilityState !== 'hidden') return;
+      speechGenerationRef.current += 1;
+      if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+      speechCancelIntentionalRef.current = true;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      setIsReadingStory(false);
+    };
+    document.addEventListener('visibilitychange', stopWhenHidden);
+    return () => document.removeEventListener('visibilitychange', stopWhenHidden);
+  }, []);
 
   useEffect(() => {
     return () => {
+      speechGenerationRef.current += 1;
+      if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     };
   }, []);
+
+  // تبديل أسرة/طفل بنفس الرقم ما يورّثش فكرة حدوتة أو جدولة أو اختيار سابق.
+  const kidsIdentity = kids.map((kid) => `${kid.id}:${kid.remoteId || kid.birth || ''}`).join('|');
+  const kidsIdentityRef = useRef(kidsIdentity);
+  const identityChanged = kidsIdentityRef.current !== kidsIdentity;
+  const effectiveThemePrompt = identityChanged ? '' : themePrompt;
+  const effectiveActiveStoryId = identityChanged ? null : activeStoryId;
+  const effectiveScheduledStoryIds = identityChanged ? [] : scheduledStoryIds;
+  const effectiveGeneratorChildId = identityChanged ? (kids[0]?.id ?? 0) : generatorChildId;
+  const effectiveSelectedChildFilter = identityChanged ? 'all' as const : selectedChildFilter;
+  const effectivePathChoice = identityChanged ? null : pathChoice;
+  const effectiveEndingChoice = identityChanged ? null : endingChoice;
+  const effectiveTappedStars = identityChanged ? [] : tappedStars;
+  const effectiveCharacterLine = identityChanged ? '' : characterLine;
+  const effectiveIsReadingStory = identityChanged ? false : isReadingStory;
+  const effectiveIsGenerating = identityChanged ? false : isGenerating;
+  const storyCelebrated = effectiveEndingChoice !== null || effectiveTappedStars.length >= 5;
+  useEffect(() => {
+    if (kidsIdentityRef.current === kidsIdentity) return;
+    kidsIdentityRef.current = kidsIdentity;
+    setThemePrompt('');
+    setActiveStoryId(null);
+    setScheduledStoryIds([]);
+    scheduledRef.current.clear();
+    setVisibleStoryCount(30);
+    activeGeneratingTokenRef.current = 0;
+    setIsGenerating(false);
+    setGeneratorChildId(kids[0]?.id ?? 0);
+    setSelectedChildFilter('all');
+    // لعب/صوت/احتفال أسرة سابقة ما يكملش حتى لو معرف الحدوتة اتكرر.
+    speechGenerationRef.current += 1;
+    if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+    speechCancelIntentionalRef.current = true;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setIsReadingStory(false);
+    setPathChoice(null);
+    setEndingChoice(null);
+    setTappedStars([]);
+    setCharacterLine('');
+  }, [kidsIdentity]);
 
   useEffect(() => {
     if (kids.length === 0) {
@@ -121,54 +217,99 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       return;
     }
     if (isReadingStory) {
+      speechGenerationRef.current += 1;
+      if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+      speechCancelIntentionalRef.current = true;
       window.speechSynthesis.cancel();
       setIsReadingStory(false);
       return;
     }
+    // حضور صوتي واحد: أي فيديو/صوت شغال يقف قبل قراءة الحدوتة.
+    document.querySelectorAll<HTMLMediaElement>('video, audio').forEach((media) => media.pause());
+    const generation = ++speechGenerationRef.current;
+    if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+    speechCancelIntentionalRef.current = true;
     window.speechSynthesis.cancel();
-    const text = isEn ? featuredStory.storyBodyEn : featuredStory.storyBodyAr;
+    const text = (isEn ? featuredStory.storyBodyEn : featuredStory.storyBodyAr).slice(0, 8000);
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = isEn ? 'en-US' : 'ar-EG';
     utterance.rate = 0.88;
-    utterance.onstart = () => setIsReadingStory(true);
-    utterance.onend = () => setIsReadingStory(false);
-    utterance.onerror = () => setIsReadingStory(false);
-    setIsReadingStory(true);
+    utterance.onend = () => { if (generation === speechGenerationRef.current) setIsReadingStory(false); };
+    utterance.onerror = () => {
+      if (generation !== speechGenerationRef.current) return;
+      setIsReadingStory(false);
+      if (!speechCancelIntentionalRef.current) {
+        onShowToast?.(isEn ? 'Read-aloud stopped — the device voice is not available right now.' : 'القراءة الصوتية وقفت، صوت الجهاز مش متاح دلوقتي.');
+      }
+    };
+    speechCancelIntentionalRef.current = false;
+    // ما نعلنش قراءة شغالة قبل ما صوت الجهاز يبدأ فعلًا؛ لو ما بدأش
+    // بسرعة نقول بصراحة بدل حالة صوت وهمية.
+    const startWatchdog = window.setTimeout(() => {
+      if (generation === speechGenerationRef.current && !speechCancelIntentionalRef.current && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+        setIsReadingStory(false);
+        onShowToast?.(isEn ? 'Read-aloud did not start — the device voice is not available right now.' : 'القراءة الصوتية ما بدأتش، صوت الجهاز مش متاح دلوقتي.');
+      }
+    }, 1800);
+    speechWatchdogRef.current = startWatchdog;
+    utterance.onstart = () => { window.clearTimeout(startWatchdog); if (generation === speechGenerationRef.current) setIsReadingStory(true); };
     window.speechSynthesis.speak(utterance);
   };
 
-  const familyStories = useMemo<BedtimeStoryRecord[]>(() => master.stories.all.filter((story) => {
+  // مطابقة بالمعرف بس، مش بالاسم: طفلين بنفس الاسم أو أسرة تانية
+  // بنفس الاسم ما يورّثوش حواديت بعض. المعرف البعيد لو موجود عند أي
+  // طرف لازم يطابق عند الطرفين.
+  const familyStories = useMemo<BedtimeStoryRecord[]>(() => {
+    const seenStoryIds = new Set<string>();
+    return master.stories.all.filter((story) => {
+    if (!story.id || seenStoryIds.has(story.id)) return false;
+    seenStoryIds.add(story.id);
     const child = kids.find((kid) => kid.id === story.childId);
     if (!child) return false;
-    if (story.childRemoteId && child.remoteId) return String(story.childRemoteId) === String(child.remoteId);
-    return story.childName === locText(child.name, 'ar') || story.childName === locText(child.name, 'en');
-  }), [master.stories.all, kids]);
+    if (story.childRemoteId || child.remoteId) {
+      return Boolean(story.childRemoteId && child.remoteId)
+        && String(story.childRemoteId) === String(child.remoteId);
+    }
+    return true;
+    }).slice(0, 200);
+  }, [master.stories.all, kids]);
 
   const visibleStories = useMemo<BedtimeStoryRecord[]>(() =>
-    selectedChildFilter === 'all'
+    effectiveSelectedChildFilter === 'all'
       ? familyStories
-      : familyStories.filter((story) => story.childId === selectedChildFilter),
-  [familyStories, selectedChildFilter]);
+      : familyStories.filter((story) => story.childId === effectiveSelectedChildFilter),
+  [familyStories, effectiveSelectedChildFilter]);
 
   const featuredStory = useMemo<BedtimeStoryRecord | null>(() => {
-    if (activeStoryId) {
-      const match = visibleStories.find((s) => s.id === activeStoryId);
+    if (effectiveActiveStoryId) {
+      const match = visibleStories.find((s) => s.id === effectiveActiveStoryId);
       if (match) return match;
     }
     return visibleStories[0] || null;
-  }, [activeStoryId, visibleStories]);
+  }, [effectiveActiveStoryId, visibleStories]);
 
   useEffect(() => {
+    // صوت الحدوتة اللي فاتت ما يكملش على حدوتة أو لغة جديدة.
+    speechGenerationRef.current += 1;
+    if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+    speechCancelIntentionalRef.current = true;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setIsReadingStory(false);
     setPathChoice(null);
     setEndingChoice(null);
     setTappedStars([]);
     setCharacterLine('');
-  }, [featuredStory?.id]);
+  }, [featuredStory?.id, lang]);
 
   const handleGenerateStory = async () => {
+    if (activeGeneratingTokenRef.current) return;
+    const generatingToken = ++generatingTokenRef.current;
+    activeGeneratingTokenRef.current = generatingToken;
+    const requestedChildId = effectiveGeneratorChildId;
+    const requestedTheme = effectiveThemePrompt;
     setIsGenerating(true);
     try {
-      const childMeta = kids.find((kid) => kid.id === generatorChildId);
+      const childMeta = kids.find((kid) => kid.id === effectiveGeneratorChildId);
       if (!childMeta) {
         onShowToast?.(isEn ? 'Add a child profile first to make a story with their name.' : 'ضيفوا ملف طفل الأول عشان نعمل حدوتة باسمه.');
         return;
@@ -177,7 +318,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       const childNameAr = locText(childMeta.name, 'ar');
       const childNameEn = locText(childMeta.name, 'en');
       const moralObj = MORAL_OPTIONS[selectedMoralIdx] || MORAL_OPTIONS[0];
-      const storyTheme = themePrompt.trim().slice(0, 120) || (isEn ? 'A gentle family adventure' : 'مغامرة عائلية لطيفة');
+      const storyTheme = effectiveThemePrompt.trim().slice(0, 120) || (isEn ? 'A gentle family adventure' : 'مغامرة عائلية لطيفة');
       const storyBodyAr = buildFifteenLineStory(storyTheme, moralObj.ar, false, childNameAr).join('\n');
       const storyBodyEn = buildFifteenLineStory(storyTheme, moralObj.en, true, childNameEn).join('\n');
 
@@ -194,9 +335,18 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
         storyBodyEn,
       });
 
-      setActiveStoryId(created.id);
-      setSelectedChildFilter(childMeta.id);
-      setThemePrompt('');
+      // حفظ بدأ قبل تبديل طفل/أسرة: نتيجته ما تظهرش على الجديد حتى
+      // لو نفس المعرف الرقمي — لازم نفس الطفل بمعرفه البعيد/ميلاده.
+      const stillSameChild = kidsRef.current.some((kid) => kid.id === childMeta.id
+        && String(kid.remoteId || '') === String(childMeta.remoteId || '')
+        && kid.birth === childMeta.birth);
+      if (!stillSameChild) return;
+      // لو الأهل بدّلوا الطفل أو عدّلوا الفكرة أثناء الحفظ، ما نخطفش الشاشة منهم.
+      if (generatorChildIdRef.current === requestedChildId) {
+        setActiveStoryId(created.id);
+        setSelectedChildFilter(childMeta.id);
+      }
+      if (themePromptRef.current === requestedTheme) setThemePrompt('');
 
       onShowToast?.(
         isEn
@@ -204,9 +354,14 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
           : `✨ اتعملت واتحفظت حدوتة جديدة لـ ${childName}!`
       );
     } catch {
-      onShowToast?.(isEn ? 'We could not save the story. Please try again.' : 'معرفناش نحفظ الحدوتة. جرّبوا مرة تانية.');
+      if (activeGeneratingTokenRef.current === generatingToken) {
+        onShowToast?.(isEn ? 'We could not save the story. Please try again.' : 'معرفناش نحفظ الحدوتة. جرّبوا مرة تانية.');
+      }
     } finally {
-      setIsGenerating(false);
+      if (activeGeneratingTokenRef.current === generatingToken) {
+        activeGeneratingTokenRef.current = 0;
+        setIsGenerating(false);
+      }
     }
   };
 
@@ -215,8 +370,11 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       id="stories-library-view"
       data-testid="stories-library-view"
       dir={isEn ? 'ltr' : 'rtl'}
-      className="rounded-[22px] border border-amber-500/35 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0F1B24] p-4 sm:p-5 space-y-5 shadow-xs"
+      className={`rounded-[22px] border border-amber-500/35 dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0F1B24] p-4 sm:p-5 space-y-5 shadow-xs ${motionEnabled ? '' : 'nk-section-still'}`}
     >
+      {!motionEnabled && (
+        <style>{`.nk-section-still, .nk-section-still * { animation: none !important; transition: none !important; }`}</style>
+      )}
       {/* Library Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60 dark:border-[#1E3646]">
         <div className="space-y-0.5">
@@ -265,83 +423,40 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
             </div>
             <p className="max-w-xl text-xs leading-6 text-white/80">
               {isEn
-                ? 'A preview of an idea: your child as the hero of an animated story with their name and photo. This is not available yet.'
-                : 'دي معاينة لفكرة: طفلك بطل فيديو قصصي باسمه وصورته. الفكرة لسه مش متاحة.'}
+                ? 'A preview of an idea: your child as the hero of an animated story with their name and photo.'
+                : 'دي معاينة لفكرة: طفلك بطل فيديو قصصي باسمه وصورته.'}
             </p>
           </div>
         </div>
 
-        <div className="relative mt-4 flex items-center gap-3 rounded-2xl border border-white/15 bg-black/15 p-3">
-          <div className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/25 bg-white/10">
-            {kids.find((kid) => kid.id === generatorChildId)?.photoDataUrl ? (
-              <img
-                src={kids.find((kid) => kid.id === generatorChildId)?.photoDataUrl}
-                alt={isEn ? 'Selected child preview' : 'معاينة صورة الطفل المختار'}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="text-3xl" aria-hidden="true">
-                {kids.find((kid) => kid.id === generatorChildId)?.emoji || '🧒'}
-              </span>
-            )}
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-tl-lg bg-white text-teal-800">
-              <Sparkles size={13} aria-hidden="true" />
-            </span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-bold text-white">{isEn ? 'The future hero' : 'بطل الحكاية'}</p>
-            <p className="truncate text-sm font-black">
-              {kids.find((kid) => kid.id === generatorChildId)
-                ? locText(kids.find((kid) => kid.id === generatorChildId)!.name, lang)
-                : isEn ? 'Your child' : 'طفلك'}
-            </p>
-            <p className="mt-0.5 text-[12px] leading-5 text-white">
-              {isEn ? 'With their photo and name' : 'بصورته واسمه'}
-            </p>
-          </div>
-          <Video size={25} className="shrink-0 text-cyan-100/90" aria-hidden="true" />
-        </div>
-
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          data-testid="story-visual-video-disabled"
-          className="relative mt-3 flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-black text-white/65"
-        >
-          <Video size={15} aria-hidden="true" />
-          {isEn ? 'Visual story video · Not available yet' : 'فيديو الحكاية · لسه مش متاح'}
-        </button>
       </section>
 
       {/* Story Generator Controls */}
       <div className="rounded-2xl border border-amber-500/30 bg-amber-50/40 dark:bg-[#142430]/80 p-4 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
-            ✨{' '}
-            {isEn
-              ? 'Make a bedtime story for your child'
-              : 'اعملوا حدوتة قبل النوم لطفلكم'}
-          </span>
-        </div>
-
         {/* Select Target Child for Generation */}
         {kids.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-amber-500/40 bg-amber-50/50 dark:bg-[#142430] p-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-semibold text-[var(--color-muted)] dark:text-[#CBD5E1]">{isEn ? 'Add a child profile so each story is saved with the right child.' : 'ضيفوا ملف طفل عشان كل حدوتة تتحفظ مع الطفل الصح.'}</p>
-            {onOpenChildren && <button type="button" onClick={onOpenChildren} className="min-h-11 rounded-xl bg-[#0d9488] px-4 py-2 text-xs font-black text-white">{isEn ? 'Open child profiles' : 'افتحوا ملفات الأطفال'}</button>}
-          </div>
+          <NekbaarAgentMoment
+            kind="empty"
+            variant="inline"
+            announce={false}
+            profile={parentProfile}
+            language={isEn ? 'en' : 'ar'}
+            message={isEn ? 'Add a child profile so each story is saved with the right child.' : 'ضيفوا ملف طفل عشان كل حدوتة تتحفظ مع الطفل الصح.'}
+            actionLabel={onOpenChildren ? (isEn ? 'Open child profiles' : 'افتحوا ملفات الأطفال') : undefined}
+            onAction={onOpenChildren}
+          />
         ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid max-h-[228px] grid-cols-1 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
           {kids.map((c) => {
-            const childName = locText(c.name, lang);
+            const childName = locText(c.name, lang).slice(0, 60);
             const childAge = calculateChildAge(c.birth, lang).label;
-            const active = generatorChildId === c.id;
+            const active = effectiveGeneratorChildId === c.id;
             return (
               <button
                 key={c.id}
                 type="button"
                 data-testid={`story-gen-select-child-${c.id}`}
+                aria-pressed={active}
                 onClick={() => {
                   setGeneratorChildId(c.id);
                 }}
@@ -352,11 +467,11 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg shrink-0">{c.emoji}</span>
+                  <span className="text-lg shrink-0">{String(c.emoji || '').slice(0, 16)}</span>
                   <div className="min-w-0">
-                    <div className="text-xs font-black truncate">{childName}</div>
+                    <div className="text-xs font-black leading-snug break-words">{childName}</div>
                     <div
-                      className={`text-[11px] font-bold truncate ${
+                      className={`text-[11px] font-bold leading-snug break-words ${
                         active ? 'text-teal-100' : 'text-[var(--color-muted)] dark:text-[#94A3B8]'
                       }`}
                     >
@@ -374,14 +489,19 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
         {/* Theme Input & Moral Selector */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-5 space-y-1">
-            <label className="block text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
+            <label htmlFor="stories-library-theme-input" className="block text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
               {isEn ? 'Story Idea or Theme:' : 'فكرة الحدوتة أو بطل القصة:'}
             </label>
             <input
               type="text"
+              id="stories-library-theme-input"
               data-testid="stories-library-theme-input"
-              value={themePrompt}
+              maxLength={120}
+              value={effectiveThemePrompt}
               onChange={(e) => setThemePrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && kids.length > 0 && !effectiveIsGenerating) void handleGenerateStory();
+              }}
               placeholder={
                 isEn
                   ? 'e.g. A friendly star visiting our home in Dammam...'
@@ -392,10 +512,11 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
           </div>
 
           <div className="lg:col-span-4 space-y-1">
-            <label className="block text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
+            <label htmlFor="stories-library-moral-select" className="block text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
               {isEn ? 'Moral & Educational Preference:' : 'القيمة التربوية المفضلة:'}
             </label>
             <select
+              id="stories-library-moral-select"
               data-testid="stories-library-moral-select"
               value={selectedMoralIdx}
               onChange={(e) => setSelectedMoralIdx(Number(e.target.value))}
@@ -413,11 +534,13 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
             <button
               type="button"
               data-testid="stories-library-generate-btn"
-              disabled={isGenerating || kids.length === 0}
+              disabled={kids.length === 0}
+              aria-disabled={effectiveIsGenerating}
+              aria-busy={effectiveIsGenerating}
               onClick={handleGenerateStory}
               className="w-full min-h-11 px-4 py-2 rounded-xl bg-[#FF8C61] hover:bg-[#e86a3d] disabled:opacity-60 text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-xs font-black shadow-xs transition-all cursor-pointer"
             >
-              {isGenerating
+              {effectiveIsGenerating
                 ? isEn
                   ? 'Making your story...'
                   : 'بنعمل الحدوتة...'
@@ -434,13 +557,14 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
       {/* Filter Tabs per Child + Story Cards Grid */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex flex-wrap items-center gap-1.5">
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label={isEn ? 'Filter stories by child' : 'تصفية الحواديت حسب الطفل'}>
             <button
               type="button"
               data-testid="stories-filter-all"
-              onClick={() => setSelectedChildFilter('all')}
-              className={`min-h-11 px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
-                selectedChildFilter === 'all'
+              aria-pressed={effectiveSelectedChildFilter === 'all'}
+              onClick={() => { setSelectedChildFilter('all'); setVisibleStoryCount(30); }}
+              className={`min-h-11 shrink-0 px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                effectiveSelectedChildFilter === 'all'
                   ? 'bg-[#0d9488] text-white border-[#0d9488]'
                   : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
               }`}
@@ -452,20 +576,21 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
 
             {kids.map((c) => {
               const count = familyStories.filter((story) => story.childId === c.id).length;
-              const active = selectedChildFilter === c.id;
+              const active = effectiveSelectedChildFilter === c.id;
               return (
                 <button
                   key={c.id}
                   type="button"
                   data-testid={`stories-filter-child-${c.id}`}
-                  onClick={() => setSelectedChildFilter(c.id)}
-                  className={`min-h-11 px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                  aria-pressed={active}
+                  onClick={() => { setSelectedChildFilter(c.id); setVisibleStoryCount(30); }}
+                  className={`min-h-11 shrink-0 px-3 py-1 rounded-xl text-xs font-black border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#0d9488] text-white border-[#0d9488]'
                       : 'bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'
                   }`}
                 >
-                  {c.emoji} {locText(c.name, lang)} ({count})
+                  {String(c.emoji || '').slice(0, 16)} {locText(c.name, lang).slice(0, 60)} ({count})
                 </button>
               );
             })}
@@ -473,20 +598,26 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-          {kids.length === 0 ? (
-            <div className="lg:col-span-3 rounded-xl bg-[var(--color-control-muted)]/40 dark:bg-[#142430] p-4 text-center text-xs font-semibold text-[var(--color-muted)]">{isEn ? 'Add a child profile to start a personalized story library.' : 'أضف ملف طفل لبدء مكتبة حواديت مخصصة.'}</div>
-          ) : visibleStories.length === 0 ? (
-            <div className="lg:col-span-3 rounded-xl border border-dashed border-amber-500/35 bg-amber-50/40 dark:bg-[#142430] p-4 text-center text-xs font-semibold text-[var(--color-muted)]">{isEn ? 'No saved stories for this family yet. Create the first story above.' : 'لسه مفيش حواديت محفوظة للأسرة. ابدأوا بأول حدوتة من الجزء اللي فوق.'}</div>
-          ) : visibleStories.map((story) => {
+          {kids.length > 0 && visibleStories.length === 0 ? (
+            <NekbaarAgentMoment
+              kind="empty"
+              profile={parentProfile}
+              language={isEn ? 'en' : 'ar'}
+              className="lg:col-span-3"
+              message={isEn ? 'No saved stories for this family yet.' : 'لسه مفيش حواديت محفوظة للأسرة.'}
+              detail={isEn ? 'Create the first story above.' : 'ابدأوا بأول حدوتة من الجزء اللي فوق.'}
+            />
+          ) : visibleStories.slice(0, visibleStoryCount).map((story) => {
             const storyChild = kids.find((kid) => kid.id === story.childId);
-            const storyChildName = storyChild ? locText(storyChild.name, lang) : story.childName;
+            const storyChildName = (storyChild ? locText(storyChild.name, lang) : story.childName).slice(0, 60);
             const storyChildAge = storyChild ? calculateChildAge(storyChild.birth, lang).label : story.ageStage === 'unknown' ? (isEn ? 'Age not set' : 'العمر غير محدد') : story.ageStage;
             const isSelected = featuredStory?.id === story.id;
             return (
               <button
                 type="button"
                 key={story.id}
-                data-testid={`story-library-card-${story.sequenceCode}`}
+                data-testid={`story-library-card-${String(story.sequenceCode || '').slice(0, 40)}`}
+                aria-pressed={isSelected}
                 onClick={() => setActiveStoryId(story.id)}
                 className={`w-full text-start rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer ${
                   isSelected
@@ -497,7 +628,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-black tabular-nums">
-                      {story.sequenceCode}
+                      {String(story.sequenceCode || '').slice(0, 40)}
                     </span>
                     <span className="text-[11px] font-extrabold text-[#0d9488] dark:text-[#2DD4BF]">
                       👶 {storyChildName} · {storyChildAge}
@@ -505,26 +636,32 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                   </div>
 
                   <h4 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC] leading-snug">
-                    {isEn ? story.titleEn : story.titleAr}
+                    {(isEn ? story.titleEn : story.titleAr).slice(0, 160)}
                   </h4>
 
                   <p className="text-xs font-semibold text-[var(--color-muted)] dark:text-[#CBD5E1] leading-relaxed line-clamp-3">
-                    {isEn ? story.storyBodyEn : story.storyBodyAr}
+                    {(isEn ? story.storyBodyEn : story.storyBodyAr).slice(0, 600)}
                   </p>
                 </div>
 
                 <div className="pt-2 border-t border-[var(--color-border)]/60 dark:border-[#1E3646] flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
                   <span className="text-amber-800 dark:text-amber-300 truncate max-w-[70%]">
-                    🌱 {isEn ? story.moralTagEn : story.moralTagAr}
+                    🌱 {(isEn ? story.moralTagEn : story.moralTagAr).slice(0, 80)}
                   </span>
                   <span className="text-[var(--color-muted)] dark:text-[#94A3B8] tabular-nums">
-                    ⏱️ ≈ {story.durationMinutes} {isEn ? 'min read' : 'دقائق قراءة تقريبًا'}
+                    ⏱️ ≈ {Number.isFinite(story.durationMinutes) ? Math.min(120, Math.max(1, Math.round(story.durationMinutes))) : 1} {isEn ? 'min read' : 'دقائق قراءة تقريبًا'}
                   </span>
                 </div>
               </button>
             );
           })}
         </div>
+
+        {visibleStories.length > visibleStoryCount && (
+          <button type="button" onClick={(event) => { focusAfterShowMore(event, visibleStories.length - visibleStoryCount, 30); setVisibleStoryCount((count) => count + 30); }} className="min-h-11 w-full rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs font-extrabold text-amber-900 dark:border-[#1E3646] dark:bg-[#142430] dark:text-amber-200 cursor-pointer">
+            {isEn ? `Show more stories (${visibleStories.length - visibleStoryCount} left)` : `شوفوا حواديت أكتر (${visibleStories.length - visibleStoryCount} باقي)`}
+          </button>
+        )}
 
         {/* Active Story Reader Panel */}
         {featuredStory && (
@@ -535,49 +672,60 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-black">
-                  {featuredStory.sequenceCode}
+                  {String(featuredStory.sequenceCode || '').slice(0, 40)}
                 </span>
                 <h4 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
-                  {isEn ? featuredStory.titleEn : featuredStory.titleAr}
+                  {(isEn ? featuredStory.titleEn : featuredStory.titleAr).slice(0, 160)}
                 </h4>
               </div>
 
               {onScheduleStoryTask && (
                 <button
                   type="button"
-                  onClick={() =>
-                    onScheduleStoryTask(
-                      isEn ? featuredStory.titleEn : featuredStory.titleAr,
-                      '08:15 م',
-                      featuredStory.childId
-                    )
-                  }
+                  aria-disabled={effectiveScheduledStoryIds.includes(featuredStory.id)}
+                  onClick={() => {
+                    if ((!identityChanged && scheduledRef.current.has(featuredStory.id)) || effectiveScheduledStoryIds.includes(featuredStory.id)) return;
+                    scheduledRef.current.add(featuredStory.id);
+                    try {
+                      onScheduleStoryTask(
+                        (isEn ? featuredStory.titleEn : featuredStory.titleAr).slice(0, 160),
+                        '08:15 م',
+                        featuredStory.childId
+                      );
+                      setScheduledStoryIds((prev) => [...prev, featuredStory.id]);
+                    } catch {
+                      scheduledRef.current.delete(featuredStory.id);
+                      onShowToast?.(isEn ? 'We could not add this story to the evening routine. Please try again.' : 'معرفناش نضيف الحدوتة لروتين المساء، جرّبوا مرة تانية.');
+                    }
+                  }}
                   className="min-h-11 px-3 py-1 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-[11px] font-extrabold cursor-pointer"
                 >
-                  + {isEn ? 'Add to Evening Routine' : 'جدولة في روتين المساء'}
+                  {effectiveScheduledStoryIds.includes(featuredStory.id)
+                    ? (isEn ? '✓ Added to evening routine' : '✓ اتجدولت في روتين المساء')
+                    : `+ ${isEn ? 'Add to Evening Routine' : 'جدولة في روتين المساء'}`}
                 </button>
               )}
             </div>
 
-            <p className="text-xs sm:text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] leading-relaxed">
-              {isEn ? featuredStory.storyBodyEn : featuredStory.storyBodyAr}
+            <p className="whitespace-pre-line text-xs sm:text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] leading-relaxed">
+              {(isEn ? featuredStory.storyBodyEn : featuredStory.storyBodyAr).slice(0, 20000)}
             </p>
             {/* لعب تفاعلي بسيط داخل الحدوتة */}
             <div data-testid="story-interactive-play" className="rounded-2xl border border-teal-500/25 bg-white/60 dark:bg-[#0F1B24]/60 p-3.5 space-y-3">
-              <style>{`
-                @keyframes nekbaar-story-float { 0%{transform:translateY(0) scale(1)} 50%{transform:translateY(-6px) scale(1.08)} 100%{transform:translateY(0) scale(1)} }
-                .nekbaar-story-celebrate span { display:inline-block; animation: nekbaar-story-float 1.6s ease-in-out infinite; }
-                .nekbaar-story-celebrate span:nth-child(2){animation-delay:.15s}
-                .nekbaar-story-celebrate span:nth-child(3){animation-delay:.3s}
-                .nekbaar-story-celebrate span:nth-child(4){animation-delay:.45s}
-                .nekbaar-story-celebrate span:nth-child(5){animation-delay:.6s}
-                @media (prefers-reduced-motion: reduce) {
-                  .nekbaar-story-celebrate span { animation: none !important; }
-                }
-              `}</style>
-              <p className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
-                {isEn ? '🎲 Play inside the story together' : '🎲 العبوا جوه الحدوتة سوا'}
-              </p>
+              {/* رفيق الحدوتة للطفل يفضل بشخصية الطفل التيل — ملف الأم
+                  بيظهر في لحظات الأهل بس، مش مفروض على الطفل جوه الحكاية. */}
+              {/* جرعة شخصية واحدة: الترحيب يختفي لما الاحتفال يظهر تحت. */}
+              {!storyCelebrated && (
+                <NekbaarAgentMoment
+                  kind="welcome"
+                  variant="inline"
+                  announce={false}
+                  profile="child"
+                  language={isEn ? 'en' : 'ar'}
+                  message={isEn ? '🎲 Play inside the story together' : '🎲 العبوا جوه الحدوتة سوا'}
+                  detail={isEn ? 'I am with you in the story — let us choose together.' : 'أنا معاكم في الحدوتة، يلا نختار سوا.'}
+                />
+              )}
 
               <div className="space-y-1.5">
                 <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
@@ -588,16 +736,16 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                     { id: 'garden' as const, ar: '🌳 طريق الشجرة والحديقة', en: '🌳 The tree & garden path', lineAr: 'مشينا بهدوء تحت الشجرة، وسمعنا صوت الورق بيهمس لينا.', lineEn: 'We walked gently under the tree and heard the leaves whisper.' },
                     { id: 'stars' as const, ar: '⭐ طريق النجوم', en: '⭐ The starry path', lineAr: 'بصّينا للسما، وكل نجمة نوّرت خطوة صغيرة قدامنا.', lineEn: 'We looked up, and each star lit a small step ahead.' },
                   ]).map((opt) => (
-                    <button key={opt.id} type="button" aria-pressed={pathChoice === opt.id}
+                    <button key={opt.id} type="button" aria-pressed={effectivePathChoice === opt.id}
                       onClick={() => setPathChoice(opt.id)}
-                      className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${pathChoice === opt.id ? 'bg-[#0d9488] text-white border-[#0d9488]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
+                      className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${effectivePathChoice === opt.id ? 'bg-[#0d9488] text-white border-[#0d9488]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
                       {isEn ? opt.en : opt.ar}
                     </button>
                   ))}
                 </div>
-                {pathChoice && (
+                {effectivePathChoice && (
                   <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
-                    {pathChoice === 'garden'
+                    {effectivePathChoice === 'garden'
                       ? (isEn ? 'We walked gently under the tree and heard the leaves whisper.' : 'مشينا بهدوء تحت الشجرة، وسمعنا صوت الورق بيهمس لينا.')
                       : (isEn ? 'We looked up, and each star lit a small step ahead.' : 'بصّينا للسما، وكل نجمة نوّرت خطوة صغيرة قدامنا.')}
                   </p>
@@ -617,26 +765,26 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                     <button key={ch.emoji} type="button"
                       aria-label={isEn ? `Tap ${ch.en}` : `دوسوا على ${ch.ar}`}
                       onClick={() => setCharacterLine(isEn ? ch.lineEn : ch.lineAr)}
-                      className="min-h-[52px] min-w-[52px] px-3 py-2 rounded-2xl border border-amber-500/35 bg-amber-50 dark:bg-[#142430] text-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] active:scale-95 transition-transform">
+                      className="min-h-[52px] min-w-[52px] px-3 py-2 rounded-2xl border border-amber-500/35 bg-amber-50 dark:bg-[#142430] text-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] motion-safe:active:scale-95 transition-transform motion-reduce:transition-none">
                       <span aria-hidden="true">{ch.emoji}</span>
                     </button>
                   ))}
                 </div>
-                {characterLine && <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">{characterLine}</p>}
+                {effectiveCharacterLine && <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">{effectiveCharacterLine}</p>}
               </div>
 
               <div className="space-y-1.5">
                 <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
-                  {isEn ? `Tap the stars to light them (${tappedStars.length}/5):` : `دوسوا على النجوم عشان تنوّر (${tappedStars.length}/٥):`}
+                  {isEn ? `Tap the stars to light them (${effectiveTappedStars.length}/5):` : `دوسوا على النجوم عشان تنوّر (${effectiveTappedStars.length}/٥):`}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {[0, 1, 2, 3, 4].map((i) => {
-                    const lit = tappedStars.includes(i);
+                    const lit = effectiveTappedStars.includes(i);
                     return (
                       <button key={i} type="button" aria-pressed={lit}
                         aria-label={isEn ? `Star ${i + 1}` : `نجمة ${i + 1}`}
                         onClick={() => setTappedStars((prev) => lit ? prev.filter((x) => x !== i) : [...prev, i])}
-                        className={`min-h-[48px] min-w-[48px] rounded-full border text-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] active:scale-95 transition-transform ${lit ? 'bg-amber-300 border-amber-400 text-slate-950' : 'bg-[var(--color-surface)] dark:bg-[#142430] border-[var(--color-border)] dark:border-[#1E3646] opacity-70'}`}>
+                        className={`min-h-[48px] min-w-[48px] rounded-full border text-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] motion-safe:active:scale-95 transition-transform motion-reduce:transition-none ${lit ? 'bg-amber-300 border-amber-400 text-slate-950' : 'bg-[var(--color-surface)] dark:bg-[#142430] border-[var(--color-border)] dark:border-[#1E3646] opacity-70'}`}>
                         <span aria-hidden="true">{lit ? '⭐' : '☆'}</span>
                       </button>
                     );
@@ -649,18 +797,18 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                   {isEn ? 'Choose how the story ends tonight:' : 'اختاروا نهاية الحدوتة الليلة دي:'}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" aria-pressed={endingChoice === 'hug'} onClick={() => setEndingChoice('hug')}
-                    className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${endingChoice === 'hug' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
+                  <button type="button" aria-pressed={effectiveEndingChoice === 'hug'} onClick={() => setEndingChoice('hug')}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${effectiveEndingChoice === 'hug' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
                     {isEn ? '🤗 A warm hug ending' : '🤗 نهاية بحضن دافي'}
                   </button>
-                  <button type="button" aria-pressed={endingChoice === 'song'} onClick={() => setEndingChoice('song')}
-                    className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${endingChoice === 'song' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
+                  <button type="button" aria-pressed={effectiveEndingChoice === 'song'} onClick={() => setEndingChoice('song')}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${effectiveEndingChoice === 'song' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
                     {isEn ? '🎵 A quiet song ending' : '🎵 نهاية بأغنية هادية'}
                   </button>
                 </div>
-                {endingChoice && (
+                {effectiveEndingChoice && (
                   <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
-                    {endingChoice === 'hug'
+                    {effectiveEndingChoice === 'hug'
                       ? (isEn ? 'The story ends with a warm hug and a calm goodnight. 🌙' : 'خلصت الحدوتة بحضن دافي و«تصبحوا على خير» بهدوء. 🌙')
                       : (isEn ? 'The story ends with a quiet song you sing together, then sleep. 🌙' : 'خلصت الحدوتة بأغنية هادية تغنوها سوا، وبعدها النوم. 🌙')}
                   </p>
@@ -668,27 +816,25 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
               </div>
 
               {storyCelebrated && (
-                <div role="status" className="nekbaar-story-celebrate rounded-xl bg-amber-100/80 dark:bg-amber-500/10 px-3 py-2.5 text-center">
-                  <div aria-hidden="true" className="text-lg leading-none"><span>⭐</span><span>🌙</span><span>💛</span><span>⭐</span><span>✨</span></div>
-                  <p className="mt-1.5 text-xs font-black text-amber-900 dark:text-amber-200">
-                    {isEn ? 'Lovely! You finished the story together.' : 'برافو! كمّلتم الحدوتة سوا بهدوء.'}
-                  </p>
-                </div>
+                <NekbaarAgentMoment
+                  kind="success"
+                  profile="child"
+                  language={isEn ? 'en' : 'ar'}
+                  message={isEn ? 'Lovely! You finished the story together.' : 'برافو! كمّلتم الحدوتة سوا بهدوء.'}
+                />
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-500/20">
-              <p className="text-[12px] text-[var(--color-muted)] dark:text-[#94A3B8]">
-                {isEn ? 'Optional: listen using your device voice' : 'اختياري: اسمعوا الحدوتة بصوت جهازكم'}
-              </p>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-amber-500/20">
               <button
                 type="button"
                 data-testid="story-reader-audio-toggle"
+                aria-pressed={effectiveIsReadingStory}
                 onClick={handleReadStory}
                 className="min-h-11 px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-xs font-extrabold inline-flex items-center gap-2"
               >
-                <span aria-hidden="true">{isReadingStory ? '⏹' : '🔊'}</span>
-                {isReadingStory ? (isEn ? 'Stop listening' : 'إيقاف الاستماع') : (isEn ? 'Listen with device voice (optional)' : 'اسمعوا بصوت الجهاز (اختياري)')}
+                <span aria-hidden="true">{effectiveIsReadingStory ? '⏹' : '🔊'}</span>
+                {effectiveIsReadingStory ? (isEn ? 'Stop listening' : 'إيقاف الاستماع') : (isEn ? 'Listen with device voice (optional)' : 'اسمعوا بصوت الجهاز (اختياري)')}
               </button>
             </div>
           </div>

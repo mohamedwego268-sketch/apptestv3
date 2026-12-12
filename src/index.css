@@ -615,7 +615,6 @@ body {
     radial-gradient(circle at 12% 8%, rgba(244, 114, 182, 0.08), transparent 28%),
   radial-gradient(circle at 88% 14%, rgba(56, 189, 248, 0.08), transparent 30%),
     radial-gradient(circle at 50% 90%, rgba(167, 139, 250, 0.06), transparent 34%);
-  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-ui);
   font-size: var(--font-size-base);
@@ -640,11 +639,6 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-.ltr-inline {
-  direction: ltr;
-  unicode-bidi: isolate;
-  display: inline-block;
-}
 
 button, input, select, textarea {
   font-family: inherit;
@@ -657,15 +651,6 @@ select:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }
 
 .gsi-material-button {
@@ -1061,19 +1046,7 @@ h1, h2, h3, h4 {
   border: 1px solid #1E3646 !important;
 }
 
-.image-bg-card .image-card-cta-pill {
-  background-color: #ff8c61 !important;
-  color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
-  border: 1px solid rgba(255, 255, 255, 0.55) !important;
-}
 
-:root[data-color-mode="dark"] .image-bg-card .image-card-cta-pill {
-  background-color: #ff8c61 !important;
-  color: #ffffff !important;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45) !important;
-  border-color: #1E3646 !important;
-}
 
 /* Standardized Soft-Filled Icon Container */
 .nekbar-soft-icon-box {
@@ -1086,45 +1059,6 @@ h1, h2, h3, h4 {
   background-color: #142430 !important;
   border-color: #1E3646 !important;
   box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.45);
-}
-
-/* Dynamic AI Robot Assistant FAB Pulsing Glow Animation */
-@keyframes nekbarAiFabPulse {
-  0%, 100% {
-    box-shadow:
-      0 0 0 0 rgba(255, 140, 97, 0.55),
-      0 10px 26px -4px rgba(232, 106, 61, 0.52);
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    box-shadow:
-      0 0 0 10px rgba(255, 140, 97, 0),
-      0 14px 32px -2px rgba(255, 140, 97, 0.68);
-    transform: translateY(-2px) scale(1.04);
-  }
-}
-
-.ai-robot-fab-pulse {
-  animation: nekbarAiFabPulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes desktopAiFabOuterGlow {
-  0%, 100% {
-    box-shadow:
-      0 14px 30px -8px rgba(15, 23, 42, 0.16),
-      0 0 0 0 rgba(255, 140, 97, 0.42),
-      0 0 18px 2px rgba(255, 140, 97, 0.28);
-  }
-  50% {
-    box-shadow:
-      0 14px 30px -8px rgba(15, 23, 42, 0.16),
-      0 0 0 12px rgba(255, 140, 97, 0),
-      0 0 26px 6px rgba(255, 140, 97, 0);
-  }
-}
-
-#desktop-ai-robot-fab {
-  animation: desktopAiFabOuterGlow 2.8s ease-in-out infinite;
 }
 
 .section-heading-block {
@@ -1173,7 +1107,10 @@ h1, h2, h3, h4 {
    Ensures deep charcoal dark surfaces with 100% WCAG contrast and zero eye strain
    ========================================================================== */
 [data-collapsible-section="true"] {
-  transition: all 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* Stage 19 (Maryam): enumerated paint/composite properties only.
+     `all` also animated layout (padding/font-size at breakpoints and
+     on font-scale change); theme/hover/open fades are unchanged. */
+  transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1), background-image 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 240ms cubic-bezier(0.16, 1, 0.3, 1), color 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1), transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root[data-color-mode="dark"] [data-collapsible-section="true"] {
@@ -1202,17 +1139,12 @@ h1, h2, h3, h4 {
   font-weight: 800;
   line-height: 1.4;
   letter-spacing: 0.01em;
-  transition: all 180ms ease;
+  /* Stage 19 (Maryam): paint properties only, no layout animation. */
+  transition: background-color 180ms ease, background-image 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
 :root[data-color-mode="dark"] [data-unified-badge="true"] {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
-}
-
-/* Header Sticky Bar Polish & Dark Overhaul */
-#main-sticky-header {
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 :root[data-color-mode="dark"] #main-sticky-header {
@@ -1398,26 +1330,6 @@ h1, h2, h3, h4 {
   animation: starCrownGlow 2.4s ease-in-out infinite;
 }
 
-/* ==========================================================================
-   EXCLUSIVE WELCOME GATEWAY & ONBOARDING PATTERN BACKGROUND (.bg-pattern)
-   Distinct Arabesque geometric lattice + warm aurora glow, completely
-   separate from the main dashboard canvas.
-   ========================================================================== */
-.bg-pattern {
-  background-color: #07171e;
-  background-image:
-    radial-gradient(circle at 18% 18%, rgba(13, 148, 136, 0.28) 0%, transparent 45%),
-    radial-gradient(circle at 84% 20%, rgba(232, 106, 61, 0.24) 0%, transparent 42%),
-    radial-gradient(circle at 50% 88%, rgba(20, 184, 166, 0.22) 0%, transparent 50%),
-    linear-gradient(135deg, rgba(13, 148, 136, 0.09) 25%, transparent 25%),
-    linear-gradient(225deg, rgba(13, 148, 136, 0.09) 25%, transparent 25%),
-    linear-gradient(45deg, rgba(232, 106, 61, 0.07) 25%, transparent 25%),
-    linear-gradient(315deg, rgba(232, 106, 61, 0.07) 25%, #07171e 25%);
-  background-position: 0 0, 0 0, 0 0, 24px 0, 24px 0, 0 0, 0 0;
-  background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px, 48px 48px, 48px 48px;
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat, repeat, repeat;
-}
-
 /* Smooth horizontal scroll container for Onboarding Step Navigation Tabs */
 .step-tabs-scroll {
   display: flex;
@@ -1464,8 +1376,7 @@ h1, h2, h3, h4 {
     background-image:
       radial-gradient(circle at 20% 15%, rgba(13, 148, 136, 0.18) 0%, transparent 45%),
       radial-gradient(circle at 80% 85%, rgba(232, 106, 61, 0.14) 0%, transparent 45%) !important;
-    background-attachment: fixed;
-  }
+    }
 }
 
 /* Strict Mobile Viewport Frame Container */
@@ -1480,7 +1391,10 @@ h1, h2, h3, h4 {
   flex-direction: column;
   justify-content: flex-start;
   background-color: #f8fafc;
-  transition: all 300ms ease-in-out;
+  /* Stage 19 (Maryam): `all` animated the shell's width/min-height/
+     font-size on resize, rotation and font-scale change — layout
+     thrash on the app's root surface. Theme fade is unchanged. */
+  transition: background-color 300ms ease-in-out, border-color 300ms ease-in-out, box-shadow 300ms ease-in-out, color 300ms ease-in-out;
 }
 
 :root[data-color-mode="dark"] .mobile-app-shell {
@@ -1488,13 +1402,6 @@ h1, h2, h3, h4 {
 }
 
 @media (min-width: 460px) {
-  .mobile-app-shell {
-    border-inline: 1px solid rgba(226, 232, 240, 0.85);
-    box-shadow:
-      0 25px 60px -15px rgba(2, 6, 23, 0.55),
-      0 0 0 1px rgba(148, 163, 184, 0.15);
-  }
-
   :root[data-color-mode="dark"] .mobile-app-shell {
     border-inline: 1px solid #1E3646;
     box-shadow:
@@ -1606,11 +1513,6 @@ h1, h2, h3, h4 {
   font-weight: 700;
 }
 
-.mobile-app-shell p {
-  font-size: 0.8125rem; /* Compact 13px */
-  line-height: 1.55;
-}
-
 /* Prevent oversized utility classes from crowding cards inside the 430px mobile frame */
 .mobile-app-shell .text-3xl,
 .mobile-app-shell .text-4xl,
@@ -1634,22 +1536,6 @@ h1, h2, h3, h4 {
   line-height: 1.42 !important;
 }
 
-/* Native Step Slide & Fade Transitions without CLS */
-@keyframes mobileStepSlideFade {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.99);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-.animate-mobile-step {
-  animation: mobileStepSlideFade 300ms ease-in-out both;
-}
-
 /* ==========================================================================
    NEKBAAR UI SCALE v1.3 — consistent, readable sizing across every screen
    Header measurements are deliberately compact while preserving 42px controls.
@@ -1662,9 +1548,6 @@ body {
   font-family: var(--font-ui);
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
-}
-.mobile-app-shell {
-  font-size: 14px;
 }
 .mobile-app-shell h1 {
   font-size: 1.5rem;
@@ -1723,21 +1606,11 @@ body {
   min-height: 58px;
   padding-top: env(safe-area-inset-top, 0px);
 }
-.mobile-app-shell #main-sticky-header .header-control {
-  min-height: 42px;
-  min-width: 42px;
-}
 .mobile-app-shell #main-sticky-header button {
   min-height: 42px;
 }
 .mobile-app-shell #main-sticky-header button:focus-visible {
   outline-offset: 2px;
-}
-@media (max-width: 360px) {
-  .mobile-app-shell #main-sticky-header .header-control {
-    min-height: 40px;
-    min-width: 40px;
-  }
 }
 
 /* ==========================================================================
@@ -1838,29 +1711,12 @@ body {
   background: rgba(4, 45, 51, 0.34);
   border-color: rgba(255,255,255,0.38);
 }
-.drawer-section-title {
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-.drawer-subitem {
-  font-size: 0.84rem;
-  line-height: 1.55;
-}
 .drawer-nav-group {
   border-radius: 18px;
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 .drawer-nav-group:has(> div button[aria-expanded="true"]) {
   border-color: rgba(13, 148, 136, 0.45);
-}
-@media (max-width: 360px) {
-  .drawer-panel {
-    width: min(86vw, 360px);
-    padding-inline: 10px;
-  }
-  .drawer-brand-panel {
-    padding: 10px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .drawer-brand-close,
@@ -1988,13 +1844,8 @@ body {
 .drawer-subitem { font-size: 0.82rem !important; line-height: 1.45 !important; padding-block: 9px !important; }
 .drawer-nav-group { border-radius: 12px !important; margin-block: 4px !important; }
 .drawer-panel button { min-height: 44px; }
-.drawer-brand-location, .drawer-brand-language { min-height: 38px; padding: 7px 9px !important; font-size: 0.78rem !important; }
+.drawer-brand-location, .drawer-brand-language { min-height: 44px; padding: 7px 9px !important; font-size: 0.78rem !important; }
 
-/* Compact header controls on mobile viewports. */
-#main-sticky-header .header-control { min-height: 40px !important; min-width: 40px !important; }
-@media (max-width: 380px) {
-  #main-sticky-header .header-control { min-height: 38px !important; min-width: 38px !important; }
-}
 
 /* Registration form: reduce vertical footprint while preserving tap-safe controls. */
 #onboarding-wizard-modal .onboarding-card-scroll { padding: 12px !important; }
@@ -2007,17 +1858,12 @@ body {
 
 
 /* Higher-specificity mobile overrides for the header and auth form. */
-.mobile-app-shell #main-sticky-header .header-control { min-height: 40px !important; min-width: 40px !important; }
-.mobile-app-shell #main-sticky-header .header-control span { font-size: 11px !important; }
-@media (max-width: 380px) {
-  .mobile-app-shell #main-sticky-header .header-control { min-height: 38px !important; min-width: 38px !important; }
-}
 .mobile-app-shell .onboarding-card-scroll form > :not([hidden]) ~ :not([hidden]) {
   margin-top: 7px !important;
 }
 .mobile-app-shell .onboarding-card-scroll form .grid { gap: 6px !important; }
 .mobile-app-shell button[data-testid="section-tools-open-btn"] {
-  min-height: 32px !important;
+  min-height: 44px !important;
   padding: 5px 9px !important;
   font-size: 11px !important;
 }
@@ -2045,13 +1891,6 @@ body {
 }
 .mobile-app-shell :where(.rounded-xl, .rounded-2xl, .rounded-3xl) {
   scroll-margin-block: 84px;
-}
-@media (max-width: 380px) {
-  .mobile-app-shell { font-size: 13px; }
-  .mobile-app-shell #main-sticky-header .header-control {
-    min-width: 38px !important;
-    min-height: 38px !important;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .mobile-app-shell *, .mobile-app-shell *::before, .mobile-app-shell *::after {
@@ -2144,3 +1983,10 @@ body {
     flex-basis: 44px !important;
   }
 }
+
+/* Stage 12 audit (Maryam): native controls, scrollbars and form
+   widgets follow the app's own light/dark choice instead of the OS,
+   so a dark OS no longer paints light-mode fields dark (or reverse).
+   App colours and identity are untouched. */
+:root { color-scheme: light; }
+:root[data-color-mode="dark"], html.dark { color-scheme: dark; }

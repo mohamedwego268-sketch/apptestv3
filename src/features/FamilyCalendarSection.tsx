@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDisplayMode,
   CalendarEvent,
@@ -6,6 +6,7 @@ import {
   FamilySpaceState,
   LanguageCode,
   formatGregorianAndHijri,
+  getCountryTimezone,
   locText,
 } from '../domain/familySpaceCore';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
@@ -17,6 +18,7 @@ import {
   UnifiedBadge,
 } from '../components/DesignSystem';
 import { SectionToolsDrawer } from '../components/SectionToolsDrawer';
+import { NOUR_LIST_PAGE_SIZE, NourAgentMoment, nourCompareTaskTimes, nourDateKeyForTimeZoneDisplay, nourFocusSoon, nourIsRealDateKey, nourIsUpcomingDateTime, nourListWindow } from './NourDailyDelight';
 
 export interface FamilyCalendarSectionProps {
   state: FamilySpaceState;
@@ -59,10 +61,57 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   })();
-  const nextEvent = state.events
-    .filter((ev) => ev.date >= todayISO)
-    .slice()
-    .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))[0];
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nextEvent = useMemo(
+    () =>
+      state.events
+        .filter((ev) => nourIsUpcomingDateTime(ev.date, ev.time, todayISO, nowMinutes))
+        .slice()
+        .sort((a, b) => a.date.localeCompare(b.date) || nourCompareTaskTimes(a.time, b.time))[0],
+    [state.events, todayISO, nowMinutes],
+  );
+  // القائمة نفسها بترتيب الوقت الحقيقي: 07:00 ص قبل 01:30 م في نفس اليوم.
+  const sortedFilteredEvents = useMemo(
+    () =>
+      filteredEvents
+        .slice()
+        .sort((a, b) => {
+          // تاريخ مش حقيقي ما يتصدّرش القائمة بترتيب الحروف؛ مكانه الآخر ومتعلم عليه.
+          const aReal = nourIsRealDateKey(a.date);
+          const bReal = nourIsRealDateKey(b.date);
+          if (aReal !== bReal) return aReal ? -1 : 1;
+          return a.date.localeCompare(b.date) || nourCompareTaskTimes(a.time, b.time);
+        }),
+    [filteredEvents],
+  );
+  // حد عرض آمن زي الروتين: دفعة أولى وعدد مخفي صريح.
+  const [visibleEventCount, setVisibleEventCount] = useState(NOUR_LIST_PAGE_SIZE);
+  useEffect(() => {
+    setVisibleEventCount(NOUR_LIST_PAGE_SIZE);
+  }, [eventFrom, eventTo]);
+  const eventWindow = nourListWindow(sortedFilteredEvents.length, visibleEventCount);
+  // حذف/«المزيد» الأخير/عرض الكل بيخفي العنصر اللي عليه التركيز: نرجّعه لقائمة المواعيد.
+  const eventsRegionRef = useRef<HTMLDivElement | null>(null);
+  const focusEventsRegion = () => nourFocusSoon(() => eventsRegionRef.current);
+  const visibleEvents = sortedFilteredEvents.slice(0, eventWindow.shown);
+  const plus7ISO = (() => {
+    const end = new Date();
+    end.setDate(end.getDate() + 7);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
+  })();
+  const rangePressed = {
+    today: eventFrom === todayISO && eventTo === todayISO,
+    next7: eventFrom === todayISO && eventTo === plus7ISO,
+    all: !eventFrom && !eventTo,
+  };
+  const rangeButtonClass = (pressed: boolean) =>
+    `min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
+      pressed
+        ? 'border-[#0d9488] bg-[#0d9488] text-white'
+        : 'border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)]'
+    }`;
 
   return (
     <section className="space-y-5" aria-label={isEn ? 'Family appointments' : 'مواعيد الأسرة'}>
@@ -81,10 +130,6 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
                 ? isEn
                   ? ` · Next: ${locText(nextEvent.title, lang)} · ${nextEvent.date}${nextEvent.time ? ` · ${locText(nextEvent.time, lang)}` : ''}`
                   : ` · أقرب موعد: ${locText(nextEvent.title, lang)} · ${nextEvent.date}${nextEvent.time ? ` · ${locText(nextEvent.time, lang)}` : ''}`
-                : state.events.length > 0
-                ? isEn
-                  ? ' · Nothing coming up — all calm 💚'
-                  : ' · مفيش مواعيد جاية، الدنيا هادية 💚'
                 : ''}
             </p>
           </div>
@@ -96,31 +141,60 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
         </div>
       </div>
 
+      {/* لحظة واحدة لأقرب موعد أو للحالة الفاضية، والتفاصيل فوق زي ما هي */}
+      <NourAgentMoment
+        testId="calendar-agent-moment"
+        size={40}
+        isEn={isEn}
+        mood={nextEvent?.date === todayISO || state.events.length === 0 ? 'welcome' : 'idle'}
+        textAr={
+          nextEvent
+            ? nextEvent.date === todayISO
+              ? 'أقرب موعد النهاردة، بالتوفيق يا أبطال'
+              : 'أقرب موعد متسجل، وإحنا جاهزين له'
+            : state.events.length > 0
+              ? 'مفيش مواعيد جاية، الدنيا هادية'
+              : 'لسه فاضي هنا، نضيف أول موعد؟'
+        }
+        textEn={
+          nextEvent
+            ? nextEvent.date === todayISO
+              ? 'Your next appointment is today — you have got this'
+              : 'Your next appointment is saved and ready'
+            : state.events.length > 0
+              ? 'Nothing coming up — all calm'
+              : 'Nothing here yet — add your first appointment?'
+        }
+      />
+
       {state.events.length > 0 && (
       <SectionToolsDrawer language={lang} sectionId="calendar" titleAr="اختيارات العرض" titleEn="View options">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--color-border)] dark:border-[#1E3646]">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={isEn ? 'Appointment range' : 'فترة المواعيد'}>
             <button
               type="button"
+              aria-pressed={rangePressed.today}
               onClick={() => onSetEventRange(0)}
-              className="min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
+              className={rangeButtonClass(rangePressed.today)}
             >
               {isEn ? 'Today' : 'اليوم'}
             </button>
             <button
               type="button"
+              aria-pressed={rangePressed.next7}
               onClick={() => onSetEventRange(7)}
-              className="min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
+              className={rangeButtonClass(rangePressed.next7)}
             >
               {isEn ? 'Next 7 days' : 'الـ7 أيام الجايين'}
             </button>
             <button
               type="button"
+              aria-pressed={rangePressed.all}
               onClick={() => {
                 setEventFrom('');
                 setEventTo('');
               }}
-              className="min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] transition-all cursor-pointer"
+              className={rangeButtonClass(rangePressed.all)}
             >
               {isEn ? `All Events (${state.events.length})` : `كل المواعيد (${state.events.length})`}
             </button>
@@ -141,7 +215,7 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
                 type="button"
                 onClick={() => onChangeCalendarMode(mode.id as CalendarDisplayMode)}
                 aria-pressed={state.calendarMode === mode.id}
-                className={`min-h-[44px] px-2.5 py-1 text-xs font-extrabold rounded-md transition-all cursor-pointer ${
+                className={`min-h-[44px] px-2.5 py-1 text-xs font-extrabold rounded-md transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
                   state.calendarMode === mode.id
                     ? 'bg-[var(--color-surface)] dark:bg-[#101D26] text-[var(--color-text)] shadow-2xs'
                     : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -162,9 +236,11 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
             <input
               id="eventFrom"
               type="date"
-              value={eventFrom}
+              value={nourIsRealDateKey(eventFrom) ? eventFrom : ''}
+              aria-invalid={Boolean(eventFrom) && !nourIsRealDateKey(eventFrom) || undefined}
+              max={nourIsRealDateKey(eventTo) ? eventTo : undefined}
               onChange={(e) => setEventFrom(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
             />
           </div>
           <div>
@@ -174,9 +250,11 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
             <input
               id="eventTo"
               type="date"
-              value={eventTo}
+              value={nourIsRealDateKey(eventTo) ? eventTo : ''}
+              aria-invalid={Boolean(eventTo) && !nourIsRealDateKey(eventTo) || undefined}
+              min={nourIsRealDateKey(eventFrom) ? eventFrom : undefined}
               onChange={(e) => setEventTo(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-sm text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
             />
           </div>
         </div>
@@ -184,7 +262,7 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
         </SectionToolsDrawer>
       )}
 
-      <div className="rounded-2xl sm:rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 soft-card-surface space-y-3.5">
+      <div ref={eventsRegionRef} tabIndex={-1} aria-label={isEn ? 'Appointments list' : 'قائمة المواعيد'} className="rounded-2xl sm:rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-3.5 sm:p-4 soft-card-surface space-y-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]">
         {/* Events Grid Cards with Standardized SoftFilledIcon & UnifiedBadge */}
         {isEventRangeReversed ? (
           <div
@@ -197,6 +275,7 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
           </div>
         ) : filteredEvents.length === 0 ? (
           <FriendlyEmptyState
+            presence="none"
             id="empty-calendar-state"
             iconId="calendar"
             tone="sky"
@@ -212,8 +291,8 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
             subtitle={
               state.events.length === 0
                 ? isEn
-                  ? 'Start with one appointment, and it will show up here for the whole family.'
-                  : 'ابدأوا بموعد واحد، وهيظهر هنا للأسرة كلها.'
+                  ? 'One appointment is enough to start — it will show up here for everyone.'
+                  : 'موعد واحد يكفي للبداية، وهيظهر هنا للأسرة كلها.'
                 : isEn
                 ? 'Your appointments are still here — see them all again with one tap.'
                 : 'مواعيدكم لسه موجودة، شوفوها كلها تاني بضغطة واحدة.'
@@ -233,19 +312,27 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
                 : () => {
                     setEventFrom('');
                     setEventTo('');
+                    focusEventsRegion();
                   }
             }
           />
         ) : (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredEvents.map((ev) => {
+            {visibleEvents.map((ev) => {
               const assignedKid = ev.childId ? kidMap[String(ev.childId)] : null;
-              const formattedDate = formatGregorianAndHijri(
-                ev.date,
-                state.country,
-                state.language,
-                state.calendarMode
-              );
+              // تاريخ مش موجود في التقويم ما يتعرضش كيوم تاني بعد التحويل الصامت،
+              // وجهاز في منطقة بعيدة عن بلد الأسرة ما يزوّدش يوم على الموعد.
+              const dateLabel = nourIsRealDateKey(ev.date)
+                ? formatGregorianAndHijri(
+                    nourDateKeyForTimeZoneDisplay(ev.date, getCountryTimezone(state.country)),
+                    state.country,
+                    state.language,
+                    state.calendarMode
+                  ).combined
+                : isEn
+                  ? 'Date not recorded correctly'
+                  : 'التاريخ مش متسجل صح';
               const isMedical = ev.type === 'موعد طبي' || ev.type === 'تطعيم';
               const iconId = isMedical ? 'health' : ev.type === 'عيد ميلاد' ? 'wishes' : 'calendar';
 
@@ -261,30 +348,31 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
                   titlePrefixSlot={<SoftFilledIcon id={iconId} size={18} />}
                   title={locText(ev.title, lang)}
                   metaLeft={
-                    <span>
-                      🗓️ {formattedDate.combined}
+                    <span className="break-words">
+                      🗓️ {dateLabel}
                       {ev.time ? ` · ${locText(ev.time, lang)}` : ''}
                     </span>
                   }
                   metaRightAction={
-                    <UnifiedBadge tone="teal" iconId={assignedKid ? 'children' : 'family'}>
-                      {assignedKid ? locText(assignedKid.name, lang) : locText('الأسرة', lang)}
+                    <UnifiedBadge tone="teal" iconId={assignedKid || ev.childId ? 'children' : 'family'}>
+                      {assignedKid ? locText(assignedKid.name, lang) : ev.childId ? (isEn ? 'Child not in the list' : 'طفل مش في القائمة') : locText('الأسرة', lang)}
                     </UnifiedBadge>
                   }
                   footerRight={
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
+                        aria-label={`${isEn ? 'Edit appointment' : 'تعديل الموعد'} ${locText(ev.title, lang)}`}
                         onClick={() => onOpenEditEvent(ev)}
-                        className="min-h-[44px] px-2.5 py-1 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all duration-300 ease-in-out active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+                        className="min-h-[44px] px-2.5 py-1 rounded-xl text-xs font-bold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] transition-all motion-reduce:transition-none duration-300 ease-in-out motion-safe:active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                       >
                         {isEn ? 'Edit' : 'تعديل'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteEvent(ev.id)}
+                        onClick={() => { onDeleteEvent(ev.id); focusEventsRegion(); }}
                         aria-label={`${isEn ? 'Delete appointment' : 'حذف الموعد'} ${locText(ev.title, lang)}`}
-                        className="min-h-[44px] px-2.5 py-1 rounded-xl text-xs font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all duration-300 ease-in-out active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
+                        className="min-h-[44px] px-2.5 py-1 rounded-xl text-xs font-bold border border-red-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] text-red-700 dark:text-rose-400 transition-all motion-reduce:transition-none duration-300 ease-in-out motion-safe:active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
                       >
                         {isEn ? 'Delete' : 'حذف'}
                       </button>
@@ -294,6 +382,16 @@ export const FamilyCalendarSection: React.FC<FamilyCalendarSectionProps> = ({
               );
             })}
           </div>
+          {eventWindow.hidden > 0 && (
+            <button
+              type="button"
+              onClick={() => { setVisibleEventCount(eventWindow.nextVisible); if (eventWindow.nextVisible >= sortedFilteredEvents.length) focusEventsRegion(); }}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] px-3 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+            >
+              {isEn ? `Show more appointments (${eventWindow.hidden} hidden)` : `عرض مواعيد أكتر (${eventWindow.hidden} مخفية)`}
+            </button>
+          )}
+          </>
         )}
       </div>
     </section>

@@ -1,5 +1,5 @@
 /* Nekbaar Super Admin Control Center */
-.admin-app{--admin-bg:#f4f8f8;--admin-surface:#fff;--admin-surface-2:#f8fbfb;--admin-text:#10212a;--admin-muted:#5b7079;--admin-border:#e2ecec;--admin-teal:#0f766e;--admin-blue:#0284c7;--admin-coral:#e86a3d;min-height:100vh;background:var(--admin-bg);color:var(--admin-text);font-family:var(--font-ui);display:flex;font-size:14px}
+.admin-app{--admin-bg:#f4f8f8;--admin-surface:#fff;--admin-surface-2:#f8fbfb;--admin-text:#10212a;--admin-muted:#5b7079;--admin-border:#e2ecec;--admin-teal:#0f766e;--admin-coral:#e86a3d;min-height:100vh;background:var(--admin-bg);color:var(--admin-text);font-family:var(--font-ui);display:flex;font-size:14px}
 .admin-app.admin-dark{--admin-teal:#2dd4bf;--admin-bg:#0b131a;--admin-surface:#101d26;--admin-surface-2:#142430;--admin-text:#f8fafc;--admin-muted:#a9bdc7;--admin-border:#1e3646}
 .admin-sidebar{width:258px;flex:0 0 258px;background:var(--admin-surface);border-inline-end:1px solid var(--admin-border);min-height:100vh;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:23px 15px 15px;z-index:40}
 .admin-sidebar-brand,.admin-brand-lockup{display:flex;align-items:center;gap:11px;padding:0 8px 22px}
@@ -10,8 +10,8 @@
 .admin-workspace-pill{display:flex;align-items:center;gap:9px;padding:11px 10px;border:1px solid var(--admin-border);border-radius:13px;background:var(--admin-surface-2);margin-bottom:20px}
 .admin-workspace-pill div{flex:1;min-width:0}.admin-workspace-pill b{display:block;font-size:11px}.admin-workspace-pill small{font-size:11px;color:var(--admin-muted)}
 .admin-online-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 0 4px #10b98119;flex:none}
-.admin-nav-group{margin-bottom:18px}.admin-nav-label{font:800 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:.7px;color:var(--admin-muted);padding:0 11px 8px}
-.admin-nav-item{border:0;background:transparent;color:var(--admin-muted);width:100%;display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:11px;margin:2px 0;text-align:start;font:700 12px var(--font-ui);cursor:pointer;transition:.18s}
+.admin-nav-label{font:800 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:.7px;color:var(--admin-muted);padding:0 11px 8px}
+.admin-nav-item{border:0;background:transparent;color:var(--admin-muted);width:100%;display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:11px;margin:2px 0;text-align:start;font:700 12px var(--font-ui);cursor:pointer;transition:background-color .18s,background-image .18s,color .18s,box-shadow .18s,transform .18s}
 .admin-nav-item:hover{background:var(--admin-surface-2);color:var(--admin-text)}.admin-nav-item.active{background:linear-gradient(100deg,#e5f7f4,#eef8fb);color:#087e75;box-shadow:inset 3px 0 #0d9488}
 .admin-dark .admin-nav-item.active{background:linear-gradient(100deg,#123b3a,#142f3b);color:#7ce2d4}
 .admin-nav-item span{flex:1}.admin-nav-item i{font:700 11px var(--font-ui);font-style:normal;background:#fee2e2;color:#be123c;padding:2px 6px;border-radius:8px}
@@ -22,15 +22,15 @@
 .admin-sidebar-capacity p{font-size:11px;color:var(--admin-muted);margin:7px 0 0}
 .admin-profile{display:flex;align-items:center;gap:9px;padding:14px 4px 0;margin-top:13px;border-top:1px solid var(--admin-border)}.admin-avatar,.admin-top-avatar{width:35px;height:35px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#dff7f2,#e0f2fe);color:#087e75;font:800 11px 'Plus Jakarta Sans',sans-serif}
 .admin-profile div:nth-child(2){flex:1}.admin-profile b{display:block;font-size:11px}.admin-profile small{font:700 11px 'Plus Jakarta Sans',sans-serif;color:var(--admin-teal)}.admin-profile button,.admin-mobile-close{border:0;background:transparent;color:var(--admin-muted);cursor:pointer;padding:7px}
-.admin-main{min-width:0;flex:1}.admin-topbar{height:70px;background:var(--admin-surface);border-bottom:1px solid var(--admin-border);display:flex;align-items:center;justify-content:space-between;padding:0 34px;position:sticky;top:0;z-index:20}
+.admin-topbar{height:70px;background:var(--admin-surface);border-bottom:1px solid var(--admin-border);display:flex;align-items:center;justify-content:space-between;padding:0 34px;position:sticky;top:0;z-index:20}
 .admin-topbar-left,.admin-topbar-actions,.admin-breadcrumb{display:flex;align-items:center;gap:13px}.admin-breadcrumb{font-size:11px;color:var(--admin-muted)}.admin-breadcrumb b{color:var(--admin-text);font-size:12px}
 .admin-topbar-actions{gap:10px}.admin-live-state{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;color:var(--admin-muted);padding:8px 11px;background:var(--admin-surface-2);border-radius:30px}
-.admin-icon-btn,.admin-menu-btn{width:35px;height:35px;border:1px solid var(--admin-border);background:var(--admin-surface);color:var(--admin-muted);border-radius:11px;display:grid;place-items:center;cursor:pointer;font-size:11px;font-weight:900}
+.admin-icon-btn,.admin-menu-btn{width:44px;height:44px;border:1px solid var(--admin-border);background:var(--admin-surface);color:var(--admin-muted);border-radius:11px;display:grid;place-items:center;cursor:pointer;font-size:11px;font-weight:900}
 .admin-icon-btn:hover{color:var(--admin-teal);border-color:#0d948866}.admin-menu-btn,.admin-mobile-close{display:none}
 .admin-content{max-width:1600px;margin:0 auto;padding:29px 34px 18px}.admin-page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}
 .admin-eyebrow{display:flex;align-items:center;gap:8px;font:800 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:.8px;color:var(--admin-teal)}.admin-eyebrow span:first-child{width:18px;height:2px;border-radius:3px;background:var(--admin-coral)}
 .admin-page-heading h1{font-size:26px;line-height:1.35;font-weight:900;margin:7px 0 4px;letter-spacing:-.5px}.admin-page-heading p{font-size:12px;color:var(--admin-muted);margin:0}
-.admin-heading-actions{display:flex;gap:9px}.admin-period-select,.admin-export-btn{height:38px;border:1px solid var(--admin-border);border-radius:10px;background:var(--admin-surface);color:var(--admin-text);display:flex;align-items:center;gap:8px;padding:0 11px;font-size:11px;font-weight:800}
+.admin-period-select,.admin-export-btn{height:44px;border:1px solid var(--admin-border);border-radius:10px;background:var(--admin-surface);color:var(--admin-text);display:flex;align-items:center;gap:8px;padding:0 11px;font-size:11px;font-weight:800}
 .admin-period-select select{appearance:none;border:0;outline:0;background:transparent;color:inherit;font:inherit;cursor:pointer}.admin-export-btn{cursor:pointer;background:var(--admin-text);color:var(--admin-surface);border-color:var(--admin-text)}
 .admin-welcome-banner{min-height:194px;border-radius:19px;overflow:hidden;position:relative;padding:24px 29px;background:linear-gradient(110deg,#e3f8f3 0%,#e9f6fa 57%,#fff0e9 100%);display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .admin-dark .admin-welcome-banner{background:linear-gradient(110deg,#103a39,#122e3d 58%,#392a28)}
@@ -54,18 +54,18 @@
 .pulse-icon{width:30px;height:30px;border-radius:10px;display:grid;place-items:center}.pulse-icon.teal{background:#e2f7f2;color:#0f766e}.pulse-icon.blue{background:#e5f3fc;color:#0369a1}.pulse-icon.coral{background:#fff0e9;color:#c2410c}.pulse-icon.purple{background:#f1edff;color:#6d28d9}.admin-dark .pulse-icon{background:#18333b}
 .pulse-foot{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--admin-muted);background:var(--admin-surface-2);padding:10px;border-radius:10px;margin-top:7px}
 .bottom-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.panel-link{border:0;background:transparent;color:var(--admin-teal);font:800 11px var(--font-ui);display:flex;align-items:center;gap:4px;cursor:pointer}
-.admin-table-wrap{overflow-x:auto}.admin-table{width:100%;border-collapse:collapse;text-align:start;white-space:nowrap}.admin-table th{font-size:11px;color:var(--admin-muted);font-weight:800;padding:9px 8px;border-bottom:1px solid var(--admin-border)}.admin-table td{font-size:11px;padding:10px 8px;border-bottom:1px solid var(--admin-border);color:var(--admin-muted)}.admin-table tr:last-child td{border:0}.admin-table td b{color:var(--admin-text);font-size:11px}
+.admin-table{width:100%;border-collapse:collapse;text-align:start;white-space:nowrap}.admin-table th{font-size:11px;color:var(--admin-muted);font-weight:800;padding:9px 8px;border-bottom:1px solid var(--admin-border)}.admin-table td{font-size:11px;padding:10px 8px;border-bottom:1px solid var(--admin-border);color:var(--admin-muted)}.admin-table tr:last-child td{border:0}.admin-table td b{color:var(--admin-text);font-size:11px}
 .table-person{display:flex;align-items:center;gap:8px}.person-avatar{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:#e3f6f3;color:#087e75;font-weight:900}.role-pill{background:var(--admin-surface-2);border:1px solid var(--admin-border);border-radius:20px;padding:4px 8px;font-size:11px;font-weight:800}
 .admin-family-list{display:flex;flex-direction:column}.admin-family-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--admin-border)}.admin-family-row:last-child{border:0}.family-symbol{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#e5f5fa;color:#0284c7;flex:none}.admin-family-row>div{flex:1;min-width:0}.admin-family-row b{display:block;font-size:11px}.admin-family-row small{display:flex;align-items:center;gap:4px;color:var(--admin-muted);font-size:11px;margin-top:3px}.admin-family-row time{font-size:11px;color:var(--admin-muted)}
 .admin-empty-cell{text-align:center!important;color:var(--admin-muted)!important;padding:26px!important;font-size:11px!important}
 .admin-analytics-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:15px}.admin-analytics-grid .wide{grid-column:1/-1}.admin-legend{display:grid;grid-template-columns:1fr 1fr;gap:9px}.admin-legend>div{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--admin-muted)}.admin-legend i{width:8px;height:8px;border-radius:50%}.admin-legend span{flex:1}.admin-legend b{font:800 11px 'Plus Jakarta Sans',sans-serif;color:var(--admin-text)}
 .scale-stat{padding:13px 0;border-bottom:1px solid var(--admin-border)}.scale-stat:last-child{border:0}.scale-stat span{font-size:11px;color:var(--admin-muted)}.scale-stat>b{display:block;font:800 25px 'Plus Jakarta Sans',sans-serif;margin:3px 0}.scale-stat small{display:block;font-size:11px;color:var(--admin-muted);margin-bottom:9px}
-.admin-search{height:34px;border:1px solid var(--admin-border);border-radius:9px;display:flex;align-items:center;gap:7px;padding:0 9px;color:var(--admin-muted)}.admin-search input{border:0;outline:0;background:transparent;color:var(--admin-text);font:600 11px var(--font-ui);width:150px}
-.admin-list-foot{font-size:11px;color:var(--admin-muted);padding-top:13px;border-top:1px solid var(--admin-border);margin-top:10px}.admin-list-foot b{color:var(--admin-text)}
+.admin-search{height:44px;border:1px solid var(--admin-border);border-radius:9px;display:flex;align-items:center;gap:7px;padding:0 9px;color:var(--admin-muted)}.admin-search input{border:0;outline:0;background:transparent;color:var(--admin-text);font:600 11px var(--font-ui);width:150px}
+
 .admin-family-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.family-admin-card{border:1px solid var(--admin-border);border-radius:13px;padding:13px}.family-admin-card h4{font-size:11px;margin:9px 0 5px}.family-admin-card p{display:flex;align-items:center;gap:4px;color:var(--admin-muted);font-size:11px;margin:0 0 8px}.family-admin-card small{color:var(--admin-muted);font-size:11px}
 .team-empty,.settings-placeholder{padding:32px 18px;text-align:center;max-width:620px;margin:0 auto}.team-empty.compact{padding:20px 10px}.team-empty-icon{width:55px;height:55px;border-radius:18px;background:#e3f6f3;color:#0d9488;display:grid;place-items:center;margin:0 auto 13px}.team-empty h3,.settings-placeholder h3{font-size:15px;font-weight:900;margin:0 0 7px}.team-empty p,.settings-placeholder p{font-size:11px;line-height:1.9;color:var(--admin-muted);margin:0 auto;max-width:510px}.team-targets{display:flex;justify-content:center;gap:12px;margin-top:19px}.team-targets span{background:var(--admin-surface-2);border:1px solid var(--admin-border);border-radius:12px;padding:11px 15px;font-size:11px;color:var(--admin-muted)}.team-targets b{display:block;font:800 22px 'Plus Jakarta Sans',sans-serif;color:var(--admin-teal);margin-bottom:3px}
-.admin-info-note{display:flex;align-items:flex-start;gap:10px;margin-top:15px;padding:13px;border-radius:12px;background:#e8f7f5;color:#286b68;font-size:11px;line-height:1.8}.admin-info-note svg{flex:none}.admin-dark .admin-info-note{background:#153a3a;color:#b0e7dd}
-.audit-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--admin-border)}.audit-row>span{width:31px;height:31px;display:grid;place-items:center;background:var(--admin-surface-2);color:var(--admin-teal);border-radius:10px}.audit-row>div{flex:1}.audit-row b{display:block;font-size:11px}.audit-row small{display:block;color:var(--admin-muted);font-size:11px;margin-top:3px}.audit-row time{font-size:11px;color:var(--admin-muted)}
+
+.audit-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--admin-border)}.audit-row>span{width:31px;height:31px;display:grid;place-items:center;background:var(--admin-surface-2);color:var(--admin-teal);border-radius:10px}.audit-row>div{flex:1}.audit-row b{display:block;font-size:11px}.audit-row small{display:block;color:var(--admin-muted);font-size:11px;margin-top:3px}
 .security-check{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--admin-border)}.security-check>svg{color:var(--admin-teal);width:18px}.security-check div{flex:1}.security-check b{display:block;font-size:11px}.security-check small{display:block;color:var(--admin-muted);font-size:11px;margin-top:3px}.security-check>span{font-size:11px;color:#0f766e;font-weight:900;background:#e3f7f1;padding:5px 8px;border-radius:20px}
 .settings-placeholder>svg{color:var(--admin-teal);margin-bottom:12px}.admin-footer{display:flex;align-items:center;justify-content:space-between;padding:22px 2px 5px;color:var(--admin-muted);font-size:11px}.admin-footer>span:last-child{display:flex;align-items:center;gap:8px}
 .status-pill{padding:4px 8px;border-radius:20px;background:var(--admin-surface-2);font-size:11px}.status-pill.active{color:#0f766e;background:#e2f7f2}
@@ -81,9 +81,9 @@
 .admin-login-orbit{position:absolute;border:1px solid #0d948821;border-radius:50%;width:420px;height:260px;transform:rotate(-27deg)}.orbit-one{top:-130px;left:-110px}.orbit-two{bottom:-170px;right:-100px;transform:rotate(28deg);border-color:#0284c721}
 .admin-language-float{position:absolute;top:20px;inset-inline-end:22px;border:1px solid #dce8e7;background:#fff;border-radius:10px;padding:8px 12px;color:#0d9488;font:800 11px var(--font-ui);cursor:pointer}
 .admin-mobile-scrim{display:none}
-@media(max-width:1180px){.admin-content{padding:24px 22px}.admin-topbar{padding:0 22px}.admin-sidebar{width:235px;flex-basis:235px}.admin-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-two-col{grid-template-columns:minmax(0,1.2fr) minmax(270px,1fr)}}
-@media(max-width:850px){.admin-sidebar{position:fixed;inset-block:0;inset-inline-start:0;transform:translateX(110%);transition:transform .25s;width:275px;max-width:85vw;box-shadow:0 20px 60px #001b2430}.admin-app[dir="ltr"] .admin-sidebar{transform:translateX(-110%)}.admin-sidebar.is-open{transform:translateX(0)!important}.admin-mobile-close,.admin-menu-btn{display:grid;place-items:center}.admin-mobile-close{margin-inline-start:auto}.admin-mobile-scrim{display:block;position:fixed;inset:0;background:#071a20a6;border:0;z-index:35}.admin-topbar{height:62px;padding:0 16px}.admin-content{padding:22px 16px}.admin-two-col,.admin-analytics-grid{grid-template-columns:1fr}.admin-analytics-grid .wide{grid-column:auto}.admin-family-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.admin-content{padding:18px 12px}.admin-topbar{padding:0 12px}.admin-live-state{display:none}.admin-topbar-actions{gap:6px}.admin-topbar-actions .admin-icon-btn{width:32px;height:32px}.admin-top-avatar{width:32px;height:32px}.admin-page-heading{align-items:flex-start;flex-direction:column;margin-bottom:17px}.admin-page-heading h1{font-size:22px}.admin-heading-actions{width:100%}.admin-period-select{flex:1}.admin-period-select select{flex:1}.admin-export-btn{padding:0 10px}.admin-welcome-banner{padding:19px 17px;min-height:170px}.welcome-copy{max-width:100%}.welcome-copy h2{font-size:18px;max-width:300px}.welcome-copy p{font-size:11px;max-width:300px}.welcome-art{position:absolute;opacity:.2;inset-inline-end:-70px;bottom:-5px;transform:scale(.8)}.welcome-meta{gap:10px;flex-wrap:wrap}.admin-kpi-grid,.admin-kpi-grid.three{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-metric-card{padding:12px}.admin-metric-card>strong{font-size:23px}.metric-label{font-size:11px}.admin-panel{padding:14px}.chart-area{height:190px}.chart-area.tall{height:250px}.admin-family-grid{grid-template-columns:1fr}.admin-footer{gap:10px;align-items:flex-start;flex-direction:column}.admin-search input{width:105px}.panel-heading{align-items:flex-start}.panel-badge{display:none}.admin-login-card{padding:23px 19px}.admin-list-foot{line-height:1.8}}
+@media(max-width:1180px){.admin-topbar{padding:0 22px}.admin-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-two-col{grid-template-columns:minmax(0,1.2fr) minmax(270px,1fr)}}
+@media(max-width:850px){.admin-sidebar{position:fixed;inset-block:0;inset-inline-start:0;transform:translateX(110%);transition:transform .25s;width:275px;max-width:85vw;box-shadow:0 20px 60px #001b2430}.admin-app[dir="ltr"] .admin-sidebar{transform:translateX(-110%)}.admin-sidebar.is-open{transform:translateX(0)!important}.admin-mobile-close,.admin-menu-btn{display:grid;place-items:center}.admin-mobile-close{margin-inline-start:auto}.admin-mobile-scrim{display:block;position:fixed;inset:0;background:#071a20a6;border:0;z-index:35}.admin-topbar{height:62px;padding:0 16px}.admin-two-col,.admin-analytics-grid{grid-template-columns:1fr}.admin-analytics-grid .wide{grid-column:auto}.admin-family-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.admin-topbar{padding:0 12px}.admin-live-state{display:none}.admin-topbar-actions{gap:6px}.admin-top-avatar{width:32px;height:32px}.admin-page-heading{align-items:flex-start;flex-direction:column;margin-bottom:17px}.admin-period-select{flex:1}.admin-period-select select{flex:1}.admin-export-btn{padding:0 10px}.admin-welcome-banner{padding:19px 17px;min-height:170px}.welcome-copy{max-width:100%}.welcome-copy h2{font-size:18px;max-width:300px}.welcome-copy p{font-size:11px;max-width:300px}.welcome-art{position:absolute;opacity:.2;inset-inline-end:-70px;bottom:-5px;transform:scale(.8)}.welcome-meta{gap:10px;flex-wrap:wrap}.admin-kpi-grid,.admin-kpi-grid.three{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-metric-card>strong{font-size:23px}.chart-area{height:190px}.chart-area.tall{height:250px}.admin-family-grid{grid-template-columns:1fr}.admin-footer{gap:10px;align-items:flex-start;flex-direction:column}.admin-search input{width:105px}.panel-heading{align-items:flex-start}.panel-badge{display:none}.admin-login-card{padding:23px 19px}}
 
 .admin-add-btn{height:35px;padding:0 12px;border:0;border-radius:10px;background:linear-gradient(100deg,#0f766e,#0369a1);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:800 11px var(--font-ui);cursor:pointer;box-shadow:0 6px 15px #0d948822}.admin-add-btn.centered{margin-top:16px}.admin-edit-btn{border:1px solid var(--admin-border);background:var(--admin-surface-2);color:var(--admin-teal);border-radius:8px;padding:5px 9px;font:800 11px var(--font-ui);cursor:pointer}.table-sub{display:block;color:var(--admin-muted);font-size:11px;margin-top:3px}
 .admin-modal-backdrop{position:fixed;inset:0;background:#071a20a8;backdrop-filter:blur(5px);z-index:100;display:grid;place-items:center;padding:18px}.admin-staff-modal{width:min(100%,620px);max-height:min(92vh,760px);overflow:auto;background:var(--admin-surface);border:1px solid var(--admin-border);border-radius:20px;padding:23px;box-shadow:0 25px 80px #001b2448;color:var(--admin-text)}
@@ -109,14 +109,10 @@
 @media(max-width:640px){.admin-pagination{align-items:flex-start;flex-direction:column}.admin-pagination>div{width:100%;justify-content:space-between}.family-card-stats{gap:6px}}
 
 /* Catalog content operations */
-.catalog-heading-actions{display:flex;align-items:center;gap:9px}
 .catalog-item-name{display:flex;align-items:center;gap:9px;min-width:170px}
 .catalog-item-name>span{width:34px;height:34px;border-radius:10px;background:var(--admin-surface-2);display:grid;place-items:center;font-size:18px}
 .catalog-item-name b,.catalog-item-name small{display:block}
-.catalog-item-name b{font-size:11px}
-.catalog-item-name small{font-size:11px;color:var(--admin-muted);margin-top:3px}
 .catalog-price{font:700 11px 'Plus Jakarta Sans',sans-serif;white-space:nowrap}
-.catalog-actions{display:flex;gap:5px}
 .catalog-actions .admin-edit-btn{white-space:nowrap}
 .catalog-modal{max-width:760px}
 .catalog-description{grid-column:1/-1}
@@ -172,7 +168,7 @@
 /* B2B store and trade management */
 .b2b-store-panel{overflow:hidden}
 .b2b-tabs{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 15px;margin-bottom:4px;border-bottom:1px solid var(--admin-border)}
-.b2b-tabs button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--admin-border);border-radius:11px;background:var(--admin-surface-2);color:var(--admin-muted);padding:9px 12px;font:800 11px var(--font-ui);cursor:pointer;transition:.18s}
+.b2b-tabs button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--admin-border);border-radius:11px;background:var(--admin-surface-2);color:var(--admin-muted);padding:9px 12px;font:800 11px var(--font-ui);cursor:pointer;transition:background-color .18s,background-image .18s,border-color .18s,color .18s,box-shadow .18s}
 .b2b-tabs button.active{background:linear-gradient(120deg,#0f766e,#0369a1);border-color:transparent;color:#fff;box-shadow:0 5px 14px #0284c729}
 .b2b-tabs button b{font-size:11px;padding:2px 6px;border-radius:20px;background:#ffffff24}
 .b2b-order-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
@@ -195,18 +191,10 @@
 
 /* B2B commercial operations */
 .b2b-document-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
-.b2b-document-card{min-width:0;border:1px solid var(--admin-border);border-radius:15px;padding:14px;background:var(--admin-surface-2)}
-.b2b-document-card .panel-heading{margin-bottom:10px}
 .b2b-document-card .panel-heading h3{font-size:13px}
 .b2b-document-card .admin-table{min-width:620px}
 .stock-warning{display:block;color:#a45a13;font-size:11px;font-weight:900;margin-top:3px}
-.b2b-order-status-select{max-width:145px;min-width:110px;height:31px;border:1px solid var(--admin-border);border-radius:8px;background:var(--admin-surface-2);color:var(--admin-text);padding:0 8px;font:800 11px var(--font-ui);cursor:pointer}
-.b2b-order-status-select:focus{outline:2px solid #0d94884a;border-color:var(--admin-teal)}
-@media(max-width:900px){.b2b-document-grid{grid-template-columns:1fr}}
 
-.b2b-stock-history-btn{display:inline-flex;align-items:center;gap:5px}
-.b2b-collection-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.stock-warning{display:block;color:#a45a13;font-size:11px;font-weight:900;margin-top:3px}
 
 /* B2B order composition */
 .b2b-order-lines{grid-column:1/-1;display:grid;gap:10px;padding:12px;border:1px solid var(--admin-border);border-radius:12px;background:var(--admin-surface-2)}
@@ -214,7 +202,7 @@
 .b2b-order-lines-head b{font-size:12px}
 .b2b-order-line{display:grid;grid-template-columns:minmax(0,1fr) 110px 34px;gap:8px}
 .b2b-order-line select,.b2b-order-line input{min-width:0;height:38px;border:1px solid var(--admin-border);border-radius:9px;background:var(--admin-surface);color:var(--admin-text);padding:0 10px;font:600 11px var(--font-ui)}
-@media(max-width:560px){.b2b-order-lines{grid-column:auto}.b2b-order-line{grid-template-columns:minmax(0,1fr) 78px 32px}}
+@media(max-width:560px){.b2b-order-lines{grid-column:auto}}
 
 
 /* Role-based access control workspace */
@@ -229,7 +217,7 @@
 .rbac-permission-item span{display:grid;gap:3px;min-width:0;flex:1}
 .rbac-permission-item b{font-size:11px;overflow-wrap:anywhere}
 .rbac-permission-item small{font-size:11px;color:var(--admin-muted);line-height:1.6}
-.rbac-permission-item caption{font-size:11px;color:var(--admin-muted);background:var(--admin-surface);border-radius:6px;padding:3px 5px;align-self:flex-start}
+.rbac-permission-item .rbac-permission-area{font-size:11px;color:var(--admin-muted);background:var(--admin-surface);border-radius:6px;padding:3px 5px;align-self:flex-start}
 .rbac-selected-count{font-size:11px;color:var(--admin-muted);font-weight:800}
 .rbac-role-select{min-width:150px;height:32px}
 .rbac-override-form{display:grid;grid-template-columns:1.1fr 1.2fr .8fr auto;gap:10px;align-items:end}
@@ -345,9 +333,6 @@
   }
 }
 @media (max-width: 380px) {
-  .admin-content {
-    padding-inline: 10px;
-  }
   .admin-kpi-grid,
   .admin-kpi-grid.three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -355,9 +340,6 @@
   .admin-metric-card,
   .admin-panel {
     min-width: 0;
-  }
-  .admin-metric-card > strong {
-    font-size: clamp(18px, 6vw, 23px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -387,7 +369,6 @@
   border-radius: 16px;
   box-shadow: 0 12px 24px -12px #0d948877, inset 0 1px 0 #ffffff55;
 }
-.admin-nav-group { margin-bottom: 21px; }
 .admin-nav-item {
   min-height: 42px;
   border: 1px solid transparent;
@@ -403,7 +384,6 @@
   background: color-mix(in srgb, var(--admin-surface) 90%, transparent);
   box-shadow: 0 8px 24px -24px rgba(7, 37, 43, .4);
 }
-.admin-content { padding-top: 32px; }
 .admin-page-heading { margin-bottom: 25px; }
 .admin-page-heading h1 { letter-spacing: -.8px; }
 .admin-welcome-banner {
@@ -419,8 +399,6 @@
   box-shadow: 0 10px 28px -25px rgba(9, 43, 49, .42);
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
-.admin-metric-card { padding: 17px; }
-.admin-panel { padding: 20px; }
 .metric-icon, .pulse-icon, .family-symbol, .person-avatar {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
 }
@@ -438,10 +416,6 @@
   transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 .admin-app :where(button:active) { transform: scale(.985); }
-.admin-app :where(button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible) {
-  outline: 2px solid var(--admin-teal);
-  outline-offset: 3px;
-}
 .admin-icon-btn, .admin-menu-btn, .admin-export-btn, .admin-period-select {
   border-radius: 12px;
 }
@@ -461,31 +435,20 @@
   }
   .admin-nav-item:hover { transform: translateX(-2px); }
 }
-@media (max-width: 850px) {
-  .admin-content { padding: 20px 16px 16px; }
-  .admin-topbar { padding-inline: 16px; }
-}
 @media (max-width: 520px) {
   .admin-page-heading { align-items: flex-start; flex-direction: column; }
-  .admin-heading-actions { width: 100%; flex-wrap: wrap; }
   .admin-welcome-banner { padding: 19px; }
   .welcome-art { width: 112px; opacity: .82; }
-  .admin-panel { padding: 15px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .admin-app *, .admin-app *::before, .admin-app *::after { transition-duration: .01ms !important; }
 }
 
 /* Control Center UX refinement — clearer hierarchy, calmer density and consistent controls. */
 .admin-app { font-size: 14px; line-height: 1.55; }
 .admin-sidebar { width: 270px; flex-basis: 270px; padding: 25px 17px 17px; }
-.admin-sidebar-brand { padding-bottom: 25px; }
 .admin-nav-group { margin-bottom: 20px; }
 .admin-nav-item { min-height: 43px; gap: 12px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; }
 .admin-nav-item svg { width: 18px; height: 18px; flex: 0 0 18px; }
 .admin-topbar { height: 74px; padding-inline: clamp(20px, 3vw, 42px); }
 .admin-content { max-width: 1680px; padding: 32px clamp(20px, 3vw, 42px) 24px; }
-.admin-page-heading { margin-bottom: 25px; }
 .admin-page-heading h1 { font-size: clamp(25px, 2.2vw, 30px); line-height: 1.3; }
 .admin-page-heading p { font-size: 13px; line-height: 1.7; }
 .admin-eyebrow { font-size: 11px; letter-spacing: .7px; }
@@ -502,10 +465,9 @@
 .admin-table th { padding: 12px 10px; font-size: 11px; }
 .admin-table td { padding: 13px 10px; font-size: 11px; }
 .admin-table td b { font-size: 11px; }
-.admin-period-select, .admin-export-btn { min-height: 42px; height: 42px; border-radius: 12px; font-size: 12px; }
-.admin-icon-btn, .admin-menu-btn { width: 40px; height: 40px; border-radius: 12px; }
+.admin-period-select, .admin-export-btn { min-height: 44px; height: 44px; border-radius: 12px; font-size: 12px; }
+.admin-icon-btn, .admin-menu-btn { width: 44px; height: 44px; border-radius: 12px; }
 .admin-app :where(button, input, select, textarea) { font-family: inherit; }
-.admin-app :where(button, a, input, select, textarea):focus-visible { outline: 3px solid color-mix(in srgb, var(--admin-teal) 65%, white); outline-offset: 3px; }
 .admin-app :where(button:disabled, input:disabled, select:disabled) { cursor: not-allowed; opacity: .58; }
 .admin-app :where(.admin-panel, .admin-metric-card, .admin-welcome-banner) { scroll-margin-top: 92px; }
 @media (max-width: 1100px) {
@@ -519,7 +481,6 @@
   .admin-sidebar { padding: 22px 15px 15px; }
 }
 @media (max-width: 560px) {
-  .admin-topbar { min-height: 60px; height: 60px; }
   .admin-content { padding: 18px 13px 24px; }
   .admin-page-heading { gap: 13px; }
   .admin-page-heading h1 { font-size: 22px; }
@@ -531,8 +492,6 @@
   .admin-metric-card > strong { font-size: 23px; }
   .admin-panel { padding: 15px; border-radius: 16px; }
   .admin-table th, .admin-table td { padding: 10px 8px; }
-  .admin-heading-actions { gap: 8px; }
-  .admin-period-select, .admin-export-btn { min-height: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .admin-app *, .admin-app *::before, .admin-app *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -698,7 +657,7 @@
 .admin-app :where(.admin-nav-item, .admin-period-select, .admin-export-btn, .admin-add-btn, .admin-edit-btn, .admin-cancel-btn, .admin-language-float) { min-height: 44px; }
 .admin-app :where(.panel-link, .admin-text-action) { min-height: 44px; display: inline-flex; align-items: center; }
 .admin-app .admin-search { height: 44px; }
-.admin-app .admin-search input { min-height: 42px; }
+.admin-app .admin-search input { min-height: 44px; }
 .admin-app :where(.admin-staff-form-grid input, .admin-staff-form-grid select, .b2b-order-line select, .b2b-order-line input, .rbac-role-picker select, .rbac-role-select, .rbac-override-form select, .b2b-order-status-select) { min-height: 44px; height: auto; }
 .admin-app .catalog-actions button { min-width: 44px; min-height: 44px; }
 .admin-app :where(.b2b-tabs > button, .b2b-overview-actions button, .b2b-overview-intro .admin-edit-btn, .catalog-heading-actions .admin-add-btn) { min-height: 44px; }
@@ -717,3 +676,392 @@
   .admin-period-select, .admin-export-btn { min-height: 44px; height: auto; }
   .b2b-tabs > button { min-height: 44px; }
 }
+
+/* Stage 3 presence dose (Maryam): calm page entrance, one gentle orb
+   breath, lazy-panel fallback, nav contrast floor. Identity unchanged. */
+@keyframes admin-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.admin-content > :nth-child(-n+4) { animation: admin-rise .32s ease both; }
+.admin-content > :nth-child(2) { animation-delay: .04s; }
+.admin-content > :nth-child(3) { animation-delay: .08s; }
+.admin-content > :nth-child(4) { animation-delay: .12s; }
+@keyframes admin-orb-breath { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(-8deg) translateY(-3px); } }
+.welcome-orb { animation: admin-orb-breath 6s ease-in-out infinite; }
+.admin-lazy-fallback { min-height: 120px; display: grid; place-items: center; color: var(--admin-muted); font-size: 12px; font-weight: 800; }
+.admin-nav-item.active { color: #0f766e; }
+.admin-dark .admin-nav-item.active { color: #7ce2d4; }
+.dynamic-content-filters > button b { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-content > :nth-child(-n+4), .welcome-orb, .admin-chart-skeleton { animation: none !important; }
+}
+
+/* Stage 4 final audit (Maryam): forced-colors focus stays visible. */
+@media (forced-colors: active) {
+  .admin-app :where(button, a, input, select, textarea):focus-visible,
+  .admin-login-wrap :where(button, a, input, select, textarea):focus-visible,
+  .admin-language-float:focus-visible { outline-color: Highlight; }
+}
+
+/* Stage 6 admin header/tools touch floor (Maryam): explicit 44px boxes for
+   icon-only header, navigation and dynamic-content modal controls, matching
+   the min-size floor above without changing colours or layout identity. */
+.admin-app .admin-topbar :where(.admin-icon-btn, .admin-menu-btn),
+.admin-app .admin-mobile-close,
+.admin-app .dynamic-content-modal .admin-icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  touch-action: manipulation;
+}
+.admin-app :where(.dynamic-content-filters > button, .dynamic-content-admin .catalog-actions button) {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+/* Stage 7 audit (Maryam) — identity, colours and resting layout unchanged.
+   Focus fix: .admin-search input, .admin-period-select select,
+   .admin-login-card input and staff-form fields set outline:0 with higher
+   specificity than the :where() focus-visible floor above, so keyboard
+   focus was invisible (search/period) or shadow-only (login/staff).
+   These selectors outrank the outline:0 rules; same identity teal. */
+.admin-app .admin-search input:focus-visible,
+.admin-app .admin-period-select select:focus-visible,
+.admin-login-wrap .admin-login-card input:focus-visible,
+.admin-app .admin-staff-form-grid :where(input, select):focus-visible,
+.admin-app .b2b-order-status-select:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 3px;
+}
+.admin-dark .admin-search input:focus-visible,
+.admin-dark .admin-period-select select:focus-visible,
+.admin-dark .admin-staff-form-grid :where(input, select):focus-visible,
+.admin-dark .b2b-order-status-select:focus-visible { outline-color: #2dd4bf; }
+
+/* Forced-colors: active nav/tab state was gradient + shadow only, both
+   stripped by forced-colors. Highlight outline/border restores it with
+   system colours only. */
+@media (forced-colors: active) {
+  .admin-app .admin-nav-item.active,
+  .admin-app .b2b-tabs > button.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .admin-app .status-pill.active { border: 1px solid Highlight; }
+  .admin-app .admin-search input:focus-visible,
+  .admin-app .admin-period-select select:focus-visible,
+  .admin-login-wrap .admin-login-card input:focus-visible,
+  .admin-app .admin-staff-form-grid :where(input, select):focus-visible,
+  .admin-app .b2b-order-status-select:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Narrow topbar: at <=560px the bar wraps (menu+breadcrumb, then three
+   44px actions + avatar cannot fit ~320px on one row) but height stayed
+   fixed at 60px, so the wrapped row overflowed the sticky header over
+   the content. Height now grows with the wrap; same surfaces/spacing. */
+@media (max-width: 560px) {
+  .admin-topbar { height: auto; padding-block: 8px; row-gap: 6px; }
+  .admin-topbar-left { min-width: 0; }
+  .admin-breadcrumb { min-width: 0; }
+  .admin-breadcrumb b { overflow-wrap: anywhere; }
+  .admin-topbar-actions { margin-inline-start: auto; }
+}
+
+/* Reduced-data: calm the decorative welcome-orb breath. Chart shimmer
+   and the refresh spin stay — they are loading feedback. */
+@media (prefers-reduced-data: reduce) {
+  .welcome-orb { animation: none !important; }
+}
+
+/* Stage 8 audit (Maryam) — identity, colours, font weights unchanged.
+   Presence dose: the dynamic-content modal reuses the existing calm
+   admin-rise entrance instead of appearing abruptly. */
+.dynamic-content-modal { animation: admin-rise .24s ease both; }
+
+/* Reduced-transparency: admin chrome drops backdrop blur and sits on the
+   solid existing surface, mirroring the mobile shell rule. The modal
+   scrim keeps its own dark colour, only more opaque. */
+@media (prefers-reduced-transparency: reduce) {
+  .admin-app .admin-topbar,
+  .admin-app .b2b-tabs,
+  .admin-app .admin-toast,
+  .admin-login-card,
+  .admin-modal-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .admin-app .admin-topbar { background: var(--admin-surface); }
+  .admin-app .b2b-tabs { background: var(--admin-surface-soft, var(--admin-surface)); }
+  .admin-login-card { background: #fff; }
+  .admin-modal-backdrop { background: #071a20d9; }
+}
+
+/* Reduced-data: decorative entrances rest too (welcome orb already did);
+   loading shimmer/spin stay as progress feedback. */
+@media (prefers-reduced-data: reduce) {
+  .admin-content > :nth-child(-n+4),
+  .dynamic-content-modal { animation: none !important; }
+}
+
+/* Forced-colors: published/verified state was tint-only; a Highlight
+   border restores it beside its text label. */
+@media (forced-colors: active) {
+  .admin-app .directory-verified.is-verified { border: 1px solid Highlight; }
+}
+
+/* Narrow dynamic-content modal: at <=400px the cancel + long primary
+   label squeezed side by side inside 18px scrim + 17px card padding.
+   Actions stack full-width (44px floor already applies) and the scrim
+   padding eases so the form keeps usable width. */
+@media (max-width: 400px) {
+  .dynamic-content-modal .admin-modal-actions { flex-direction: column-reverse; }
+  .dynamic-content-modal .admin-modal-actions > button { width: 100%; }
+}
+
+/* Stage 9 audit (Maryam) — identity, colours, font weights unchanged.
+   The stage-8 dynamic-content modal entrance was calmed for
+   reduced-data but not for reduced-motion; it rests there too. */
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-content-modal { animation: none !important; }
+}
+
+/* Long admin toasts (now full friendly sentences) had no width cap, so
+   they overflowed a ~320px screen; they wrap inside the viewport and
+   the icon never squashes. Auth errors wrap the same way. */
+.admin-toast {
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.admin-toast svg { flex: 0 0 auto; }
+.admin-auth-error { overflow-wrap: anywhere; }
+
+/* Narrow admin modals generally (stage 8 covered dynamic-content only):
+   at <=400px every modal's actions stack full-width instead of squeezing
+   cancel beside a long primary label, and card padding eases. */
+@media (max-width: 400px) {
+  .admin-staff-modal { padding: 15px; }
+  .admin-modal-actions { flex-direction: column-reverse; }
+  .admin-modal-actions > button { width: 100%; }
+}
+
+/* Reduced-transparency: the welcome chip sat on a translucent white;
+   it uses the solid existing white instead. */
+@media (prefers-reduced-transparency: reduce) {
+  .welcome-chip { background: #fff; }
+}
+
+/* Forced-colors: toast, modal, login card and chart skeleton were
+   shadow/tint-defined, so their edges vanished; system-colour borders
+   restore them. The auth error keeps a Highlight edge beside its text. */
+@media (forced-colors: active) {
+  .admin-toast,
+  .admin-staff-modal,
+  .admin-login-card,
+  .admin-chart-skeleton { border: 1px solid CanvasText; }
+  .admin-auth-error { border-color: Highlight; }
+}
+
+/* Stage 10 audit (Maryam) — identity, colours, font weights unchanged.
+   Every admin modal now shares the calm entrance the dynamic-content
+   modal already had; the dialog container itself takes focus only as a
+   fallback, so it shows no ring. Height uses dvh so mobile browser
+   chrome cannot push the actions off-screen, and the scrim respects
+   safe areas and contains its own scroll. */
+.admin-staff-modal { animation: admin-rise .24s ease both; max-height: min(92dvh, 760px); overscroll-behavior: contain; }
+.admin-staff-modal:focus { outline: none; }
+.admin-modal-backdrop {
+  overscroll-behavior: contain;
+  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+@media (max-width: 400px) {
+  .admin-modal-backdrop {
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+}
+/* Save-failure toasts fire while their modal is still open; the toast
+   sat below the modal scrim (z 90 < 100) and was invisible exactly when
+   it mattered. It now floats above the scrim, same look. */
+.admin-toast { z-index: 110; }
+/* Closed mobile drawer was only translated off-canvas, so its nav stayed
+   keyboard/AT reachable. Visibility removes it from tab order too; the
+   slide still animates because visibility flips after the transform. */
+@media (max-width: 850px) {
+  .admin-sidebar { transition: transform .25s, visibility 0s linear .25s; }
+  .admin-sidebar:not(.is-open) { visibility: hidden; }
+  .admin-sidebar.is-open { visibility: visible; transition: transform .25s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-staff-modal { animation: none !important; }
+  .admin-sidebar { transition: none; }
+}
+/* Reduced-data: full-screen backdrop blur is the priciest paint in the
+   admin shell; surfaces keep their existing colours without it. */
+@media (prefers-reduced-data: reduce) {
+  .admin-staff-modal { animation: none !important; }
+  .admin-modal-backdrop,
+  .admin-app .admin-topbar,
+  .admin-app .b2b-tabs,
+  .admin-login-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+/* Forced-colors: pressed filter state and disabled controls were
+   tint/opacity only; system colours restore both beside their labels. */
+@media (forced-colors: active) {
+  .admin-app .dynamic-content-filters > button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .admin-app :where(button, input, select, textarea):disabled { color: GrayText; }
+  .admin-staff-modal { border: 1px solid CanvasText; }
+}
+
+/* Stage 11 audit (Maryam) — identity, colours, font weights unchanged.
+   Order-line remove button is a 44px icon button but its grid column
+   stayed 34/32px, so it overflowed its row; the column now fits it. */
+.b2b-order-line { grid-template-columns: minmax(0, 1fr) 110px 44px; }
+@media (max-width: 560px) {
+  .b2b-order-line { grid-template-columns: minmax(0, 1fr) 72px 44px; }
+}
+/* Lazy-panel failure fallback: message and retry stack calmly. */
+.admin-lazy-fallback { gap: 12px; padding: 20px; text-align: center; line-height: 1.7; }
+/* Long admin lists: off-screen cards/rows skip rendering work until
+   they approach the viewport; intrinsic size keeps scroll stable. */
+.admin-app .family-admin-card { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+.admin-app .audit-row { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+.admin-app .b2b-document-card { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+/* Reduced-transparency: the mobile scrim keeps its colour, more opaque. */
+@media (prefers-reduced-transparency: reduce) {
+  .admin-mobile-scrim { background: #071a20d9; }
+}
+/* Forced-colors: status/override pills were tint-only; system-colour
+   borders restore their edges beside their text labels. */
+@media (forced-colors: active) {
+  .admin-app .status-pill,
+  .admin-app .rbac-override-badge { border: 1px solid CanvasText; }
+  .admin-app .rbac-override-badge.is-denied { border-color: Highlight; }
+}
+
+/* Stage 12 audit (Maryam) — identity, colours, font weights unchanged.
+   Long secondary lists skip off-screen rendering like the stage-11
+   cards; intrinsic sizes keep the scrollbar stable. */
+.admin-app .rbac-override-list > div { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.admin-app .admin-detail-list > div { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+.admin-app .admin-detail-children article { content-visibility: auto; contain-intrinsic-size: auto 96px; }
+.admin-app .admin-family-row { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+.admin-app .b2b-overview-list > div { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+/* Keyboard focus inside horizontally scrolling tables/tabs keeps a
+   breathing gap from the scroll edge instead of hugging/clipping it. */
+.admin-app .admin-table-wrap { scroll-padding-inline: 12px; }
+.admin-app .b2b-tabs { scroll-padding-inline: 10px; }
+.admin-app .admin-staff-modal { scroll-padding-block: 16px; }
+/* Language switch on the login screen meets the same 44px width floor
+   its height already had. */
+.admin-language-float { min-width: 44px; touch-action: manipulation; }
+/* Reduced-data: the toast's backdrop blur rests with the other chrome. */
+@media (prefers-reduced-data: reduce) {
+  .admin-toast { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+/* Forced-colors: panel/table/tab edges were tint-and-shadow defined. */
+@media (forced-colors: active) {
+  .admin-app .admin-panel,
+  .admin-app .admin-table-wrap,
+  .admin-app .b2b-tabs,
+  .admin-app .admin-welcome-banner,
+  .admin-app .admin-search { border: 1px solid CanvasText; }
+  .admin-app .b2b-tabs > button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Stage 13 audit (Maryam) — identity, colours, font weights unchanged.
+   Long permission/legend lists skip off-screen rendering like the
+   stage-11/12 lists; intrinsic sizes keep the scrollbar stable. */
+.admin-app .rbac-permission-item { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+.admin-app .admin-legend > div { content-visibility: auto; contain-intrinsic-size: auto 20px; }
+/* Pagination: buttons keep the 44px floor in both axes and the page
+   indicator (the focus landing spot after a page change) shows the
+   same identity focus ring as every other admin control. */
+.admin-app .admin-pagination button { min-width: 44px; min-height: 44px; touch-action: manipulation; }
+.admin-app .admin-pagination small:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.admin-dark .admin-pagination small:focus-visible { outline-color: #2dd4bf; }
+/* Focus floor for non-button stops inside admin (chart surfaces,
+   summary, role/tab widgets) that the button/link/input rule missed. */
+.admin-app :where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 3px;
+}
+.admin-dark :where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline-color: #2dd4bf;
+}
+/* Screen-reader-only result count for the dynamic-content search. */
+.admin-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Forced-colors: progress tracks, legend/live dots and icon tiles were
+   gradient/tint only, so the fill and state cues vanished. System
+   colours restore them beside their existing text labels. */
+@media (forced-colors: active) {
+  .admin-app .capacity-track,
+  .admin-app .scale-track { border: 1px solid CanvasText; }
+  .admin-app .capacity-track i,
+  .admin-app .scale-track i { background: Highlight; }
+  .admin-app .admin-legend i,
+  .admin-app .admin-live-state span { border: 1px solid CanvasText; background: Highlight; }
+  .admin-app :where(.metric-icon, .pulse-icon, .family-symbol, .welcome-orb, .welcome-float) {
+    border: 1px solid CanvasText;
+  }
+  .admin-app .admin-pagination small:focus-visible,
+  .admin-app :where([role="button"], [role="tab"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Stage 14 audit (Maryam) — identity, colours, font weights unchanged.
+   Narrow panel headings: the heading row never wrapped, so title +
+   search (+ add button) squeezed side by side at phone widths. The
+   actions now drop to their own full-width row; the search field
+   itself flexes to fill its box instead of leaving dead space. */
+.admin-app .admin-search input { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 720px) {
+  .admin-app .panel-heading { flex-wrap: wrap; }
+  .admin-app .panel-heading > * { min-width: 0; }
+  .admin-app .panel-heading .catalog-heading-actions { flex: 1 1 100%; }
+}
+/* Long pulse list skips off-screen rendering like the stage-11/12/13
+   lists; intrinsic size keeps the scrollbar stable. */
+.admin-app .pulse-list > div { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+/* Forced-colors: checked/current admin state gets the same Highlight
+   cue the shell received in stage 14. */
+@media (forced-colors: active) {
+  .admin-app :where(button, [role="switch"], [role="radio"])[aria-checked="true"],
+  .admin-app :where(button, a)[aria-current]:not([aria-current="false"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Stage 16 audit (Maryam): removed 28 rules whose every property was
+   redeclared by a later same-selector, same-context rule, and added
+   .b2b-order-status-select to the forced-colors Highlight focus list
+   it was missing from. Computed styles otherwise unchanged. */

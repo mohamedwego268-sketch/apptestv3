@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChildProfile,
   LanguageCode,
@@ -6,6 +6,7 @@ import {
   locText,
 } from '../domain/familySpaceCore';
 import { ThreeDChildAvatar, ThreeDIcon } from './ThreeDVisuals';
+import { nourCompletedMonths, nourFocusSoon, nourFormatGrowthMeasurement, nourListWindow, nourSafeGrowthMeasurement } from '../features/NourDailyDelight';
 
 export interface GrowthDataPoint {
   milestoneKey: string;
@@ -35,15 +36,15 @@ export function buildChildGrowthTimeline(
   language: LanguageCode
 ): GrowthDataPoint[] {
   const isEn = language === 'en';
-  const height = Number(child.growthHeightCm);
-  const weight = Number(child.growthWeightKg);
+  // نفس حدود تسجيل القياس: قيمة بره الواقع ما تتعرضش كقياس.
+  const height = nourSafeGrowthMeasurement(child.growthHeightCm, 'heightCm') ?? 0;
+  const weight = nourSafeGrowthMeasurement(child.growthWeightKg, 'weightKg') ?? 0;
   if (!(height > 0) && !(weight > 0)) return [];
 
-  const birthDate = new Date(child.birth);
-  const now = new Date();
-  const months = Number.isNaN(birthDate.getTime())
-    ? 0
-    : Math.max(0, (now.getFullYear() - birthDate.getFullYear()) * 12 + now.getMonth() - birthDate.getMonth());
+  // شهور كاملة باليوم المحلي، وآخر يوم في شهر أقصر يكمل الشهر:
+  // مولود ٣١ يناير ما يفضلش «٠ شهر» يوم ٢٨ فبراير.
+  const birthKey = typeof child.birth === 'string' ? child.birth.trim().slice(0, 10) : '';
+  const months = nourCompletedMonths(birthKey) ?? 0;
   const ageLabel = months === 0
     ? (isEn ? 'Current record' : 'القياس المسجل')
     : months < 12
@@ -72,11 +73,33 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
   const [selectedChildId, setSelectedChildId] = useState<number>(
     initialSelectedChildId || kids[0]?.id || 0
   );
+  // تبديل الطفل من بره يوصل هنا: القياسات ما تفضلش لطفل سابق.
+  useEffect(() => {
+    if (initialSelectedChildId && kids.some((kid) => kid.id === initialSelectedChildId)) {
+      setSelectedChildId(initialSelectedChildId);
+    } else if (kids.length > 0 && !kids.some((kid) => kid.id === selectedChildId)) {
+      // طفل اتحذف: الاختيار القديم ما يرجعش لو نفس المعرّف ظهر تاني.
+      setSelectedChildId(kids[0].id);
+    }
+  }, [initialSelectedChildId, kids, selectedChildId]);
 
   const activeChild = useMemo(
     () => kids.find((k) => k.id === selectedChildId) || kids[0] || null,
     [kids, selectedChildId]
   );
+  // مبدّل الأطفال بدفعة محدودة، والمختار الحالي يفضل ظاهر حتى لو بره الدفعة.
+  const [visibleKidCount, setVisibleKidCount] = useState(12);
+  const kidWindow = nourListWindow(kids.length, visibleKidCount, 12);
+  const switcherKids = kids.slice(0, kidWindow.shown);
+  const activeOutsideWindow = Boolean(
+    activeChild && !switcherKids.some((kid) => kid.id === activeChild.id),
+  );
+  if (activeChild && activeOutsideWindow) {
+    switcherKids.push(activeChild);
+  }
+  // المختار الظاهر بره الدفعة مش «مخفي»: العدد الصريح ينقص واحد.
+  const hiddenKidCount = Math.max(0, kidWindow.hidden - (activeOutsideWindow ? 1 : 0));
+  const chartRef = React.useRef<HTMLDivElement | null>(null);
 
   if (!activeChild) {
     return null;
@@ -84,19 +107,22 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
 
   const ageInfo = calculateChildAge(activeChild.birth, language);
   const displayKidName = locText(activeChild.name, language);
-  const currentHeightCm = Number(activeChild.growthHeightCm) > 0 ? Number(activeChild.growthHeightCm) : 0;
-  const currentWeightKg = Number(activeChild.growthWeightKg) > 0 ? Number(activeChild.growthWeightKg) : 0;
+  const currentHeightCm = nourSafeGrowthMeasurement(activeChild.growthHeightCm, 'heightCm') ?? 0;
+  const currentWeightKg = nourSafeGrowthMeasurement(activeChild.growthWeightKg, 'weightKg') ?? 0;
   const hasGrowthMeasurements = currentHeightCm > 0 || currentWeightKg > 0;
 
 
   return (
     <div
+      ref={chartRef}
+      tabIndex={-1}
+      aria-label={isEn ? 'Growth measurements' : 'قياسات النمو'}
       data-testid="child-growth-chart-card"
-      className="rounded-[24px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-6 space-y-5 shadow-2xs"
+      className="rounded-[24px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-6 space-y-5 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
     >
       {/* Top Header: Title and Child Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3.5">
+        <div className="flex min-w-0 items-start sm:items-center gap-3.5">
           <ThreeDChildAvatar
             name={displayKidName}
             gender={activeChild.gender}
@@ -106,8 +132,8 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
             useIllustratedAvatar={activeChild.useIllustratedAvatar}
             size="md"
           />
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-50 text-teal-900 dark:bg-[#142430] dark:text-[#A5F3FC] border border-teal-200/70 dark:border-[#1E3646]">
+          <div className="min-w-0">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-50 text-teal-900 dark:bg-[#142430] dark:text-[#A5F3FC] border border-teal-200/70 dark:border-[#1E3646]">
               <ThreeDIcon id="health" size={13} />
               <span>
                 {isEn
@@ -115,7 +141,7 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
                   : 'سجل قياسات النمو المسجلة'}
               </span>
             </div>
-            <h3 className="text-base sm:text-lg font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] mt-1">
+            <h3 className="break-words text-base sm:text-lg font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] mt-1">
               {isEn
                 ? `${displayKidName}'s Growth Measurements (${ageInfo.label})`
                 : `قياسات نمو ${displayKidName} (${ageInfo.label})`}
@@ -129,9 +155,9 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
             <div
               role="group"
               aria-label={isEn ? 'Select Child' : 'اختار الطفل'}
-              className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[var(--color-control-muted)] dark:bg-[#0B131A] border border-[var(--color-border)] dark:border-[#1E3646]"
+              className="flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto p-1 rounded-2xl bg-[var(--color-control-muted)] dark:bg-[#0B131A] border border-[var(--color-border)] dark:border-[#1E3646]"
             >
-              {kids.map((kid) => {
+              {switcherKids.map((kid) => {
                 const isSelected = kid.id === activeChild.id;
                 return (
                   <button
@@ -139,18 +165,27 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
                     type="button"
                     onClick={() => setSelectedChildId(kid.id)}
                     aria-pressed={isSelected}
-                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    className={`min-h-[44px] min-w-0 shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold transition-colors motion-reduce:transition-none flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] ${
                       isSelected
                         ? 'bg-[#0d9488] text-white shadow-2xs'
                         : 'text-[var(--color-muted)] dark:text-[#94A3B8] hover:text-[var(--color-text)] dark:hover:text-[#F8FAFC]'
                     }`}
                   >
                     <span>{kid.emoji || (kid.gender === 'girl' ? '👧🏻' : '👦🏻')}</span>
-                    <span>{locText(kid.name, language)}</span>
+                    <span className="max-w-[9rem] truncate text-start">{locText(kid.name, language)}</span>
                   </button>
                 );
               })}
             </div>
+          )}
+          {hiddenKidCount > 0 && (
+            <button
+              type="button"
+              onClick={() => { setVisibleKidCount(kidWindow.nextVisible); if (kidWindow.nextVisible >= kids.length) nourFocusSoon(() => chartRef.current); }}
+              className="min-h-[44px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] px-3 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+            >
+              {isEn ? `More children (${hiddenKidCount} hidden)` : `أطفال أكتر (${hiddenKidCount} مخفيين)`}
+            </button>
           )}
         </div>
       </div>
@@ -162,10 +197,10 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
             📏 {isEn ? 'Current Height' : 'الطول الحالي'}
           </div>
           <div
-            dir="ltr"
+            dir={currentHeightCm > 0 ? 'ltr' : undefined}
             className="text-lg sm:text-xl font-extrabold text-[#0d9488] dark:text-[#2DD4BF] tabular-nums mt-0.5"
           >
-            {currentHeightCm > 0 ? `${currentHeightCm} cm` : (isEn ? 'Not recorded' : 'غير مسجل')}
+            {currentHeightCm > 0 ? `${nourFormatGrowthMeasurement(currentHeightCm, 'heightCm')} cm` : (isEn ? 'Not recorded' : 'غير مسجل')}
           </div>
           <div className="text-[11px] font-semibold text-emerald-700 dark:text-[#A5F3FC] mt-0.5">
             {isEn ? 'Profile measurement' : 'قياس الملف المسجل'}
@@ -177,10 +212,10 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
             📊 {isEn ? 'Current Weight' : 'الوزن الحالي'}
           </div>
           <div
-            dir="ltr"
+            dir={currentWeightKg > 0 ? 'ltr' : undefined}
             className="text-lg sm:text-xl font-extrabold text-[#EA580C] dark:text-[#FB923C] tabular-nums mt-0.5"
           >
-            {currentWeightKg > 0 ? `${currentWeightKg} kg` : (isEn ? 'Not recorded' : 'غير مسجل')}
+            {currentWeightKg > 0 ? `${nourFormatGrowthMeasurement(currentWeightKg, 'weightKg')} kg` : (isEn ? 'Not recorded' : 'غير مسجل')}
           </div>
           <div className="text-[11px] font-semibold text-amber-700 dark:text-[#FDE68A] mt-0.5">
             {isEn ? 'Profile measurement' : 'قياس الملف المسجل'}
@@ -210,7 +245,7 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
             <button
               type="button"
               onClick={() => onEditChildGrowth(activeChild)}
-              className="mt-1 inline-flex min-h-[44px] items-center text-start text-[11px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline cursor-pointer"
+              className="mt-1 inline-flex min-h-[44px] items-center rounded-lg text-start text-[11px] font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
             >
               ✏️ {isEn ? 'Update Measurements' : 'تحديث القياسات'}
             </button>
@@ -229,10 +264,7 @@ export const ChildGrowthChart: React.FC<ChildGrowthChartProps> = ({
             <h4 className="text-sm font-extrabold text-[var(--color-text)] dark:text-white">{isEn ? 'Saved measurements' : 'القياسات المسجلة'}</h4>
             <span className="text-[11px] font-bold text-[var(--color-muted)]">{isEn ? 'Current profile data' : 'بيانات ملف الطفل الحالية'}</span>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {currentHeightCm > 0 && <div className="rounded-xl bg-teal-50 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-900 p-3"><span className="text-xs text-teal-800 dark:text-teal-200">{isEn ? 'Height' : 'الطول'}</span><strong dir="ltr" className="block mt-1 text-xl text-teal-800 dark:text-teal-200">{currentHeightCm} cm</strong></div>}
-            {currentWeightKg > 0 && <div className="rounded-xl bg-orange-50 dark:bg-orange-950/20 border border-orange-200/70 dark:border-orange-900 p-3"><span className="text-xs text-orange-800 dark:text-orange-200">{isEn ? 'Weight' : 'الوزن'}</span><strong dir="ltr" className="block mt-1 text-xl text-orange-800 dark:text-orange-200">{currentWeightKg} kg</strong></div>}
-          </div>
+          {/* القياسات نفسها فوق مرة واحدة بس، من غير تكرارها هنا */}
           <p className="text-xs leading-6 text-[var(--color-muted)]">{isEn ? 'A trend needs dated measurements over time. Add future measurements from the child profile to build a real history. This view does not estimate missing values or assess health.' : 'عرض اتجاه النمو يحتاج قياسات مؤرخة على فترات. أضف قياسات لاحقة من ملف الطفل لبناء تاريخ حقيقي. لا نقدّر هنا قياسات ناقصة ولا نصدر حكمًا صحيًا.'}</p>
         </div>
       ) : (
