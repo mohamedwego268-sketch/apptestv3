@@ -1003,7 +1003,6 @@ export interface CommercialCatalogItem {
 export type CommercialItem = CommercialCatalogItem;
 
 export const STORAGE_KEY = 'family-space-v1';
-export const DEMO_OTP_CODE = '123456';
 
 export const DEFAULT_PARENT_ACCOUNTS: {
   mother: ParentAccountProfile;

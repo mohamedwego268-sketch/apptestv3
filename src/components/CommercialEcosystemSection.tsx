@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   COMMERCIAL_CATALOG,
   CartItem,
-  CheckoutPaymentMethodType,
   CommercialCatalogItem,
   CountryCode,
   CurrencyCode,
@@ -10,12 +9,10 @@ import {
   DemoServiceBooking,
   DemoShippingAddress,
   LanguageCode,
-  calculateCheckoutSummary,
   convertCatalogPrice,
   formatCurrency,
   getCountryMetadata,
   getEmptyStateCopy,
-  getPaymentMethodLabels,
   locText,
 } from '../domain/familySpaceCore';
 import { ThreeDIcon } from './ThreeDVisuals';
@@ -174,7 +171,6 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   onAddToCart,
   onUpdateCartQuantity,
   onRemoveFromCart,
-  onUpdateShippingAddress,
   onCompleteDemoCheckout,
   onShowToast = () => {},
   darkMode,
@@ -257,13 +253,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   const [storeFlowStep, setStoreFlowStep] = useState<'catalog' | 'checkout' | 'confirmed'>(
     initialOpenCheckout ? 'checkout' : 'catalog'
   );
-  const [paymentCategory, setPaymentCategory] = useState<'electronic' | 'cod'>('electronic');
-  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethodType>('electronic_card');
-  const [testCardHolder, setTestCardHolder] = useState('AHMED & SARA');
-  const [testCardNumber, setTestCardNumber] = useState('4242 •••• •••• 4242');
-  const [testCardExpiry, setTestCardExpiry] = useState('09/28');
-  const [testCardCvv, setTestCardCvv] = useState('888');
-  const [paymentProcessing, setPaymentProcessing] = useState(false);
+  const [demoCheckoutProcessing, setDemoCheckoutProcessing] = useState(false);
   const [confirmedOrderSnapshot, setConfirmedOrderSnapshot] = useState<DemoOrder | null>(null);
   const [showLiveTracking, setShowLiveTracking] = useState(initialCategoryId === 'live_tracking');
   const [expandedProductMetaIds, setExpandedProductMetaIds] = useState<number[]>([]);
@@ -978,12 +968,10 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
     (cartItem) => !activeCatalogSource.some((catalogItem) => catalogItem.id === cartItem.productId)
   );
 
-  const checkoutTotals = calculateCheckoutSummary(effectiveCheckoutCart, currency, paymentMethod, activeCatalogSource);
   const cartTotalCount = cartEnriched.reduce((acc, c) => acc + c.quantity, 0);
-  const cartTotalAmount = checkoutTotals.subtotal;
-  const deliveryFee = cartEnriched.length > 0 ? checkoutTotals.deliveryFee : 0;
-  const codFee = cartEnriched.length > 0 ? checkoutTotals.codFee : 0;
-  const grandTotal = cartEnriched.length > 0 ? checkoutTotals.grandTotal : 0;
+  // Simulation total = products only. No delivery or payment fee is added or collected.
+  const cartTotalAmount = cartEnriched.reduce((acc, c) => acc + c.lineTotal, 0);
+  const grandTotal = cartTotalAmount;
 
   const handleClearCartForEmptyState = () => {
     cart.forEach((ci) => onRemoveFromCart(ci.productId, ci.selectedVariant));
@@ -997,16 +985,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   const activeStage = DELIVERY_TIMELINE_STAGES[trackingStageIdx] || DELIVERY_TIMELINE_STAGES[2];
   const latestOrder = confirmedOrderSnapshot || orders[0];
 
-  const handleSelectCategoryMode = (cat: 'electronic' | 'cod') => {
-    setPaymentCategory(cat);
-    if (cat === 'cod') {
-      setPaymentMethod('cod');
-    } else if (paymentMethod === 'cod') {
-      setPaymentMethod('electronic_card');
-    }
-  };
-
-  const handleProcessTestPayment = (overrideMethod?: CheckoutPaymentMethodType) => {
+  const handleCompleteDemoOrder = () => {
+    if (demoCheckoutProcessing) return;
     if (!allowDemoData) {
       onShowToast(isEn ? 'Checkout is not available yet. No payment has been taken.' : 'إتمام الطلب غير متاح حالياً، ولم يتم تحصيل أي مبلغ.');
       return;
@@ -1015,30 +995,12 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
       onShowToast(isEn ? 'Some cart items are no longer in the current catalog. Remove them before continuing.' : 'بعض عناصر السلة لم تعد موجودة في الكتالوج الحالي. احذفها قبل المتابعة.');
       return;
     }
-    const chosenMethod = overrideMethod || paymentMethod;
-    if (overrideMethod) {
-      setPaymentMethod(overrideMethod);
-      setPaymentCategory(overrideMethod === 'cod' ? 'cod' : 'electronic');
-    }
 
-    if (chosenMethod === 'electronic_card') {
-      if (!testCardNumber.trim() || !testCardExpiry.trim() || !testCardCvv.trim()) {
-        onShowToast(
-          isEn
-            ? 'Please complete your card details to proceed with Electronic Payment.'
-            : 'يرجى استكمال بيانات البطاقة البنكية لإتمام الدفع الإلكتروني.'
-        );
-        return;
-      }
-    }
-
-    setPaymentProcessing(true);
-    const pmInfo = getPaymentMethodLabels(chosenMethod);
-    const snapshotTotals = calculateCheckoutSummary(effectiveCheckoutCart, currency, chosenMethod, activeCatalogSource);
-
+    setDemoCheckoutProcessing(true);
     const newConfirmedSnapshot: DemoOrder = {
       id: `FS-${String(Date.now()).slice(-5)}`,
       createdAt: new Date().toISOString(),
+      // Keep one line per product + selected size/option, exactly as shown in the cart.
       items: cartEnriched.map((ci) => ({
         productId: ci.productId,
         name: isEn ? ci.product.nameEn : ci.product.name,
@@ -1046,18 +1008,17 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         unitPrice: ci.unitPrice,
         variant: ci.selectedVariant,
       })),
-      totalAmount: snapshotTotals.grandTotal,
-      deliveryFee: snapshotTotals.deliveryFee + snapshotTotals.codFee,
+      totalAmount: cartTotalAmount,
+      deliveryFee: 0,
       currency,
       shippingAddress,
-      paymentMethod: chosenMethod,
-      paymentMethodLabelAr: pmInfo.labelAr,
-      paymentMethodLabelEn: pmInfo.labelEn,
+      paymentMethodLabelAr: 'محاكاة آمنة بضغطة واحدة — من غير دفع حقيقي',
+      paymentMethodLabelEn: 'Safe one-tap simulation — no real payment',
       status: 'confirmed_demo',
     };
 
     window.setTimeout(() => {
-      setPaymentProcessing(false);
+      setDemoCheckoutProcessing(false);
       setConfirmedOrderSnapshot(newConfirmedSnapshot);
       onCompleteDemoCheckout(newConfirmedSnapshot);
       setShowCartPanel(true);
@@ -1065,8 +1026,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
       setTrackingStageIdx(0);
       onShowToast(
         isEn
-          ? `✓ Order #${newConfirmedSnapshot.id} Confirmed via ${pmInfo.labelEn}!`
-          : `✓ تم تأكيد الطلب #${newConfirmedSnapshot.id} بنجاح (${pmInfo.labelAr})!`
+          ? 'Demo done — no payment was taken and no delivery was booked.'
+          : 'خلصت التجربة — مفيش دفع اتخصم ولا توصيل اتحجز.'
       );
     }, 300);
   };
@@ -1231,7 +1192,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" data-testid="store-demo-start-purchase" onClick={startGuidedPurchase} className="min-h-[58px] rounded-2xl bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2.5 flex items-center gap-3 text-start shadow-sm transition-colors">
               <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl shrink-0">🛍️</span>
-              <span className="min-w-0"><span className="block text-xs font-black">{isEn ? 'Try buying a product' : 'جرّب شراء منتج'}</span><span className="block mt-0.5 text-[10px] text-white/80">{isEn ? 'Cart · Address · Payment · Order tracking' : 'السلة · العنوان · الدفع التجريبي · تتبع الطلب'}</span></span>
+              <span className="min-w-0"><span className="block text-xs font-black">{isEn ? 'Try buying a product' : 'جرّب شراء منتج'}</span><span className="block mt-0.5 text-[10px] text-white/80">{isEn ? 'Cart · One-tap demo · Sample tracking' : 'السلة · إتمام بضغطة واحدة · نموذج تتبع'}</span></span>
               <span className="ms-auto text-lg" aria-hidden="true">{isEn ? '→' : '←'}</span>
             </button>
             <button type="button" data-testid="store-demo-start-booking" onClick={startGuidedBooking} className="min-h-[58px] rounded-2xl border border-orange-200 dark:border-orange-900/60 bg-white/85 dark:bg-white/5 hover:border-orange-400 px-3.5 py-2.5 flex items-center gap-3 text-start shadow-sm transition-colors">
@@ -1573,10 +1534,10 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         <div className="rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-2 shadow-2xs">
           <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold text-[var(--color-muted)]">
             <span>🛍️ {isEn ? 'Store' : 'المتجر'}</span><span>›</span>
-            <span>💳 {isEn ? 'Checkout' : 'الدفع'}</span><span>›</span>
+            <span>🧪 {isEn ? 'Demo checkout' : 'تجربة إتمام الطلب'}</span><span>›</span>
             <span>✅ {isEn ? 'Confirmed' : 'التأكيد'}</span>
           </div>
-          <p className="mt-1 text-center text-[9px] text-[var(--color-muted)]">🔒 {isEn ? 'Demo checkout · No real payment is processed' : 'دفع تجريبي · لا يتم تحصيل أي أموال'}</p>
+          <p className="mt-1 text-center text-[9px] text-[var(--color-muted)]">🛡️ {isEn ? 'Safe simulation · No payment details, no charge, no delivery' : 'محاكاة آمنة · من غير بيانات دفع، ولا تحصيل، ولا توصيل حقيقي'}</p>
         </div>
       )}
 
@@ -2051,8 +2012,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                       ? 'ORDER CONFIRMED'
                       : 'تم تأكيد الطلب التجريبي'
                     : isEn
-                    ? 'SECURE CHECKOUT'
-                    : 'شاشة إتمام الطلب وتأكيد الدفع'}
+                    ? 'DEMO CHECKOUT'
+                    : 'تجربة إتمام الطلب'}
                 </span>
                 <h3 className="text-sm sm:text-base font-extrabold text-[var(--color-text)] mt-0.5">
                   {storeFlowStep === 'confirmed'
@@ -2060,8 +2021,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                       ? 'Demo Order Confirmed — No Payment Taken'
                       : 'تم تأكيد طلب الأسرة التجريبي — من غير تحصيل'
                     : isEn
-                    ? 'Checkout — Select Payment Method'
-                    : 'إتمام الطلب — اختيار وسيلة الدفع وتأكيد الشحن'}
+                    ? 'Review your cart, then tap once'
+                    : 'راجع السلة، وبعدين اضغط مرة واحدة'}
                 </h3>
               </div>
             </div>
@@ -2072,7 +2033,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   id="clear-cart-empty-btn"
                   type="button"
                   onClick={handleClearCartForEmptyState}
-                  className="min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold border border-rose-200 dark:border-[#1E3646] bg-rose-50 dark:bg-[#142430] text-rose-900 dark:text-[#FDA4AF] hover:bg-rose-100 transition-colors"
+                  className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-rose-200 dark:border-[#1E3646] bg-rose-50 dark:bg-[#142430] text-rose-900 dark:text-[#FDA4AF] hover:bg-rose-100 transition-colors"
                 >
                   🗑️ {isEn ? 'Clear Cart' : 'تفريغ السلة'}
                 </button>
@@ -2081,7 +2042,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 <button
                   type="button"
                   onClick={() => setStoreFlowStep('checkout')}
-                  className="min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold border border-orange-300 dark:border-[#1E3646] bg-orange-50 dark:bg-[#142430] text-orange-950 dark:text-[#FDBA74]"
+                  className="min-h-11 px-3 py-1 rounded-xl text-xs font-extrabold border border-orange-300 dark:border-[#1E3646] bg-orange-50 dark:bg-[#142430] text-orange-950 dark:text-[#FDBA74]"
                 >
                   {isEn ? '← Back to Checkout' : '← الرجوع لإتمام الطلب'}
                 </button>
@@ -2093,7 +2054,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   setStoreFlowStep('catalog');
                 }}
                 aria-label={isEn ? 'Close Cart & Checkout' : 'إغلاق السلة وإتمام الطلب'}
-                className="w-8 h-8 rounded-xl text-lg font-black leading-none border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[#FF8C61] flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-11 h-11 rounded-xl text-lg font-black leading-none border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-[var(--color-text)] hover:border-[#FF8C61] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 ×
               </button>
@@ -2161,7 +2122,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 <div className="rounded-2xl border border-emerald-200 dark:border-[#1E3646] bg-white dark:bg-[#142430] p-4 space-y-3 shadow-2xs">
                   <div className="flex items-center justify-between">
                     <h5 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                      📋 {isEn ? 'Sample Order Summary' : 'ملخص الطلب التجريبي وتفاصيل الدفع'}
+                      📋 {isEn ? 'Demo order summary' : 'ملخص التجربة'}
                     </h5>
                     <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-[#101D26] text-emerald-900 dark:text-[#A5F3FC] text-[10px] font-extrabold">
                       {isEn ? 'Demo' : 'نموذج'}
@@ -2178,42 +2139,17 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-[#1E3646]">
+                    <div className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-[#1E3646]">
                       <span className="font-bold text-[var(--color-muted)]">
-                        {isEn ? 'Payment Method:' : 'وسيلة الدفع المختارة:'}
+                        {isEn ? 'How it was completed:' : 'اتعملت إزاي؟'}
                       </span>
-                      <span className="font-extrabold text-emerald-900 dark:text-[#A5F3FC] bg-emerald-50 dark:bg-[#101D26] px-2.5 py-0.5 rounded-lg">
-                        {latestOrder?.paymentMethodLabelAr
-                          ? isEn
-                            ? latestOrder.paymentMethodLabelEn
-                            : latestOrder.paymentMethodLabelAr
-                          : isEn
-                          ? getPaymentMethodLabels(paymentMethod).labelEn
-                          : getPaymentMethodLabels(paymentMethod).labelAr}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-[#1E3646]">
-                      <span className="font-bold text-[var(--color-muted)]">
-                        {isEn ? 'Recipient:' : 'المستلم:'}
-                      </span>
-                      <span className="font-extrabold text-[var(--color-text)]">
-                        {locText(latestOrder?.shippingAddress?.recipientName || shippingAddress.recipientName, language)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-[#1E3646]">
-                      <span className="font-bold text-[var(--color-muted)]">
-                        {isEn ? 'Delivery Destination:' : 'وجهة التوصيل:'}
-                      </span>
-                      <span className="font-bold text-[var(--color-text)] text-end">
-                        {locText(latestOrder?.shippingAddress?.city || shippingAddress.city, language)} —{' '}
-                        {locText(latestOrder?.shippingAddress?.streetDetails || shippingAddress.streetDetails, language)}
+                      <span className="font-extrabold text-emerald-900 dark:text-[#A5F3FC] bg-emerald-50 dark:bg-[#101D26] px-2.5 py-1 rounded-lg text-end">
+                        {isEn ? 'Safe one-tap simulation — no real payment or delivery' : 'محاكاة آمنة بضغطة واحدة — من غير دفع أو توصيل حقيقي'}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between pt-2 text-sm font-extrabold text-emerald-950 dark:text-[#A5F3FC]">
-                      <span>{isEn ? 'Total Order Amount:' : 'الإجمالي النهائي للطلب:'}</span>
+                      <span>{isEn ? 'Estimated product total:' : 'إجمالي المنتجات التقديري:'}</span>
                       <span className="tabular-nums text-base">
                         {formatCurrency(
                           latestOrder ? latestOrder.totalAmount : grandTotal,
@@ -2242,7 +2178,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                           }))
                       ).map((item, idx) => (
                         <div
-                          key={`${item.productId}-${idx}`}
+                          key={`${item.productId}-${item.variant || 'default'}-${idx}`}
                           className="rounded-xl bg-emerald-50/70 dark:bg-[#101D26] border border-emerald-100 dark:border-[#1E3646] px-3 py-2 flex items-center justify-between gap-2 text-xs"
                         >
                           <div>
@@ -2251,7 +2187,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                             </div>
                             {item.variant && (
                               <div className="text-[10px] font-bold text-[var(--color-muted)]">
-                                {item.variant}
+                                {isEn ? 'Size / option' : 'المقاس / الاختيار'}: {item.variant}
                               </div>
                             )}
                           </div>
@@ -2272,7 +2208,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         setStoreFlowStep('catalog');
                         setTrackingStageIdx(0);
                       }}
-                      className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs"
+                      className="min-h-11 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs"
                     >
                       <span>🛵</span>
                       <span>{isEn ? 'Demo Delivery Map' : 'نموذج تتبع التوصيل'}</span>
@@ -2283,7 +2219,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         setShowCartPanel(false);
                         setStoreFlowStep('catalog');
                       }}
-                      className="min-h-[40px] px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#101D26] text-[var(--color-text)] text-xs font-extrabold flex items-center justify-center gap-1.5"
+                      className="min-h-11 px-3 py-2 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#101D26] text-[var(--color-text)] text-xs font-extrabold flex items-center justify-center gap-1.5"
                     >
                       <span>🛍️</span>
                       <span>{isEn ? 'Continue Shopping' : 'متابعة التسوق'}</span>
@@ -2310,15 +2246,15 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           ) : (
             <div
               id="store-checkout-screen"
-              data-testid="checkout-payment-screen"
+              data-testid="demo-checkout-screen"
               className="grid grid-cols-1 lg:grid-cols-[1.15fr_1.25fr] gap-4 items-start"
             >
-              {/* Column 1: Order Items & Delivery Info */}
+              {/* Column 1: Cart lines, kept separate by size/option */}
               <div className="space-y-3.5">
                 <div className="rounded-2xl border border-amber-200/80 dark:border-[#1E3646] bg-amber-50/55 dark:bg-[#142430] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                      🛍️ {isEn ? '1. Order Items Review' : '١. مراجعة منتجات الطلب'}
+                      🛍️ {isEn ? '1. Review your cart' : '١. راجع السلة'}
                     </h4>
                     <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#101D26] text-amber-900 dark:text-[#FDBA74] text-[10px] font-extrabold tabular-nums">
                       {cartEnriched.reduce((a, b) => a + b.quantity, 0)}{' '}
@@ -2329,7 +2265,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   {unavailableCartItems.length > 0 && (
                     <div role="alert" className="rounded-xl border border-rose-300/80 bg-rose-50 dark:bg-[#2A1720] dark:border-rose-900/60 p-3 flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[11px] font-bold text-rose-800 dark:text-rose-200">{isEn ? `${unavailableCartItems.length} item(s) are no longer available in the current catalog.` : `${unavailableCartItems.length} عنصر لم يعد متاحًا في الكتالوج الحالي.`}</p>
-                      <button type="button" onClick={() => unavailableCartItems.forEach((item) => onRemoveFromCart(item.productId, item.selectedVariant))} className="min-h-9 px-3 rounded-lg bg-rose-700 text-white text-[10px] font-extrabold">{isEn ? 'Remove unavailable items' : 'حذف العناصر غير المتاحة'}</button>
+                      <button type="button" onClick={() => unavailableCartItems.forEach((item) => onRemoveFromCart(item.productId, item.selectedVariant))} className="min-h-11 px-3 rounded-lg bg-rose-700 text-white text-[10px] font-extrabold">{isEn ? 'Remove unavailable items' : 'حذف العناصر غير المتاحة'}</button>
                     </div>
                   )}
                   <div className="space-y-2">
@@ -2346,7 +2282,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                             <div className="text-xs font-extrabold text-[var(--color-text)] truncate">
                               {isEn ? ci.product.nameEn : ci.product.name}
                             </div>
-                            {ci.selectedVariant && <div className="text-[10px] font-bold text-[var(--color-muted)]">{isEn ? 'Option' : 'الاختيار'}: {ci.selectedVariant}</div>}
+                            {ci.selectedVariant && <div className="text-[10px] font-bold text-[var(--color-muted)]">{isEn ? 'Size / option' : 'المقاس / الاختيار'}: {ci.selectedVariant}</div>}
                             <div className="text-[11px] font-bold text-orange-800 dark:text-[#FDBA74] tabular-nums">
                               {formatCurrency(ci.unitPrice, currency, language)} × {ci.quantity} ={' '}
                               <strong>{formatCurrency(ci.lineTotal, currency, language)}</strong>
@@ -2358,20 +2294,20 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              aria-label="إنقاص الكمية"
+                              aria-label={isEn ? `Decrease quantity of ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}` : `إنقاص كمية ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}`}
                               onClick={() => onUpdateCartQuantity(ci.productId, -1, ci.selectedVariant)}
-                              className="w-7 h-7 rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-amber-50 dark:bg-[#142430] text-xs font-extrabold text-[var(--color-text)]"
+                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-amber-50 dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               −
                             </button>
-                            <span className="px-1.5 text-xs font-extrabold tabular-nums text-[var(--color-text)]">
+                            <span aria-live="polite" aria-label={isEn ? `Quantity ${ci.quantity}` : `الكمية ${ci.quantity}`} className="min-w-8 text-center px-1.5 text-sm font-extrabold tabular-nums text-[var(--color-text)]">
                               {ci.quantity}
                             </span>
                             <button
                               type="button"
-                              aria-label="زيادة الكمية"
+                              aria-label={isEn ? `Increase quantity of ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}` : `زيادة كمية ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}`}
                               onClick={() => onUpdateCartQuantity(ci.productId, 1, ci.selectedVariant)}
-                              className="w-7 h-7 rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-amber-50 dark:bg-[#142430] text-xs font-extrabold text-[var(--color-text)]"
+                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-amber-50 dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               +
                             </button>
@@ -2382,318 +2318,40 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   </div>
                 </div>
 
-                {/* Delivery Recipient & Shipping Details */}
-                <div className="rounded-2xl border border-sky-200/80 dark:border-[#1E3646] bg-sky-50/55 dark:bg-[#142430] p-3.5 space-y-2.5">
-                  <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                    🚚 {isEn ? '2. Delivery Recipient & Address' : '٢. بيانات المستلم وعنوان التوصيل'}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label htmlFor="checkoutRecipientName" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                        {isEn ? 'Recipient Name' : 'اسم المستلم'}
-                      </label>
-                      <input
-                        id="checkoutRecipientName"
-                        type="text"
-                        value={shippingAddress.recipientName}
-                        onChange={(e) => onUpdateShippingAddress({ recipientName: e.target.value })}
-                        className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="checkoutPhoneInput" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                        {isEn ? 'Contact Mobile' : 'رقم جوال التواصل'}
-                      </label>
-                      <input
-                        id="checkoutPhoneInput"
-                        type="tel"
-                        dir="ltr"
-                        value={shippingAddress.phone}
-                        onChange={(e) => onUpdateShippingAddress({ phone: e.target.value })}
-                        className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[var(--color-text)]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="checkoutCityInput" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                        {isEn ? 'City' : 'المدينة'}
-                      </label>
-                      <input
-                        id="checkoutCityInput"
-                        type="text"
-                        value={shippingAddress.city}
-                        onChange={(e) => onUpdateShippingAddress({ city: e.target.value })}
-                        className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="checkoutStreetInput" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                        {isEn ? 'District / Street / Door' : 'الحي / الشارع / المنزل'}
-                      </label>
-                      <input
-                        id="checkoutStreetInput"
-                        type="text"
-                        value={shippingAddress.streetDetails}
-                        onChange={(e) => onUpdateShippingAddress({ streetDetails: e.target.value })}
-                        className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#101D26] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)]"
-                      />
-                    </div>
-                  </div>
-                </div>
+                <p role="note" className="rounded-2xl border border-sky-200/80 dark:border-[#1E3646] bg-sky-50/55 dark:bg-[#142430] p-3.5 text-sm font-bold leading-6 text-[var(--color-text)]">
+                  {isEn
+                    ? 'No address or phone number is needed for this demo.'
+                    : 'مش محتاجين عنوان ولا رقم موبايل في التجربة دي.'}
+                </p>
               </div>
 
-              {/* Column 2: Payment Methods Selection */}
+              {/* Column 2: Safe one-tap demo checkout — no payment details are collected. */}
               <div className="rounded-2xl border-2 border-orange-200/95 dark:border-[#1E3646] bg-orange-50/55 dark:bg-[#142430] p-4 space-y-3.5 shadow-2xs">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                    💳 {isEn ? '3. Select Payment Method' : '٣. اختر طريقة الدفع'}
-                  </h4>
-                  <span className="px-2 py-0.5 rounded-md bg-orange-100 dark:bg-[#101D26] text-orange-950 dark:text-[#FDBA74] text-[10px] font-extrabold">
-                    {isEn ? '2 Options Available' : 'خياران متاحان'}
-                  </span>
-                </div>
+                <h4 className="text-sm sm:text-base font-extrabold text-[var(--color-text)]">
+                  🧪 {isEn ? '2. Try completing the order' : '٢. جرّب إتمام الطلب'}
+                </h4>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="طرق الدفع">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={paymentCategory === 'electronic'}
-                    onClick={() => handleSelectCategoryMode('electronic')}
-                    className={`rounded-2xl border-2 p-3 text-start transition-all cursor-pointer flex items-start gap-2.5 ${
-                      paymentCategory === 'electronic'
-                        ? 'border-orange-600 bg-white dark:bg-[#101D26] ring-2 ring-orange-500/20 shadow-2xs'
-                        : 'border-[var(--color-border)] dark:border-[#1E3646] bg-white/75 dark:bg-[#101D26] text-[var(--color-muted)]'
-                    }`}
-                  >
-                    <span className="w-9 h-9 rounded-xl bg-orange-100 dark:bg-[#142430] text-orange-900 dark:text-[#FDBA74] flex items-center justify-center text-lg shrink-0">
-                      💳
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-[var(--color-text)]">
-                        {isEn ? 'Electronic Payment' : 'الدفع الإلكتروني'}
-                      </div>
-                      <div className="text-[10px] font-bold text-[var(--color-muted)] mt-0.5">
-                        {isEn
-                          ? 'Demo options only · No payment is processed'
-                          : 'خيارات تجريبية فقط · لا يتم تحصيل أي أموال'}
-                      </div>
-                    </div>
-                  </button>
+                <p
+                  id="demo-checkout-safety-note"
+                  role="note"
+                  className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm font-extrabold leading-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200"
+                >
+                  {isEn
+                    ? 'This is only a simulation. We will not ask for payment details, charge any money, or book a delivery.'
+                    : 'دي محاكاة بس. مش هنطلب بيانات دفع، ومفيش مبلغ هيتخصم، ولا توصيل هيتحجز.'}
+                </p>
 
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={paymentCategory === 'cod'}
-                    onClick={() => handleSelectCategoryMode('cod')}
-                    className={`rounded-2xl border-2 p-3 text-start transition-all cursor-pointer flex items-start gap-2.5 ${
-                      paymentCategory === 'cod'
-                        ? 'border-emerald-600 bg-white dark:bg-[#101D26] ring-2 ring-emerald-500/20 shadow-2xs'
-                        : 'border-[var(--color-border)] dark:border-[#1E3646] bg-white/75 dark:bg-[#101D26] text-[var(--color-muted)]'
-                    }`}
-                  >
-                    <span className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-[#142430] text-emerald-900 dark:text-[#A5F3FC] flex items-center justify-center text-lg shrink-0">
-                      💵
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-[var(--color-text)]">
-                        {isEn ? 'Cash on Delivery (COD)' : 'الدفع عند الاستلام'}
-                      </div>
-                      <div className="text-[10px] font-bold text-[var(--color-muted)] mt-0.5">
-                        {isEn
-                          ? 'Demo option only · No courier or payment is involved'
-                          : 'خيار تجريبي فقط · لا يوجد مندوب أو تحصيل أموال'}
-                      </div>
-                    </div>
-                  </button>
-                </div>
-
-                {paymentCategory === 'electronic' ? (
-                  <div className="rounded-2xl border border-orange-200 dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-3.5 space-y-3 shadow-2xs">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-extrabold text-[var(--color-muted)]">
-                        <span>⚡ {isEn ? 'Express Digital Wallets:' : 'محافظ الدفع السريع بضغطة واحدة:'}</span>
-                        <span>Apple Pay / Google Pay</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPaymentMethod('apple_pay');
-                            onShowToast(
-                              isEn
-                                ? ' Apple Pay selected — tap Confirm Order below'
-                                : ' تم اختيار Apple Pay — اضغط تأكيد الطلب بالأسفل لإتمام الطلب'
-                            );
-                          }}
-                          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border-2 transition-all flex items-center justify-center gap-1.5 ${
-                            paymentMethod === 'apple_pay'
-                              ? 'border-teal-400 bg-[#142430] text-white shadow-sm'
-                              : 'border-[#1E3646] bg-[#0B131A] text-white hover:bg-[#142430]'
-                          }`}
-                        >
-                          <span className="text-base"></span>
-                          <span>Apple Pay</span>
-                          {paymentMethod === 'apple_pay' && <span>✓</span>}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPaymentMethod('google_pay');
-                            onShowToast(
-                              isEn
-                                ? 'G Google Pay selected — tap Confirm Order below'
-                                : 'G تم اختيار Google Pay — اضغط تأكيد الطلب بالأسفل لإتمام الطلب'
-                            );
-                          }}
-                          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-extrabold border-2 transition-all flex items-center justify-center gap-1.5 ${
-                            paymentMethod === 'google_pay'
-                              ? 'border-blue-500 bg-blue-600 text-white shadow-sm'
-                              : 'border-[#1E3646] bg-[#142430] text-white hover:bg-[#182C3A]'
-                          }`}
-                        >
-                          <span className="font-black text-blue-400 bg-[#0B131A] px-1.5 rounded">G</span>
-                          <span>Google Pay</span>
-                          {paymentMethod === 'google_pay' && <span>✓</span>}
-                        </button>
-                      </div>
-                    </div>
-
-                    <p role="note" className="rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] font-extrabold leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">{isEn ? 'Simulation only — do not enter real card details. No money is collected.' : 'محاكاة فقط — متكتبوش بيانات بطاقة حقيقية، ومفيش أي تحصيل.'}</p>
-                    <div className="pt-2 border-t border-slate-100 dark:border-[#1E3646] space-y-2">
-                      <div className="flex items-center justify-between">
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('electronic_card')}
-                          className={`text-xs font-extrabold flex items-center gap-1.5 ${
-                            paymentMethod === 'electronic_card'
-                              ? 'text-[#FF8C61]'
-                              : 'text-[var(--color-text)]'
-                          }`}
-                        >
-                          <span>💳</span>
-                          <span>
-                            {isEn
-                              ? 'Credit / Debit Card Details'
-                              : 'بيانات البطاقة الائتمانية / بطاقة الخصم المباشر'}
-                          </span>
-                        </button>
-                        <span dir="ltr" className="text-[10px] font-extrabold text-emerald-800 dark:text-[#A5F3FC] bg-emerald-50 dark:bg-[#142430] px-2 py-0.5 rounded-md">
-                          VISA · Mastercard · mada
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <label htmlFor="mockCardHolder" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                            {isEn ? 'Cardholder Name' : 'اسم حامل البطاقة'}
-                          </label>
-                          <input
-                            id="mockCardHolder"
-                            type="text"
-                            dir="ltr"
-                            value={testCardHolder}
-                            onChange={(e) => {
-                              setPaymentMethod('electronic_card');
-                              setTestCardHolder(e.target.value);
-                            }}
-                            placeholder="AHMED & SARA"
-                            className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)]"
-                          />
-                        </div>
-
-                        <div>
-                          <label htmlFor="mockCardNumber" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                            {isEn ? 'Card Number' : 'رقم البطاقة البنكية'}
-                          </label>
-                          <input
-                            id="mockCardNumber"
-                            type="text"
-                            dir="ltr"
-                            value={testCardNumber}
-                            onChange={(e) => {
-                              setPaymentMethod('electronic_card');
-                              setTestCardNumber(e.target.value);
-                            }}
-                            placeholder="4242 •••• •••• 4242"
-                            className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] px-2.5 py-1.5 text-xs font-mono font-bold text-[var(--color-text)]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2" dir="ltr">
-                        <div>
-                          <label htmlFor="mockCardExpiry" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                            {isEn ? 'Expiry Date (MM/YY)' : 'تاريخ الانتهاء (MM/YY)'}
-                          </label>
-                          <input
-                            id="mockCardExpiry"
-                            type="text"
-                            value={testCardExpiry}
-                            onChange={(e) => {
-                              setPaymentMethod('electronic_card');
-                              setTestCardExpiry(e.target.value);
-                            }}
-                            placeholder="09/28"
-                            className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] px-2.5 py-1.5 text-xs font-mono font-bold text-[var(--color-text)]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="mockCardCvv" className="block text-[10px] font-extrabold text-[var(--color-muted)] mb-0.5">
-                            {isEn ? 'CVV / Security Code' : 'رمز الأمان (CVV)'}
-                          </label>
-                          <input
-                            id="mockCardCvv"
-                            type="text"
-                            value={testCardCvv}
-                            onChange={(e) => {
-                              setPaymentMethod('electronic_card');
-                              setTestCardCvv(e.target.value);
-                            }}
-                            placeholder="888"
-                            className="w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-slate-50 dark:bg-[#142430] px-2.5 py-1.5 text-xs font-mono font-bold text-[var(--color-text)]"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    data-testid="cod-payment-box"
-                    className="rounded-2xl border border-emerald-300 dark:border-[#1E3646] bg-white dark:bg-[#101D26] p-3.5 space-y-2 shadow-2xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 dark:bg-[#142430] text-emerald-950 dark:text-[#A5F3FC] text-[10px] font-extrabold">
-                        💵 {isEn ? 'CASH ON DELIVERY SELECTED' : 'تم اختيار الدفع عند الاستلام'}
-                      </span>
-                      <span className="text-xs font-extrabold text-emerald-900 dark:text-[#2DD4BF]">
-                        {isEn ? 'No upfront payment needed' : 'لا يتطلب بطاقة بنكية'}
-                      </span>
-                    </div>
-                    <p className="text-xs font-semibold text-[var(--color-text)] leading-relaxed">
-                      {isEn
-                        ? 'This demo does not collect money or assign a courier. It only illustrates how cash on delivery will appear in checkout.'
-                        : 'هذا نموذج توضيحي فقط؛ لا يتم تحصيل أموال أو تعيين مندوب. يعرض شكل خيار الدفع عند الاستلام في صفحة إتمام الطلب.'}
-                    </p>
-                  </div>
-                )}
-
-                <div className="rounded-xl bg-white/90 dark:bg-[#101D26] border border-orange-200/80 dark:border-[#1E3646] p-3 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between text-[var(--color-muted)] font-bold">
-                    <span>{isEn ? 'Items Subtotal:' : 'قيمة المنتجات:'}</span>
+                <div className="rounded-xl bg-white/90 dark:bg-[#101D26] border border-orange-200/80 dark:border-[#1E3646] p-3 space-y-1.5 text-sm">
+                  <div className="flex items-center justify-between gap-3 text-[var(--color-muted)] font-bold">
+                    <span>{isEn ? 'Products:' : 'قيمة المنتجات:'}</span>
                     <span className="tabular-nums">{formatCurrency(cartTotalAmount, currency, language)}</span>
                   </div>
-                  <div className="flex items-center justify-between text-[var(--color-muted)] font-bold">
-                    <span>{isEn ? 'Express Delivery:' : 'رسوم التوصيل السريع:'}</span>
-                    <span className="tabular-nums">{formatCurrency(deliveryFee, currency, language)}</span>
+                  <div className="flex items-center justify-between gap-3 text-[var(--color-muted)] font-bold">
+                    <span>{isEn ? 'Payment and delivery:' : 'الدفع والتوصيل:'}</span>
+                    <span>{isEn ? 'Not included in this demo' : 'مش محسوبين في التجربة'}</span>
                   </div>
-                  {codFee > 0 && (
-                    <div className="flex items-center justify-between text-emerald-800 dark:text-[#2DD4BF] font-bold">
-                      <span>{isEn ? 'Cash on Delivery Service:' : 'رسوم خدمة الدفع عند الاستلام:'}</span>
-                      <span className="tabular-nums">{formatCurrency(codFee, currency, language)}</span>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between text-sm font-extrabold text-[var(--color-text)] pt-1.5 border-t border-orange-100 dark:border-[#1E3646]">
-                    <span>{isEn ? 'Estimated total:' : 'الإجمالي التقديري:'}</span>
+                  <div className="flex items-center justify-between gap-3 text-sm font-extrabold text-[var(--color-text)] pt-1.5 border-t border-orange-100 dark:border-[#1E3646]">
+                    <span>{isEn ? 'Estimated product total:' : 'إجمالي المنتجات التقديري:'}</span>
                     <span className="tabular-nums text-base">
                       {formatCurrency(grandTotal, currency, language)}
                     </span>
@@ -2703,21 +2361,19 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 <PrimaryCtaButton
                   variant="orange"
                   size="lg"
-                  onClick={() => handleProcessTestPayment()}
-                  disabled={paymentProcessing || unavailableCartItems.length > 0 || cartEnriched.length === 0}
-                  className="w-full"
+                  onClick={handleCompleteDemoOrder}
+                  disabled={demoCheckoutProcessing || unavailableCartItems.length > 0 || cartEnriched.length === 0}
+                  aria-describedby="demo-checkout-safety-note"
+                  aria-busy={demoCheckoutProcessing}
+                  className="w-full min-h-14 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] disabled:opacity-60"
                 >
-                  {paymentProcessing
+                  {demoCheckoutProcessing
                     ? isEn
-                      ? '⏳ Processing Order...'
-                      : '⏳ جاري تأكيد الطلب...'
-                    : paymentCategory === 'cod'
-                    ? isEn
-                      ? '✅ Confirm Demo Order (Cash on Delivery)'
-                      : '✅ تأكيد الطلب التجريبي (الدفع عند الاستلام)'
+                      ? '⏳ Finishing the demo…'
+                      : '⏳ بنخلّص التجربة…'
                     : isEn
-                    ? `🧪 Simulate Payment & Confirm Demo Order (${getPaymentMethodLabels(paymentMethod).badgeIcon})`
-                    : `🧪 محاكاة الدفع وتأكيد الطلب التجريبي (${getPaymentMethodLabels(paymentMethod).badgeIcon})`}
+                      ? '🧪 Complete the demo in one tap'
+                      : '🧪 إتمام التجربة بضغطة واحدة'}
                 </PrimaryCtaButton>
               </div>
             </div>
@@ -3122,13 +2778,13 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
         </div>
       )}
 
-      {/* Compact Visual Payment Badges Strip */}
+      {/* Demo safety strip */}
       <div className="rounded-2xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--color-muted)]">
         <span>
           🛡️ {isEn ? 'Demo catalog & simulated order tracking' : 'كتالوج تجريبي ومحاكاة لتتبع الطلب'}
         </span>
         <span className="text-[var(--color-text)]">
-          🧪 {isEn ? 'Demo payment options: Visa · Mastercard · mada · Apple Pay' : 'وسائل دفع معروضة للتجربة فقط: Visa · Mastercard · مدى · Apple Pay'}
+          🧪 {isEn ? 'Safe one-tap simulation · No payment details' : 'محاكاة آمنة بضغطة واحدة · من غير بيانات دفع'}
         </span>
       </div>
     </section>

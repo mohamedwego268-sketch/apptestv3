@@ -993,6 +993,12 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             isTaskScheduledForDate(task, todayLocalISO)
         );
         const todayOpenCount = scopedTodayTasks.filter((task) => !isTaskCompletedOnDate(task, todayLocalISO)).length;
+        // One gentle first step: the earliest task still open today, so parents
+        // never have to scan the full plan to decide where to begin.
+        const nextTodayTask = scopedTodayTasks
+          .filter((task) => !isTaskCompletedOnDate(task, todayLocalISO))
+          .slice()
+          .sort((a, b) => a.time.localeCompare(b.time))[0];
 
         const activePulse = quickPulseByKid[activeKidId] || {
           sleepLogged: false,
@@ -1147,6 +1153,82 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
 
             {activeKid && (
               <>
+                {/* First step of the day — one clear, gentle action before any detail. */}
+                <section
+                  data-testid="home-first-step-today"
+                  aria-live="polite"
+                  aria-label={isEn ? 'First step today' : 'أول خطوة النهاردة'}
+                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/20 bg-white/[0.12] p-3.5"
+                >
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="text-[11px] font-bold text-white/85">
+                      {isEn ? '🌿 First step today' : '🌿 أول خطوة النهاردة'}
+                    </p>
+                    <p className="mt-1 text-base font-black leading-snug">
+                      {nextTodayTask
+                        ? nextTodayTask.name
+                        : scopedTodayTasks.length > 0
+                        ? isEn
+                          ? 'You finished today’s steps — well done 💚'
+                          : 'خلصتوا خطوات النهاردة، برافو عليكم 💚'
+                        : isEn
+                        ? `A small moment close to ${activeKidName}`
+                        : `لحظة قرب صغيرة مع ${activeKidName}`}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-5 text-white/80">
+                      {nextTodayTask
+                        ? [
+                            nextTodayTask.time,
+                            isEn
+                              ? { 'الأم': 'Mom', 'الأب': 'Dad', 'مشترك': 'Together' }[nextTodayTask.owner] || nextTodayTask.owner
+                              : nextTodayTask.owner,
+                            isEn ? 'Just this one step — the rest can wait.' : 'خطوة واحدة بس، والباقي بعدين على مهلكم.',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : scopedTodayTasks.length > 0
+                        ? isEn
+                          ? 'Take a breath. Nothing else is needed right now.'
+                          : 'خدوا نفسكم، مفيش حاجة مطلوبة دلوقتي.'
+                        : isEn
+                        ? 'Ten minutes of play, a hug, or a story — no pressure to add more.'
+                        : '١٠ دقائق لعب أو حضن أو حكاية، من غير ما تزودوا على نفسكم.'}
+                    </p>
+                  </div>
+                  {nextTodayTask ? (
+                    <button
+                      type="button"
+                      data-testid="home-first-step-done-btn"
+                      aria-label={isEn ? `Mark done: ${nextTodayTask.name}` : `تمّت: ${nextTodayTask.name}`}
+                      onClick={() => void toggleCommandTask(nextTodayTask, true, todayLocalISO)}
+                      className={`min-h-[52px] shrink-0 rounded-2xl px-6 text-sm font-black transition active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent ${activeKidVisual.accentButtonClass}`}
+                    >
+                      {isEn ? 'Done ✓' : 'تمّت ✓'}
+                    </button>
+                  ) : scopedTodayTasks.length === 0 ? (
+                    <button
+                      type="button"
+                      data-testid="home-first-step-add-btn"
+                      aria-label={isEn ? `Add a small moment with ${activeKidName} to today` : `أضيفوا لحظة قرب صغيرة مع ${activeKidName} لليوم`}
+                      onClick={() =>
+                        onAddSuggestedRoutineTask
+                          ? onAddSuggestedRoutineTask(
+                              isEn ? `Ten minutes close to ${activeKidName}` : `١٠ دقائق قرب ولعب مع ${activeKidName}`,
+                              '17:00',
+                              activeKidId,
+                              'روتين يومي',
+                              'daily',
+                              'مشترك'
+                            )
+                          : navigateTo('routine')
+                      }
+                      className={`min-h-[52px] shrink-0 rounded-2xl px-6 text-sm font-black transition active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent ${activeKidVisual.accentButtonClass}`}
+                    >
+                      {isEn ? 'Add it to today' : 'أضيفوها لليوم'}
+                    </button>
+                  ) : null}
+                </section>
+
                 <details className="group rounded-2xl border border-white/15 bg-white/[0.07]">
                   <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0"><span className="block text-sm font-black">{isEn ? 'Child life areas' : 'جوانب حياة الطفل'}</span><span className="mt-0.5 block text-[11px] text-white/70">{isEn ? 'Meals, sleep, learning, health and wellbeing' : 'الأكل والنوم والتعلم والصحة والمشاعر والقيم'}</span></span>

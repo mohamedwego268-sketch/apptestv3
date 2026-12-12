@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  DEMO_OTP_CODE,
   DEFAULT_SEED,
   normalizeAppData,
   FamilySpaceState,
@@ -1887,7 +1886,7 @@ export default function App() {
 
       if (verifyRes.verified && verifyRes.phoneVerified) {
         genuinePhoneVerified = true;
-      } else if (settingsOtpCode.trim() !== DEMO_OTP_CODE) {
+      } else {
         showToast(
           verifyRes.error ||
             (lang === 'en'

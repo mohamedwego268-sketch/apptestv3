@@ -1091,7 +1091,7 @@ export const FamilyPermissionsSection: React.FC<FamilyPermissionsSectionProps> =
                   type="text"
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
-                  placeholder="123456"
+                  placeholder="••••••"
                   maxLength={6}
                   className="w-22 rounded-xl border border-[var(--color-accent)] bg-white px-2 py-1 text-xs font-extrabold text-center tabular-nums"
                 />

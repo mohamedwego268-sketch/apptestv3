@@ -50,6 +50,45 @@ interface NekbaarMarketplaceExperienceProps {
   isDemoCatalog: boolean;
 }
 
+type MarketplaceSort = 'featured' | 'price-asc' | 'price-desc' | 'rating';
+
+interface ReorderEntry {
+  id: number;
+  count: number;
+  lastAddedAt: number;
+}
+
+// Reorder memory lives only on this device and only records items the user
+// actually added to the cart here. It is never presented as past orders.
+const REORDER_STORAGE_KEY = 'nekbaar-marketplace-reorder-v1';
+
+const readReorderEntries = (): ReorderEntry[] => {
+  try {
+    const raw = window.localStorage.getItem(REORDER_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry): entry is ReorderEntry => (
+        typeof entry === 'object' && entry !== null
+        && Number.isFinite((entry as ReorderEntry).id)
+        && Number.isFinite((entry as ReorderEntry).count)
+        && Number.isFinite((entry as ReorderEntry).lastAddedAt)
+      ))
+      .slice(0, 12);
+  } catch {
+    return [];
+  }
+};
+
+const writeReorderEntries = (entries: ReorderEntry[]) => {
+  try {
+    window.localStorage.setItem(REORDER_STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Storage may be unavailable (private mode); reorder simply stays in-session.
+  }
+};
+
 const MarketplaceProductCard: React.FC<{
   item: CommercialCatalogItem;
   currency: CurrencyCode;
@@ -119,12 +158,12 @@ const MarketplaceProductCard: React.FC<{
       </button>
       <div className="mt-auto border-t border-slate-100 px-3 py-2.5 dark:border-slate-700/70">
         <div className="mb-2 flex items-center gap-2">
-          <button type="button" onClick={onSaveWish} aria-label={isEn ? 'Save to wishlist' : 'أضف للأمنيات'} title={isEn ? 'Save to wishlist' : 'أضف للأمنيات'} className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-extrabold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300">♡ <span>{isEn ? 'Wishlist' : 'الأمنيات'}</span></button>
-          <button type="button" onClick={onToggleCompare} aria-pressed={isCompared} className={'flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-[10px] font-extrabold transition-colors ' + (isCompared ? 'border-teal-600 bg-teal-50 text-teal-800 dark:bg-teal-950/30 dark:text-teal-200' : 'border-slate-200 text-slate-600 hover:border-teal-500 dark:border-slate-600 dark:text-slate-300')}>⇄ <span>{isCompared ? (isEn ? 'Selected' : 'تمت المقارنة') : (isEn ? 'Compare' : 'قارن')}</span></button>
+          <button type="button" onClick={onSaveWish} aria-label={isEn ? 'Save to wishlist' : 'أضف للأمنيات'} title={isEn ? 'Save to wishlist' : 'أضف للأمنيات'} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-extrabold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300">♡ <span>{isEn ? 'Wishlist' : 'الأمنيات'}</span></button>
+          <button type="button" onClick={onToggleCompare} aria-pressed={isCompared} className={'flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-[10px] font-extrabold transition-colors ' + (isCompared ? 'border-teal-600 bg-teal-50 text-teal-800 dark:bg-teal-950/30 dark:text-teal-200' : 'border-slate-200 text-slate-600 hover:border-teal-500 dark:border-slate-600 dark:text-slate-300')}>⇄ <span>{isCompared ? (isEn ? 'Selected' : 'تمت المقارنة') : (isEn ? 'Compare' : 'قارن')}</span></button>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onInspect} className="min-h-10 flex-1 rounded-xl border border-slate-200 text-[10px] font-extrabold text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-700 dark:border-slate-600 dark:text-slate-200">{isEn ? 'Details' : 'التفاصيل'}</button>
-          <button type="button" onClick={handleAction} aria-live="polite" className={'min-h-10 flex-[1.2] rounded-xl px-2 text-[10px] font-extrabold text-white transition-all duration-300 active:scale-[.97] ' + (justAdded ? 'bg-emerald-700' : 'bg-[#0D9488] hover:bg-[#0F766E]')}>{isService ? (isEn ? 'Book' : 'احجز') : justAdded ? (isEn ? 'Added ✓' : 'تمت الإضافة ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
+          <button type="button" onClick={onInspect} className="min-h-11 flex-1 rounded-xl border border-slate-200 text-[11px] font-extrabold text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-700 dark:border-slate-600 dark:text-slate-200">{isEn ? 'Details' : 'التفاصيل'}</button>
+          <button type="button" onClick={handleAction} aria-live="polite" className={'min-h-11 flex-[1.2] rounded-xl px-2 text-[11px] font-extrabold text-white transition-all duration-300 active:scale-[.97] ' + (justAdded ? 'bg-emerald-700' : 'bg-[#0D9488] hover:bg-[#0F766E]')}>{isService ? (isEn ? 'Book' : 'احجز') : justAdded ? (isEn ? 'Added ✓' : 'تمت الإضافة ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
         </div>
       </div>
     </article>
@@ -149,6 +188,81 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
   const featuredIds = new Set(featuredItems.map((item) => item.id));
   const gridItems = showFeatured ? visibleItems.filter((item) => !featuredIds.has(item.id)) : visibleItems;
   const categoryCount = (category: MarketplaceCategory) => items.filter((item) => category.matchCategories.includes(item.category)).length;
+  const [reorderEntries, setReorderEntries] = useState<ReorderEntry[]>(readReorderEntries);
+  const [reorderFeedback, setReorderFeedback] = useState('');
+  const reorderFeedbackTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (reorderFeedbackTimer.current) window.clearTimeout(reorderFeedbackTimer.current); }, []);
+
+  const showReorderFeedback = (message: string) => {
+    setReorderFeedback(message);
+    if (reorderFeedbackTimer.current) window.clearTimeout(reorderFeedbackTimer.current);
+    reorderFeedbackTimer.current = window.setTimeout(() => setReorderFeedback(''), 2200);
+  };
+
+  const rememberAddedItems = (addedItems: CommercialCatalogItem[]) => {
+    const now = Date.now();
+    setReorderEntries((previous) => {
+      const next = [...previous];
+      addedItems.forEach((item) => {
+        const existingIndex = next.findIndex((entry) => entry.id === item.id);
+        if (existingIndex >= 0) {
+          next[existingIndex] = { ...next[existingIndex], count: next[existingIndex].count + 1, lastAddedAt: now };
+        } else {
+          next.unshift({ id: item.id, count: 1, lastAddedAt: now });
+        }
+      });
+      const trimmed = next
+        .sort((a, b) => b.count - a.count || b.lastAddedAt - a.lastAddedAt)
+        .slice(0, 12);
+      writeReorderEntries(trimmed);
+      return trimmed;
+    });
+  };
+
+  const handleAddToCart = (item: CommercialCatalogItem) => {
+    onAddToCart(item);
+    rememberAddedItems([item]);
+  };
+
+  const handleReorderAll = (list: CommercialCatalogItem[]) => {
+    list.forEach((item) => onAddToCart(item));
+    rememberAddedItems(list);
+    showReorderFeedback(isEn ? 'All added to cart ✓' : 'ضفنا الكل للسلة ✓');
+  };
+
+  const clearReorderList = () => {
+    setReorderEntries([]);
+    writeReorderEntries([]);
+    showReorderFeedback(isEn ? 'List cleared' : 'مسحنا القائمة');
+  };
+
+  // Daily needs rail: only on the unfiltered storefront, where `items` is the
+  // full current catalog, so remembered items resolve against real listings.
+  const showDailyNeeds = !activeCategory && segment === 'all' && !searchQuery.trim();
+  const reorderItems = [...reorderEntries]
+    .sort((a, b) => b.count - a.count || b.lastAddedAt - a.lastAddedAt)
+    .map((entry) => ({ entry, item: visibleItems.find((candidate) => candidate.id === entry.id) }))
+    .filter((row): row is { entry: ReorderEntry; item: CommercialCatalogItem } => Boolean(row.item) && row.item?.kind !== 'service')
+    .slice(0, 4);
+  const hasReorder = reorderItems.length > 0;
+  // No remembered adds yet: suggest recurring daily needs from the current
+  // catalog only (daily care + nutrition), never as if they were past orders.
+  const recurringSuggestions = hasReorder ? [] : visibleItems
+    .filter((item) => item.kind !== 'service' && (item.category === 'essentials' || item.category === 'nutrition') && !featuredIds.has(item.id))
+    .slice(0, 4);
+  const dailyNeedsItems: { item: CommercialCatalogItem; addedCount: number }[] = hasReorder
+    ? reorderItems.map(({ entry, item }) => ({ item, addedCount: entry.count }))
+    : recurringSuggestions.map((item) => ({ item, addedCount: 0 }));
+
+  const sortOptions: { id: MarketplaceSort; ar: string; en: string; hintAr: string; hintEn: string }[] = [
+    { id: 'featured', ar: 'المقترح', en: 'Recommended', hintAr: 'بنعرض الاختيارات المقترحة الأول', hintEn: 'Showing recommended picks first' },
+    { id: 'price-asc', ar: 'الأرخص', en: 'Cheapest', hintAr: 'بنعرض الأرخص الأول', hintEn: 'Showing cheapest first' },
+    { id: 'price-desc', ar: 'الأغلى', en: 'Priciest', hintAr: 'بنعرض الأغلى الأول', hintEn: 'Showing priciest first' },
+    // Ratings only sort the real catalog; demo ratings are illustrative.
+    ...(!isDemoCatalog ? [{ id: 'rating' as const, ar: 'الأعلى تقييمًا', en: 'Top rated', hintAr: 'بنعرض الأعلى تقييمًا الأول', hintEn: 'Showing top rated first' }] : []),
+  ];
+  const activeSortHint = sortOptions.find((option) => option.id === sortBy);
+
   const segments = [
     { id: 'all' as const, ar: 'الكل', en: 'All', icon: '✦' },
     { id: 'product' as const, ar: 'المنتجات', en: 'Products', icon: '▦' },
@@ -156,10 +270,13 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
     { id: 'offer' as const, ar: 'العروض', en: 'Offers', icon: '％' },
   ];
 
-  const renderCard = (item: CommercialCatalogItem) => {
+  const getItemImage = (item: CommercialCatalogItem) => {
     const category = categories.find((entry) => entry.matchCategories.includes(item.category));
-    const gallery = getItemGallery(item);
-    const image = gallery[0] || item.imageUrl || category?.imageUrl || '';
+    return getItemGallery(item)[0] || item.imageUrl || category?.imageUrl || '';
+  };
+
+  const renderCard = (item: CommercialCatalogItem) => {
+    const image = getItemImage(item);
     return <MarketplaceProductCard
       key={item.id}
       item={item}
@@ -169,7 +286,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
       isDemoCatalog={isDemoCatalog}
       isCompared={compareIds.includes(item.id)}
       onInspect={() => onInspect(item)}
-      onAction={() => item.kind === 'service' ? onBookService(item) : onAddToCart(item)}
+      onAction={() => item.kind === 'service' ? onBookService(item) : handleAddToCart(item)}
       onSaveWish={() => onSaveWish(item)}
       onToggleCompare={() => onToggleCompare(item)}
     />;
@@ -219,6 +336,61 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         </div>
       </header>
 
+      {showDailyNeeds && dailyNeedsItems.length > 0 && (
+        <section data-testid="marketplace-daily-needs" className="space-y-3 rounded-[22px] border border-slate-200/90 bg-white p-4 shadow-[0_3px_14px_rgba(15,23,42,.045)] dark:border-slate-700/70 dark:bg-[#142430]" aria-label={isEn ? 'Reorder and recurring needs' : 'إعادة الطلب والاحتياجات المتكررة'}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[9px] font-black tracking-[.15em] text-teal-700 dark:text-teal-300">{isEn ? 'EVERY DAY' : 'احتياجات كل يوم'}</p>
+              <h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{hasReorder ? (isEn ? 'Add it again in one tap' : 'ضيفه تاني بضغطة واحدة') : (isEn ? 'Needs that come back every day' : 'حاجات بتحتاجها على طول')}</h2>
+              <p className="mt-1 max-w-xl text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                {hasReorder
+                  ? (isDemoCatalog
+                    ? (isEn ? 'Demo: these are items you added to the cart on this device, not real past orders.' : 'تجريبي: دي حاجات ضفتها للسلة هنا على الجهاز ده، مش طلبات حقيقية سابقة.')
+                    : (isEn ? 'Items you added to the cart before on this device.' : 'دي حاجات ضفتها للسلة قبل كده على الجهاز ده.'))
+                  : (isDemoCatalog
+                    ? (isEn ? 'Suggestions from the current demo catalog for daily care and nutrition — not past orders.' : 'اقتراحات من الكتالوج التجريبي الحالي للعناية والتغذية اليومية — مش طلبات سابقة.')
+                    : (isEn ? 'Suggestions for daily care and nutrition from the current catalog.' : 'اقتراحات للعناية والتغذية اليومية من الكتالوج الحالي.'))}
+              </p>
+            </div>
+            {hasReorder && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button type="button" onClick={() => handleReorderAll(dailyNeedsItems.map(({ item }) => item))} className="min-h-11 rounded-xl bg-[#0D9488] px-4 text-[11px] font-extrabold text-white transition hover:bg-[#0F766E] active:scale-[.97]">{isEn ? 'Add all to cart' : 'ضيف الكل للسلة'}</button>
+                <button type="button" onClick={clearReorderList} className="min-h-11 rounded-xl border border-slate-200 px-3 text-[11px] font-extrabold text-slate-600 transition hover:border-rose-300 hover:text-rose-700 dark:border-slate-600 dark:text-slate-300">{isEn ? 'Clear list' : 'امسح القائمة'}</button>
+              </div>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {dailyNeedsItems.map(({ item, addedCount }) => {
+              const image = getItemImage(item);
+              return (
+                <div key={item.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-700/60 dark:bg-slate-800/40">
+                  <button type="button" onClick={() => onInspect(item)} aria-label={isEn ? `View ${item.nameEn}` : `عرض ${item.name}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-start">
+                    {image
+                      ? <img src={image} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                      : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-2xl dark:bg-[#142430]" aria-hidden="true">{item.emoji || '🧸'}</span>}
+                    <span className="min-w-0">
+                      <span className="line-clamp-2 text-[12px] font-extrabold leading-5 text-slate-900 dark:text-white">{isEn ? item.nameEn : item.name}</span>
+                      <span className="mt-0.5 block text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                        {formatCurrency(convertCatalogPrice(item.priceEGP, item.priceSAR, currency), currency, language)}
+                        {addedCount > 1
+                          ? ` · ${isEn ? `added ${addedCount} times` : `ضفته ${addedCount} مرات`}`
+                          : addedCount === 1
+                            ? ` · ${isEn ? 'added before' : 'ضفته قبل كده'}`
+                            : ` · ${item.categoryLabel}`}
+                      </span>
+                    </span>
+                  </button>
+                  <button type="button" onClick={() => { handleAddToCart(item); showReorderFeedback(isEn ? 'Added to cart ✓' : 'اتضاف للسلة ✓'); }} aria-label={hasReorder ? (isEn ? `Add ${item.nameEn} again` : `ضيف ${item.name} تاني`) : (isEn ? `Add ${item.nameEn} to cart` : `ضيف ${item.name} للسلة`)} className="min-h-11 shrink-0 rounded-xl bg-[#0D9488] px-4 text-[11px] font-extrabold text-white transition hover:bg-[#0F766E] active:scale-[.97]">
+                    {hasReorder ? (isEn ? 'Add again' : 'ضيفه تاني') : (isEn ? 'Add to cart' : 'ضيف للسلة')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <p aria-live="polite" className="min-h-4 text-[11px] font-extrabold text-teal-700 dark:text-teal-300">{reorderFeedback}</p>
+        </section>
+      )}
+
       {!activeCategory && (
         <section className="space-y-3">
           <div className="flex items-end justify-between gap-3"><div><p className="text-[9px] font-black tracking-[.15em] text-teal-700 dark:text-teal-300">{isEn ? 'EXPLORE' : 'اكتشف الأقسام'}</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Shop by need' : 'تسوّق حسب احتياجك'}</h2></div><span className="text-[10px] font-medium text-slate-400">{categories.length} {isEn ? 'departments' : 'أقسام'}</span></div>
@@ -247,17 +419,19 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-[9px] font-black tracking-[.15em] text-teal-700 dark:text-teal-300">{isEn ? 'FIND YOUR MATCH' : 'اختار بسهولة'}</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Browse the marketplace' : 'كل المنتجات والخدمات'}</h2></div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-500 shadow-sm dark:border-slate-700 dark:bg-[#142430] dark:text-slate-300">
-              <span>{isEn ? 'Sort' : 'ترتيب'}</span>
-              <select data-testid="marketplace-sort" value={sortBy} onChange={(event) => onSortChange(event.target.value as 'featured' | 'price-asc' | 'price-desc' | 'rating')} className="max-w-[145px] bg-transparent text-[10px] font-extrabold text-slate-900 outline-none dark:text-white" aria-label={isEn ? 'Sort products' : 'ترتيب المنتجات'}>
-                <option value="featured">{isEn ? 'Recommended' : 'الأكثر صلة'}</option>
-                <option value="price-asc">{isEn ? 'Price: low to high' : 'السعر: الأقل أولاً'}</option>
-                <option value="price-desc">{isEn ? 'Price: high to low' : 'السعر: الأعلى أولاً'}</option>
-                {!isDemoCatalog && <option value="rating">{isEn ? 'Top rated' : 'الأعلى تقييماً'}</option>}
-              </select>
-            </label>
+            <div className="flex flex-col gap-1.5">
+              <div data-testid="marketplace-sort" role="group" aria-label={isEn ? 'Sort products' : 'رتّب المنتجات'} className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400">{isEn ? 'Sort:' : 'رتّب حسب:'}</span>
+                {sortOptions.map((option) => (
+                  <button key={option.id} type="button" data-sort-value={option.id} aria-pressed={sortBy === option.id} onClick={() => onSortChange(option.id)} className={'min-h-11 rounded-full border px-4 text-[11px] font-extrabold transition active:scale-[.97] ' + (sortBy === option.id ? 'border-transparent bg-[#0D9488] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-teal-500 hover:text-teal-700 dark:border-slate-600 dark:bg-[#142430] dark:text-slate-300')}>
+                    {isEn ? option.en : option.ar}
+                  </button>
+                ))}
+              </div>
+              {activeSortHint && <p aria-live="polite" className="text-[10px] font-semibold text-slate-400">{isEn ? activeSortHint.hintEn : activeSortHint.hintAr}{isDemoCatalog ? (isEn ? ' · Demo catalog' : ' · كتالوج تجريبي') : ''}</p>}
+            </div>
             <div className="flex items-center gap-1.5 rounded-full bg-slate-100 p-1 dark:bg-slate-800">
-              {segments.map((tab) => <button key={tab.id} type="button" onClick={() => onSegmentChange(tab.id)} aria-pressed={segment === tab.id} className={'min-h-9 rounded-full px-3 text-[10px] font-extrabold transition-colors ' + (segment === tab.id ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white')}>{tab.icon} {isEn ? tab.en : tab.ar}</button>)}
+              {segments.map((tab) => <button key={tab.id} type="button" onClick={() => onSegmentChange(tab.id)} aria-pressed={segment === tab.id} className={'min-h-11 rounded-full px-3.5 text-[11px] font-extrabold transition-colors ' + (segment === tab.id ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white')}>{tab.icon} {isEn ? tab.en : tab.ar}</button>)}
             </div>
           </div>
         </div>
@@ -270,9 +444,9 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         <section data-testid="marketplace-compare-tray" className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="text-sm font-black text-slate-900 dark:text-white">{isEn ? 'Compare selected items' : 'مقارنة اختياراتك'}</h3><p className="text-[10px] text-slate-500 dark:text-slate-400">{isEn ? 'Choose up to three items' : 'اختار لحد ٣ منتجات للمقارنة'}</p></div>
-            <button type="button" onClick={onToggleComparePanel} className="min-h-9 rounded-lg border border-teal-200 px-3 text-[10px] font-bold text-teal-800 dark:border-teal-800 dark:text-teal-200">{isEn ? 'Hide' : 'إخفاء'}</button>
+            <button type="button" onClick={onToggleComparePanel} className="min-h-11 rounded-lg border border-teal-200 px-3 text-[11px] font-bold text-teal-800 dark:border-teal-800 dark:text-teal-200">{isEn ? 'Hide' : 'إخفاء'}</button>
           </div>
-          {comparedItems.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{comparedItems.map((item) => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-white p-2 dark:bg-[#142430]"><span className="min-w-0 flex-1 truncate text-[10px] font-bold text-slate-800 dark:text-slate-100">{isEn ? item.nameEn : item.name}</span><span className="shrink-0 text-[10px] font-black text-teal-700 dark:text-teal-300">{formatCurrency(convertCatalogPrice(item.priceEGP, item.priceSAR, currency), currency, language)}</span><button type="button" onClick={() => onToggleCompare(item)} aria-label={isEn ? 'Remove from comparison' : 'إزالة من المقارنة'} className="min-h-8 min-w-8 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">×</button></div>)}</div> : <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{isEn ? 'Select Compare on a product card to add it here.' : 'اضغط «قارن» على أي منتج لإضافته هنا.'}</p>}
+          {comparedItems.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">{comparedItems.map((item) => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl bg-white p-2 dark:bg-[#142430]"><span className="min-w-0 flex-1 truncate text-[10px] font-bold text-slate-800 dark:text-slate-100">{isEn ? item.nameEn : item.name}</span><span className="shrink-0 text-[10px] font-black text-teal-700 dark:text-teal-300">{formatCurrency(convertCatalogPrice(item.priceEGP, item.priceSAR, currency), currency, language)}</span><button type="button" onClick={() => onToggleCompare(item)} aria-label={isEn ? 'Remove from comparison' : 'إزالة من المقارنة'} className="min-h-11 min-w-11 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700">×</button></div>)}</div> : <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{isEn ? 'Select Compare on a product card to add it here.' : 'اضغط «قارن» على أي منتج لإضافته هنا.'}</p>}
         </section>
       )}
 

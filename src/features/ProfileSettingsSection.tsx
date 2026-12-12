@@ -633,7 +633,7 @@ export const ProfileSettingsSection: React.FC<ProfileSettingsSectionProps> = ({
                     dir="ltr"
                     value={settingsOtpCode}
                     onChange={(e) => onChangeSettingsOtpCode(e.target.value)}
-                    placeholder="123456"
+                    placeholder="••••••"
                     maxLength={6}
                     className="w-28 rounded-xl border border-amber-400 bg-amber-50 px-3 py-1.5 text-center font-extrabold tabular-nums text-slate-900"
                   />
