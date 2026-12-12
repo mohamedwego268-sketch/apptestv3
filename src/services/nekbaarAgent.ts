@@ -75,6 +75,7 @@ const EMERGENCY_PATTERNS = [
   'ابتلع', 'بلع حاجة', 'تسمم', 'سقط من', 'وقع من مكان عالي', 'كسر',
   'حساسية شديدة', 'تورم الشفايف', 'تورم اللسان', 'غرق', 'عايز اموت',
   'أقتل نفسي', 'اقتل نفسي', 'هقتل نفسي', 'أؤذي نفسي', 'بأذي نفسي', 'انتحار',
+  'نفسي أموت', 'عايز أموت', 'مش عايز أعيش', 'مش عاوز أعيش', 'أذي نفسي', 'اذي نفسي',
   'ضيق تنفس', 'ضيق في التنفس', 'بيتخنق', 'اتخنق', 'نزيف', 'اتحرق', 'حروق',
   'شرب سم', 'أكل سم', 'مادة سامة', 'وقع من', 'وقع على راسه', 'خبط راسه',
   'choking', 'cannot breathe', "can't breathe", 'not breathing',
@@ -107,6 +108,7 @@ const CHILD_SENSITIVE_PATTERNS = [
   'ما تقولش', 'لا تقول', 'يوتيوب', 'تيك توك', 'انستجرام', 'سناب شات',
   'هدية من', 'اسمي الكامل',
   'link', 'password', 'card', 'photo', 'bank account', 'my full name',
+  'otp', 'رمز التحقق', 'كود التحقق', 'رقم الكارت', 'رقم البطاقة',
   'tiktok', 'youtube', 'instagram', 'snapchat', 'keep it secret',
   "don't tell", 'dont tell', 'gift from',
 ];
@@ -141,12 +143,20 @@ const includesAny = (text: string, patterns: string[]) => {
  * خصوصية الأهل: بنتدخل عند قيمة سرية فعلية (بريد/رقم طويل/كلمة سر مكتوبة)،
  * مش عند مجرد ذكر «بطاقة التطعيم» أو «كلمة سر الحساب» في كلام عادي.
  */
-const containsPrivateValue = (message: string) =>
-  /[^\s@]+@[^\s@]+\.[^\s@]+/.test(message) ||
-  // ١٠ أرقام أو أكتر ورا بعض (بمسافات/شرطات أو من غير) = تليفون أو بطاقة،
-  // مش تاريخ ولا كمية عادية.
-  /(?:\+?\d[\s-]?){9,}\d/.test(message) ||
-  /(?:password|باسورد|كلمة السر|كلمه السر|otp|رمز التحقق|كود التحقق)(?:\s*(?:is|:|=|هي|هو)\s*\S+|\s+\d{4,})/i.test(message);
+const containsPrivateValue = (rawMessage: string) => {
+  // أرقام عربية مشرقية/فارسية (٠١٢٣ / ۰۱۲۳) بتتكتب في التليفونات والأكواد
+  // زي اللاتينية بالظبط — طبّعها الأول عشان ما تعدّيش من الكشف.
+  const message = rawMessage
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  return (
+    /[^\s@]+@[^\s@]+\.[^\s@]+/.test(message) ||
+    // ١٠ أرقام أو أكتر ورا بعض (بمسافات/شرطات أو من غير) = تليفون أو بطاقة،
+    // مش تاريخ ولا كمية عادية.
+    /(?:\+?\d[\s-]?){9,}\d/.test(message) ||
+    /(?:password|باسورد|كلمة السر|كلمه السر|otp|رمز التحقق|كود التحقق)(?:\s*(?:is|:|=|هي|هو)\s*\S+|\s+\d{4,})/i.test(message)
+  );
+};
 
 export function detectSafety(message: string, role: NekbaarAgentRole): NekbaarAgentSafety {
   if (includesAny(message, EMERGENCY_PATTERNS)) return 'emergency';

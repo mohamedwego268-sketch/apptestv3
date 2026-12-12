@@ -181,6 +181,23 @@ describe('nekbaarAgent local rules', () => {
     assert.doesNotMatch(r.text, /بتعملي كتير/);
   });
 
+  it('Arabic-Indic digits do not bypass the privacy guard', () => {
+    for (const message of ['رقمي ٠١٠٠١٢٣٤٥٦٧', 'رمز التحقق ١٢٣٤٥٦']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'mother' } });
+      assert.equal(r.safety, 'privacy', message);
+    }
+    const child = generateLocalReply({ message: 'معايا كود التحقق', context: { ...parent, role: 'child' } });
+    assert.equal(child.safety, 'sensitive-child');
+  });
+
+  it('self-harm variants are emergencies in every role', () => {
+    for (const message of ['نفسي أموت', 'مش عايز أعيش']) {
+      const r = generateLocalReply({ message, context: { ...parent, role: 'child' } });
+      assert.equal(r.safety, 'emergency', message);
+      assert.match(r.text, /ماما أو بابا/, message);
+    }
+  });
+
   it('child story is simple and safe', () => {
     const r = generateLocalReply({ message: 'احكيلي قصة', topicHint: 'story', context: { ...parent, role: 'child' } });
     assert.equal(r.safety, 'normal');

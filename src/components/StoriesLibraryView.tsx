@@ -92,6 +92,12 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
   const [isReadingStory, setIsReadingStory] = useState<boolean>(false);
+  // لعب بسيط جوه الحدوتة: اختيار طريق ونهاية، وضغط شخصيات ونجوم.
+  const [pathChoice, setPathChoice] = useState<'garden' | 'stars' | null>(null);
+  const [endingChoice, setEndingChoice] = useState<'hug' | 'song' | null>(null);
+  const [tappedStars, setTappedStars] = useState<number[]>([]);
+  const [characterLine, setCharacterLine] = useState<string>('');
+  const storyCelebrated = endingChoice !== null || tappedStars.length >= 5;
 
   useEffect(() => {
     return () => {
@@ -151,6 +157,13 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
     }
     return visibleStories[0] || null;
   }, [activeStoryId, visibleStories]);
+
+  useEffect(() => {
+    setPathChoice(null);
+    setEndingChoice(null);
+    setTappedStars([]);
+    setCharacterLine('');
+  }, [featuredStory?.id]);
 
   const handleGenerateStory = async () => {
     setIsGenerating(true);
@@ -549,9 +562,124 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
             <p className="text-xs sm:text-sm font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] leading-relaxed">
               {isEn ? featuredStory.storyBodyEn : featuredStory.storyBodyAr}
             </p>
+            {/* لعب تفاعلي بسيط داخل الحدوتة */}
+            <div data-testid="story-interactive-play" className="rounded-2xl border border-teal-500/25 bg-white/60 dark:bg-[#0F1B24]/60 p-3.5 space-y-3">
+              <style>{`
+                @keyframes nekbaar-story-float { 0%{transform:translateY(0) scale(1)} 50%{transform:translateY(-6px) scale(1.08)} 100%{transform:translateY(0) scale(1)} }
+                .nekbaar-story-celebrate span { display:inline-block; animation: nekbaar-story-float 1.6s ease-in-out infinite; }
+                .nekbaar-story-celebrate span:nth-child(2){animation-delay:.15s}
+                .nekbaar-story-celebrate span:nth-child(3){animation-delay:.3s}
+                .nekbaar-story-celebrate span:nth-child(4){animation-delay:.45s}
+                .nekbaar-story-celebrate span:nth-child(5){animation-delay:.6s}
+                @media (prefers-reduced-motion: reduce) {
+                  .nekbaar-story-celebrate span { animation: none !important; }
+                }
+              `}</style>
+              <p className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+                {isEn ? '🎲 Play inside the story together' : '🎲 العبوا جوه الحدوتة سوا'}
+              </p>
+
+              <div className="space-y-1.5">
+                <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
+                  {isEn ? 'Which path should we take?' : 'نمشي من أنهي طريق؟'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {([
+                    { id: 'garden' as const, ar: '🌳 طريق الشجرة والحديقة', en: '🌳 The tree & garden path', lineAr: 'مشينا بهدوء تحت الشجرة، وسمعنا صوت الورق بيهمس لينا.', lineEn: 'We walked gently under the tree and heard the leaves whisper.' },
+                    { id: 'stars' as const, ar: '⭐ طريق النجوم', en: '⭐ The starry path', lineAr: 'بصّينا للسما، وكل نجمة نوّرت خطوة صغيرة قدامنا.', lineEn: 'We looked up, and each star lit a small step ahead.' },
+                  ]).map((opt) => (
+                    <button key={opt.id} type="button" aria-pressed={pathChoice === opt.id}
+                      onClick={() => setPathChoice(opt.id)}
+                      className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${pathChoice === opt.id ? 'bg-[#0d9488] text-white border-[#0d9488]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
+                      {isEn ? opt.en : opt.ar}
+                    </button>
+                  ))}
+                </div>
+                {pathChoice && (
+                  <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
+                    {pathChoice === 'garden'
+                      ? (isEn ? 'We walked gently under the tree and heard the leaves whisper.' : 'مشينا بهدوء تحت الشجرة، وسمعنا صوت الورق بيهمس لينا.')
+                      : (isEn ? 'We looked up, and each star lit a small step ahead.' : 'بصّينا للسما، وكل نجمة نوّرت خطوة صغيرة قدامنا.')}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
+                  {isEn ? 'Tap a character to say hello:' : 'دوسوا على شخصية عشان نسلّم عليها:'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {([
+                    { emoji: '🐦', ar: 'العصفور', en: 'the bird', lineAr: 'العصفور قال: شكرًا إنكم اديتوني مساحتي بهدوء.', lineEn: 'The bird says: thank you for giving me calm space.' },
+                    { emoji: '🌙', ar: 'القمر', en: 'the moon', lineAr: 'القمر ابتسم وقال: وقت الحكاية قرب يخلص، والنوم جاي بهدوء.', lineEn: 'The moon smiles: story time is ending, and sleep is coming gently.' },
+                    { emoji: '🧒', ar: 'بطل الحدوتة', en: 'the story hero', lineAr: 'بطل الحدوتة قال: أنا مبسوط إني ساعدت وحكيت اللي حصل.', lineEn: 'The hero says: I am happy I helped and shared what happened.' },
+                  ]).map((ch) => (
+                    <button key={ch.emoji} type="button"
+                      aria-label={isEn ? `Tap ${ch.en}` : `دوسوا على ${ch.ar}`}
+                      onClick={() => setCharacterLine(isEn ? ch.lineEn : ch.lineAr)}
+                      className="min-h-[52px] min-w-[52px] px-3 py-2 rounded-2xl border border-amber-500/35 bg-amber-50 dark:bg-[#142430] text-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] active:scale-95 transition-transform">
+                      <span aria-hidden="true">{ch.emoji}</span>
+                    </button>
+                  ))}
+                </div>
+                {characterLine && <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">{characterLine}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
+                  {isEn ? `Tap the stars to light them (${tappedStars.length}/5):` : `دوسوا على النجوم عشان تنوّر (${tappedStars.length}/٥):`}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[0, 1, 2, 3, 4].map((i) => {
+                    const lit = tappedStars.includes(i);
+                    return (
+                      <button key={i} type="button" aria-pressed={lit}
+                        aria-label={isEn ? `Star ${i + 1}` : `نجمة ${i + 1}`}
+                        onClick={() => setTappedStars((prev) => lit ? prev.filter((x) => x !== i) : [...prev, i])}
+                        className={`min-h-[48px] min-w-[48px] rounded-full border text-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] active:scale-95 transition-transform ${lit ? 'bg-amber-300 border-amber-400 text-slate-950' : 'bg-[var(--color-surface)] dark:bg-[#142430] border-[var(--color-border)] dark:border-[#1E3646] opacity-70'}`}>
+                        <span aria-hidden="true">{lit ? '⭐' : '☆'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-[12px] font-bold text-[var(--color-muted)] dark:text-[#CBD5E1]">
+                  {isEn ? 'Choose how the story ends tonight:' : 'اختاروا نهاية الحدوتة الليلة دي:'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" aria-pressed={endingChoice === 'hug'} onClick={() => setEndingChoice('hug')}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${endingChoice === 'hug' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
+                    {isEn ? '🤗 A warm hug ending' : '🤗 نهاية بحضن دافي'}
+                  </button>
+                  <button type="button" aria-pressed={endingChoice === 'song'} onClick={() => setEndingChoice('song')}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${endingChoice === 'song' ? 'bg-[#FF8C61] text-slate-950 border-[#FF8C61]' : 'bg-[var(--color-surface)] dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
+                    {isEn ? '🎵 A quiet song ending' : '🎵 نهاية بأغنية هادية'}
+                  </button>
+                </div>
+                {endingChoice && (
+                  <p role="status" className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
+                    {endingChoice === 'hug'
+                      ? (isEn ? 'The story ends with a warm hug and a calm goodnight. 🌙' : 'خلصت الحدوتة بحضن دافي و«تصبحوا على خير» بهدوء. 🌙')
+                      : (isEn ? 'The story ends with a quiet song you sing together, then sleep. 🌙' : 'خلصت الحدوتة بأغنية هادية تغنوها سوا، وبعدها النوم. 🌙')}
+                  </p>
+                )}
+              </div>
+
+              {storyCelebrated && (
+                <div role="status" className="nekbaar-story-celebrate rounded-xl bg-amber-100/80 dark:bg-amber-500/10 px-3 py-2.5 text-center">
+                  <div aria-hidden="true" className="text-lg leading-none"><span>⭐</span><span>🌙</span><span>💛</span><span>⭐</span><span>✨</span></div>
+                  <p className="mt-1.5 text-xs font-black text-amber-900 dark:text-amber-200">
+                    {isEn ? 'Lovely! You finished the story together.' : 'برافو! كمّلتم الحدوتة سوا بهدوء.'}
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-500/20">
               <p className="text-[12px] text-[var(--color-muted)] dark:text-[#94A3B8]">
-                {isEn ? 'Listen using your device voice' : 'اسمع الحدوتة بصوت جهازك'}
+                {isEn ? 'Optional: listen using your device voice' : 'اختياري: اسمعوا الحدوتة بصوت جهازكم'}
               </p>
               <button
                 type="button"
@@ -560,7 +688,7 @@ export const StoriesLibraryView: React.FC<StoriesLibraryViewProps> = ({
                 className="min-h-11 px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 text-xs font-extrabold inline-flex items-center gap-2"
               >
                 <span aria-hidden="true">{isReadingStory ? '⏹' : '🔊'}</span>
-                {isReadingStory ? (isEn ? 'Stop listening' : 'إيقاف الاستماع') : (isEn ? 'Listen to story' : 'اسمع الحدوتة')}
+                {isReadingStory ? (isEn ? 'Stop listening' : 'إيقاف الاستماع') : (isEn ? 'Listen with device voice (optional)' : 'اسمعوا بصوت الجهاز (اختياري)')}
               </button>
             </div>
           </div>

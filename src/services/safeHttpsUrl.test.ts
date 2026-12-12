@@ -34,6 +34,12 @@ describe('safeHttpsUrl', () => {
     assert.equal(safeHttpsUrl('https://192.168.1.5/x'), undefined);
     assert.equal(safeHttpsUrl('https://10.0.0.2/x'), undefined);
     assert.equal(safeHttpsUrl('https://[::1]/x'), undefined);
+    // تنكّرات المضيف المحلي: نقطة أخيرة وIPv4-mapped IPv6 وأشكال رقمية بديلة.
+    assert.equal(safeHttpsUrl('https://localhost./x'), undefined);
+    assert.equal(safeHttpsUrl('https://[::ffff:127.0.0.1]/x'), undefined);
+    assert.equal(safeHttpsUrl('https://[::ffff:192.168.1.5]/x'), undefined);
+    assert.equal(safeHttpsUrl('https://0x7f000001/x'), undefined);
+    assert.equal(safeHttpsUrl('https://2130706433/x'), undefined);
     assert.equal(
       safeHttpsUrl('https://project.supabase.co/storage/v1/object/sign/a.png?token=abc'),
       'https://project.supabase.co/storage/v1/object/sign/a.png?token=abc',

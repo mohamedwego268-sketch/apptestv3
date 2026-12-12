@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   COMMERCIAL_CATALOG,
   CartItem,
@@ -258,6 +258,37 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
   const [showOrders, setShowOrders] = useState(false);
   const [showLiveTracking, setShowLiveTracking] = useState(initialCategoryId === 'live_tracking');
   const [expandedProductMetaIds, setExpandedProductMetaIds] = useState<number[]>([]);
+  // Live-cart feedback: which product+size line just grew, and a gentle tilt
+  // for the compact product card photo. Keyed by size so lines stay separate.
+  const [recentlyAddedCartKey, setRecentlyAddedCartKey] = useState<string | null>(null);
+  const [cardPhotoTilt, setCardPhotoTilt] = useState<{ id: number; x: number; y: number } | null>(null);
+  const previousCartQuantitiesRef = useRef<Map<string, number> | null>(null);
+  const recentlyAddedTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    const quantities = new Map<string, number>();
+    cart.forEach((ci) => {
+      const key = `${ci.productId}-${ci.selectedVariant || 'default'}`;
+      quantities.set(key, (quantities.get(key) || 0) + ci.quantity);
+    });
+    const previous = previousCartQuantitiesRef.current;
+    previousCartQuantitiesRef.current = quantities;
+    if (!previous) return; // First render: nothing was just added.
+    for (const [key, quantity] of quantities) {
+      if (quantity > (previous.get(key) || 0)) {
+        setRecentlyAddedCartKey(key);
+        if (recentlyAddedTimerRef.current !== null) window.clearTimeout(recentlyAddedTimerRef.current);
+        recentlyAddedTimerRef.current = window.setTimeout(() => setRecentlyAddedCartKey(null), 1600);
+        break;
+      }
+    }
+  }, [cart]);
+  useEffect(() => () => {
+    if (recentlyAddedTimerRef.current !== null) window.clearTimeout(recentlyAddedTimerRef.current);
+  }, []);
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [trackingStageIdx, setTrackingStageIdx] = useState<DeliveryStageIndex>(2);
   const [isAutoSimulatingDelivery, setIsAutoSimulatingDelivery] = useState<boolean>(false);
   const [driverInstructionNote, setDriverInstructionNote] = useState(
@@ -673,6 +704,19 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           {/* Premium Visual Thumbnail with Real Unsplash Stock Image + Directional Gradient + Glassmorphic Title Container */}
           <div
             onClick={() => inspectStoreItem(item)}
+            onPointerMove={(event) => {
+              if (event.pointerType === 'touch' || prefersReducedMotion()) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (rect.width === 0 || rect.height === 0) return;
+              const px = (event.clientX - rect.left) / rect.width - 0.5;
+              const py = (event.clientY - rect.top) / rect.height - 0.5;
+              setCardPhotoTilt({
+                id: item.id,
+                x: Math.max(-4, Math.min(4, -py * 8)),
+                y: Math.max(-4, Math.min(4, px * 8)),
+              });
+            }}
+            onPointerLeave={() => setCardPhotoTilt((current) => (current?.id === item.id ? null : current))}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
@@ -697,7 +741,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   target.src = itemBgSpec.imagePath;
                 }
               }}
-              className={`absolute inset-0 w-full h-full ${item.kind === 'product' ? 'object-contain p-3 bg-white' : 'object-cover'} pointer-events-none opacity-90 dark:opacity-85 group-hover:scale-105 transition-transform duration-500`}
+              style={cardPhotoTilt?.id === item.id ? { transform: `perspective(800px) rotateX(${cardPhotoTilt.x.toFixed(2)}deg) rotateY(${cardPhotoTilt.y.toFixed(2)}deg) scale(1.03)` } : undefined}
+              className={`nekbaar-product-photo absolute inset-0 w-full h-full ${item.kind === 'product' ? 'object-contain p-3 bg-white' : 'object-cover'} pointer-events-none opacity-90 dark:opacity-85 group-hover:scale-105 motion-reduce:group-hover:scale-100 transition-transform duration-300 ease-out will-change-transform motion-reduce:transition-none`}
             />
             {/* Directional Gradient Scrim (WCAG AAA Contrast for Bottom Text, Vibrant Image Top) */}
             <div
@@ -731,7 +776,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           ) : (
             <div className="flex flex-wrap items-center gap-1 px-0.5 text-[11px] font-bold text-[var(--color-muted)]">
               {item.partnerBrand && <span className="rounded-md bg-[var(--color-control-muted)] px-1.5 py-0.5 break-words leading-4 max-w-full">🏷 {item.partnerBrand}</span>}
-              {(item.ageRange || item.ageStage) && <span className="rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 px-1.5 py-0.5">👶 {item.ageRange || (item.ageStage === 'all' ? (isEn ? 'All ages' : 'كل الأعمار') : `${item.ageStage} ${isEn ? 'years' : 'سنوات'}`)}</span>}
+              {(item.ageRange || item.ageStage) && <span className="rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 font-extrabold">👶 {isEn ? 'Age: ' : 'العمر: '}{item.ageRange || (item.ageStage === 'all' ? (isEn ? 'All ages' : 'كل الأعمار') : `${item.ageStage} ${isEn ? 'years' : 'سنوات'}`)}</span>}
+              {item.variants && item.variants.length > 0 && <span className="rounded-md bg-teal-500/10 text-teal-800 dark:text-teal-200 px-1.5 py-0.5 font-extrabold break-words leading-4 max-w-full" title={isEn ? 'Quick add uses this size; change it from the product details' : 'الإضافة السريعة بالمقاس ده؛ غيّره من تفاصيل المنتج'}>📏 {isEn ? 'Size: ' : 'المقاس: '}{locText(item.variants[0], language)}{item.variants.length > 1 ? ` (+${item.variants.length - 1})` : ''}</span>}
               {itemGallery.length > 0 && <span className="rounded-md bg-teal-500/10 text-teal-700 dark:text-[#2DD4BF] px-1.5 py-0.5">▧ {itemGallery.length} {isEn ? 'photos' : 'صور'}</span>}
             </div>
           )}
@@ -867,11 +913,12 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
             <button
               type="button"
               onClick={() => item.kind === 'service' ? beginServiceBooking(item) : onAddToCart(item, item.variants?.[0])}
-              title={item.kind === 'service' ? (isEn ? 'Try booking' : 'جرّب الحجز') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
+              title={item.kind === 'service' ? (isEn ? 'Try booking' : 'جرّب الحجز') : recentlyAddedCartKey === `${item.id}-${item.variants?.[0] || 'default'}` ? (isEn ? 'Added to cart' : 'اتضافت للسلة') : (isEn ? 'Add to Cart' : 'أضف للسلة')}
               aria-label={item.kind === 'service' ? (isEn ? `Try booking ${displayTitle}` : `جرّب حجز ${displayTitle}`) : (isEn ? `Add ${displayTitle} to cart` : `أضف ${displayTitle} للسلة`)}
-              className="min-w-11 min-h-11 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white flex items-center justify-center shadow-2xs active:scale-90 transition-all shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+              aria-live="polite"
+              className={`min-w-11 min-h-11 rounded-xl bg-[#0f766e] hover:bg-[#115e59] text-white flex items-center justify-center shadow-2xs active:scale-90 motion-reduce:active:scale-100 transition-all motion-reduce:transition-none shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ${item.kind !== 'service' && recentlyAddedCartKey === `${item.id}-${item.variants?.[0] || 'default'}` ? 'nekbaar-add-pop' : ''}`}
             >
-              {item.kind === 'service' ? <span className="text-base" aria-hidden="true">📅</span> : (
+              {item.kind === 'service' ? <span className="text-base" aria-hidden="true">📅</span> : recentlyAddedCartKey === `${item.id}-${item.variants?.[0] || 'default'}` ? <span className="text-base font-black" aria-hidden="true">✓</span> : (
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
                   <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6z" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
                   <path d="M3 6h18M16 10a4 4 0 01-8 0" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
@@ -1935,6 +1982,21 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           data-testid="store-checkout-flow-container"
           className="rounded-[22px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26] p-4 sm:p-5 space-y-4 shadow-sm"
         >
+          <style>{`
+            @keyframes nekbaar-add-pop { 0% { transform: scale(1); } 45% { transform: scale(1.06); } 100% { transform: scale(1); } }
+            @keyframes nekbaar-cart-line-in { 0% { opacity: .35; transform: translateY(4px); } 100% { opacity: 1; transform: translateY(0); } }
+            @keyframes nekbaar-celebrate-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+            @keyframes nekbaar-celebrate-dot { 0% { opacity: 0; transform: translateY(4px) scale(.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px) scale(1); } }
+            .nekbaar-add-pop { animation: nekbaar-add-pop .45s ease-out; }
+            .nekbaar-cart-line-in { animation: nekbaar-cart-line-in .35s ease-out; }
+            .nekbaar-celebrate-pop { animation: nekbaar-celebrate-pop .55s ease-out; }
+            .nekbaar-celebrate-dot { animation: nekbaar-celebrate-dot .9s ease-out forwards; }
+            @media (prefers-reduced-motion: reduce) {
+              .nekbaar-add-pop, .nekbaar-cart-line-in, .nekbaar-celebrate-pop, .nekbaar-celebrate-dot { animation: none !important; }
+              .nekbaar-celebrate-dot { display: none !important; }
+              .nekbaar-product-photo { transform: none !important; transition: none !important; }
+            }
+          `}</style>
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="min-w-0 flex-1 basis-[160px]">
               <h3 className="text-base font-extrabold leading-6 text-[var(--color-text)] break-words">
@@ -1975,9 +2037,16 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           )}
 
           {storeFlowStep === 'confirmed' ? (
-            <div id="store-order-confirmed-screen" data-testid="payment-successful-screen" className="space-y-4">
+            <div id="store-order-confirmed-screen" data-testid="payment-successful-screen" className="relative space-y-4">
+              {/* Small, honest celebration: the demo finished — nothing was paid or shipped. */}
+              <span aria-hidden="true" className="pointer-events-none absolute -top-1 start-1 flex gap-3 text-xs text-[#0d9488]">
+                <span className="nekbaar-celebrate-dot">✦</span>
+                <span className="nekbaar-celebrate-dot text-[#F97316]" style={{ animationDelay: '120ms' }}>●</span>
+                <span className="nekbaar-celebrate-dot" style={{ animationDelay: '240ms' }}>✦</span>
+                <span className="nekbaar-celebrate-dot text-amber-500" style={{ animationDelay: '360ms' }}>●</span>
+              </span>
               <div className="flex items-start gap-3">
-                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0d9488]/10 text-lg">✅</span>
+                <span aria-hidden="true" className="nekbaar-celebrate-pop flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0d9488]/10 text-lg">✅</span>
                 <div>
                   <h4 className="text-base font-extrabold text-[var(--color-text)]">{isEn ? 'Your demo order is saved' : 'طلبك التجريبي اتسجل'} <span className="text-xs font-bold text-[var(--color-muted)]" dir="ltr">#{latestOrder ? latestOrder.id : 'FS-9042'}</span></h4>
                   <p className="mt-1 text-xs leading-5 text-[var(--color-muted)]">{isEn ? 'Demo: no money was charged and no courier is coming.' : 'تجريبي: مفيش مبلغ اتخصم ولا مندوب هيتحرك.'}</p>
@@ -1991,7 +2060,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   <li key={`${item.productId}-${item.variant || 'default'}-${idx}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-xs">
                     <span className="min-w-0">
                       <span className="font-extrabold leading-5 text-[var(--color-text)] break-words">{item.name}</span>
-                      <span className="text-[var(--color-muted)]"> × {item.quantity}{item.variant ? ` · ${item.variant}` : ''}</span>
+                      <span className="text-[var(--color-muted)]"> × {item.quantity}</span>
+                      {item.variant && <span className="ms-1.5 inline-flex rounded-full bg-teal-500/10 px-2 py-0.5 text-[11px] font-extrabold leading-4 text-teal-800 dark:text-teal-200">📏 {isEn ? 'Size: ' : 'المقاس: '}{locText(item.variant, language)}</span>}
                     </span>
                     <span className="shrink-0 font-extrabold tabular-nums text-[var(--color-text)]">{formatCurrency(item.unitPrice * item.quantity, currency, language)}</span>
                   </li>
@@ -2052,7 +2122,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     {cartEnriched.map((ci) => (
                       <div
                         key={`${ci.productId}-${ci.selectedVariant || 'default'}`}
-                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--color-border)]/70 py-3 first:border-t-0"
+                        data-cart-line-key={`${ci.productId}-${ci.selectedVariant || 'default'}`}
+                        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--color-border)]/70 py-3 first:border-t-0 ${recentlyAddedCartKey === `${ci.productId}-${ci.selectedVariant || 'default'}` ? 'nekbaar-cart-line-in rounded-xl bg-teal-500/[0.07] px-2 ring-1 ring-teal-500/25' : ''}`}
                       >
                         <div className="flex items-start gap-2.5 min-w-0 flex-1 basis-[190px]">
                           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-control-muted)] text-lg">
@@ -2062,7 +2133,11 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                             <div className="text-xs font-extrabold leading-5 text-[var(--color-text)] break-words">
                               {isEn ? ci.product.nameEn : ci.product.name}
                             </div>
-                            {ci.selectedVariant && <div className="text-[11px] font-bold leading-4 text-[var(--color-muted)] break-words">{isEn ? 'Size / option' : 'المقاس / الاختيار'}: {ci.selectedVariant}</div>}
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {ci.selectedVariant && <span className="inline-flex rounded-full bg-teal-500/10 px-2 py-0.5 text-[11px] font-extrabold leading-4 text-teal-800 dark:text-teal-200 break-words">📏 {isEn ? 'Size / option: ' : 'المقاس / الاختيار: '}{locText(ci.selectedVariant, language)}</span>}
+                              {(ci.product.ageRange || ci.product.ageStage) && <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-extrabold leading-4 text-amber-800 dark:text-amber-300">👶 {isEn ? 'Age: ' : 'العمر: '}{ci.product.ageRange || (ci.product.ageStage === 'all' ? (isEn ? 'All ages' : 'كل الأعمار') : `${ci.product.ageStage} ${isEn ? 'years' : 'سنوات'}`)}</span>}
+                              {recentlyAddedCartKey === `${ci.productId}-${ci.selectedVariant || 'default'}` && <span aria-live="polite" className="inline-flex rounded-full bg-[#0f766e] px-2 py-0.5 text-[11px] font-extrabold leading-4 text-white">{isEn ? 'Just added ✓' : 'لسه مضاف ✓'}</span>}
+                            </div>
                             <div className="text-[11px] font-bold leading-4 tabular-nums text-[var(--color-muted)] break-words">{formatCurrency(ci.unitPrice, currency, language)} × {ci.quantity} = <span className="text-[var(--color-text)]">{formatCurrency(ci.lineTotal, currency, language)}</span></div>
                           </div>
                         </div>
@@ -2073,7 +2148,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                               type="button"
                               aria-label={isEn ? `Decrease quantity of ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}` : `إنقاص كمية ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}`}
                               onClick={() => onUpdateCartQuantity(ci.productId, -1, ci.selectedVariant)}
-                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               −
                             </button>
@@ -2084,7 +2159,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                               type="button"
                               aria-label={isEn ? `Increase quantity of ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}` : `زيادة كمية ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''}`}
                               onClick={() => onUpdateCartQuantity(ci.productId, 1, ci.selectedVariant)}
-                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+                              className="w-11 h-11 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)] dark:bg-[#142430] text-base font-extrabold text-[var(--color-text)] transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               +
                             </button>
@@ -2093,7 +2168,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                               aria-label={isEn ? `Remove ${ci.product.nameEn}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''} from cart` : `احذف ${ci.product.name}${ci.selectedVariant ? ` (${ci.selectedVariant})` : ''} من السلة`}
                               title={isEn ? 'Remove from cart' : 'احذف من السلة'}
                               onClick={() => onRemoveFromCart(ci.productId, ci.selectedVariant)}
-                              className="w-11 h-11 rounded-xl text-sm text-[var(--color-muted)] hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
+                              className="w-11 h-11 rounded-xl text-sm text-[var(--color-muted)] hover:text-rose-700 transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]"
                             >
                               🗑️
                             </button>

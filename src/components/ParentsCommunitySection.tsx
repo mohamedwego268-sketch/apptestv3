@@ -324,6 +324,9 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
   const [addStoryModalOpen, setAddStoryModalOpen] = useState<boolean>(false);
   const [newStoryText, setNewStoryText] = useState<string>('');
   const [newStoryEmoji, setNewStoryEmoji] = useState<string>('🌟');
+  // احتفال هادي بإنجاز صغير من يوم الأسرة نفسها.
+  const [achievementKind, setAchievementKind] = useState<string | null>(null);
+  const [achievementCelebrated, setAchievementCelebrated] = useState<boolean>(false);
 
   const defaultStoryReels = [
     {
@@ -677,6 +680,75 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
             );
           })}
         </div>
+      </div>
+
+      {/* احتفال هادي بإنجاز صغير */}
+      <div data-testid="family-quiet-achievement" className="rounded-3xl border border-amber-300/50 dark:border-[#1E3646] bg-gradient-to-br from-amber-50/80 to-white dark:from-[#29251D] dark:to-[#101D26] p-4 sm:p-5 space-y-3">
+        <style>{`
+          @keyframes nekbaar-achievement-float { 0%{transform:translateY(0)} 50%{transform:translateY(-5px)} 100%{transform:translateY(0)} }
+          .nekbaar-achievement-celebrate span { display:inline-block; animation: nekbaar-achievement-float 1.8s ease-in-out infinite; }
+          .nekbaar-achievement-celebrate span:nth-child(2){animation-delay:.2s}
+          .nekbaar-achievement-celebrate span:nth-child(3){animation-delay:.4s}
+          @media (prefers-reduced-motion: reduce) {
+            .nekbaar-achievement-celebrate span { animation: none !important; }
+          }
+        `}</style>
+        <div className="flex items-start gap-2.5">
+          <span aria-hidden="true" className="text-xl">🏅</span>
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+              {isEn ? 'A quiet celebration for a small win' : 'احتفال هادي بإنجاز صغير'}
+            </h3>
+            <p className="mt-0.5 text-[12px] font-semibold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
+              {isEn
+                ? 'Pick a small moment from your own family day and celebrate it gently — no comparison with anyone.'
+                : 'اختاروا لحظة صغيرة من يوم أسرتكم واحتفلوا بيها بهدوء، من غير مقارنة بحد.'}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {([
+            { id: 'first-time', ar: '🌱 أول مرة يجرب حاجة جديدة', en: '🌱 Tried something new', msgAr: 'المحاولة الأولى خطوة جميلة تستاهل التقدير.', msgEn: 'A first try is a lovely step worth noticing.' },
+            { id: 'helped', ar: '🤲 ساعد أو شارك', en: '🤲 Helped or shared', msgAr: 'اللطف الصغير بيفرق، واحتفالكم بيه بيقوّيه.', msgEn: 'Small kindness matters, and noticing it helps it grow.' },
+            { id: 'calm', ar: '🌙 روتين هادي', en: '🌙 A calm routine', msgAr: 'يوم هادي إنجاز حقيقي للأسرة كلها.', msgEn: 'A calm day is a real win for the whole family.' },
+            { id: 'together', ar: '💛 وقت سوا', en: '💛 Time together', msgAr: 'الوقت اللي قضيتوه سوا هو الاحتفال نفسه.', msgEn: 'The time you spent together is the celebration itself.' },
+          ]).map((kind) => (
+            <button key={kind.id} type="button" aria-pressed={achievementKind === kind.id}
+              onClick={() => { setAchievementKind(kind.id); setAchievementCelebrated(false); }}
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${achievementKind === kind.id ? 'bg-[#0d9488] text-white border-[#0d9488]' : 'bg-white/80 dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] border-[var(--color-border)] dark:border-[#1E3646]'}`}>
+              {isEn ? kind.en : kind.ar}
+            </button>
+          ))}
+        </div>
+        {achievementKind && !achievementCelebrated && (
+          <button type="button" onClick={() => setAchievementCelebrated(true)}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#FF8C61] hover:bg-[#e86a3d] text-slate-950 text-xs font-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e]">
+            {isEn ? '✨ Celebrate quietly' : '✨ احتفلوا بهدوء'}
+          </button>
+        )}
+        {achievementCelebrated && (
+          <div role="status" className="nekbaar-achievement-celebrate rounded-2xl bg-amber-100/80 dark:bg-amber-500/10 px-3.5 py-3 text-center space-y-1.5">
+            <div aria-hidden="true" className="text-lg leading-none"><span>⭐</span><span>💛</span><span>🌟</span></div>
+            <p className="text-xs font-black text-amber-900 dark:text-amber-200">
+              {achievementKind === 'helped'
+                ? (isEn ? 'Small kindness matters, and noticing it helps it grow.' : 'اللطف الصغير بيفرق، واحتفالكم بيه بيقوّيه.')
+                : achievementKind === 'calm'
+                ? (isEn ? 'A calm day is a real win for the whole family.' : 'يوم هادي إنجاز حقيقي للأسرة كلها.')
+                : achievementKind === 'together'
+                ? (isEn ? 'The time you spent together is the celebration itself.' : 'الوقت اللي قضيتوه سوا هو الاحتفال نفسه.')
+                : (isEn ? 'A first try is a lovely step worth noticing.' : 'المحاولة الأولى خطوة جميلة تستاهل التقدير.')}
+            </p>
+            <button type="button"
+              onClick={() => {
+                setNewStoryEmoji('🏅');
+                setNewStoryText(isEn ? 'Today we celebrated a small family win: ' : 'النهارده احتفلنا بإنجاز صغير في أسرتنا: ');
+                setAddStoryModalOpen(true);
+              }}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e]">
+              {isEn ? 'Save this moment in your family space' : 'احفظوا اللحظة دي في مساحة أسرتكم'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Share a Moment Composer Modal Popup */}
@@ -1161,7 +1233,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                     </span>
                   </span>
                   <span className="px-1.5 py-0.5 rounded-full bg-black/65 text-white text-[11px] font-extrabold tabular-nums">
-                    ▶ {reel.duration}
+                    {isEn ? 'Preview moment' : 'لحظة للمعاينة'}
                   </span>
                 </div>
 

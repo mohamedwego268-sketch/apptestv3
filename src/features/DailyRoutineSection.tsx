@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ChildProfile,
   FamilySpaceState,
@@ -16,6 +16,12 @@ import {
   PrimaryCtaButton,
 } from '../components/DesignSystem';
 import { SectionToolsDrawer } from '../components/SectionToolsDrawer';
+import {
+  CelebrationBurst,
+  GentleTiltCard,
+  GrowthTree,
+  NourDelightStyles,
+} from './NourDailyDelight';
 
 export interface DailyRoutineSectionProps {
   state: FamilySpaceState;
@@ -78,9 +84,21 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
     .slice()
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''))[0];
   const allTasksDone = state.tasks.length > 0 && !nextOpenTask;
+  // نور: لحظة احتفال صغيرة عند إكمال مهمة فعليًا
+  const [celebration, setCelebration] = useState<{ taskId: number; key: number } | null>(null);
+  useEffect(() => {
+    if (!celebration) return;
+    const timer = window.setTimeout(() => setCelebration(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [celebration]);
+  const handleToggleTask = (task: RoutineTask, done: boolean) => {
+    if (done && !task.done) setCelebration({ taskId: task.id, key: Date.now() });
+    onToggleTask(task.id, done);
+  };
 
   return (
     <section className="space-y-5" aria-label={isEn ? 'Daily Routine' : 'الروتين اليومي'}>
+      <NourDelightStyles />
       {/* Top Action & Smart Reminders Warm Image Card */}
       <div
         className="image-bg-card rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 space-y-2.5 shadow-sm"
@@ -113,6 +131,16 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
               {isEn ? '+ Add a task' : '+ إضافة مهمة'}
             </PrimaryCtaButton>
           )}
+        </div>
+        {/* شجرة نمو ونجوم على قد المهام المنجزة فعليًا، من غير أرقام وهمية */}
+        <div
+          data-testid="routine-growth-tree"
+          className="image-card-glass-panel relative rounded-xl p-3 shadow-[0_12px_26px_-18px_rgba(15,23,42,0.45)]"
+        >
+          {celebration && !filteredTasks.some((t) => t.id === celebration.taskId) && (
+            <CelebrationBurst burstKey={celebration.key} />
+          )}
+          <GrowthTree done={completedTasksCount} total={state.tasks.length} isEn={isEn} />
         </div>
       </div>
 
@@ -343,13 +371,16 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                   : 'teal';
 
               return (
+                <GentleTiltCard key={task.id}>
+                  {celebration?.taskId === task.id && (
+                    <CelebrationBurst burstKey={celebration.key} />
+                  )}
                 <MasterPatternCard
-                  key={task.id}
                   tone={taskTone}
                   categoryKey="routine"
                   itemIdOrIndex={task.id}
                   darkMode={state.darkMode}
-                  onThumbnailClick={() => onToggleTask(task.id, !task.done)}
+                  onThumbnailClick={() => handleToggleTask(task, !task.done)}
                   topLeftBadge={locText(task.category, lang)}
                   topRightBadge={
                     <span>
@@ -364,9 +395,9 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                         aria-label={locText(task.name, lang)}
                         onChange={(e) => {
                           e.stopPropagation();
-                          onToggleTask(task.id, e.target.checked);
+                          handleToggleTask(task, e.target.checked);
                         }}
-                        className="w-5 h-5 accent-[var(--color-task-accent)] shrink-0 cursor-pointer"
+                        className="w-6 h-6 accent-[var(--color-task-accent)] shrink-0 cursor-pointer"
                       />
                     </label>
                   }
@@ -412,6 +443,7 @@ export const DailyRoutineSection: React.FC<DailyRoutineSectionProps> = ({
                     </div>
                   }
                 />
+                </GentleTiltCard>
               );
             })}
           </div>

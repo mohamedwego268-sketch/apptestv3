@@ -1,6 +1,6 @@
 import React, { useState, useId } from 'react';
 import { AvatarAccessoryTheme } from '../domain/assetManifest3D';
-import { NekbaarAgentAvatar } from './NekbaarAgentAvatar';
+import { NekbaarAgentAvatar, NekbaarAgentProfile } from './NekbaarAgentAvatar';
 
 export type ThreeDIconId =
   | 'home'
@@ -31,12 +31,15 @@ interface ThreeDIconProps {
   id: ThreeDIconId;
   size?: number;
   className?: string;
+  /** لأيقونة المساعد بس: mother يعرض الشخصية المرجانية، والباقي الأصلية. */
+  agentProfile?: NekbaarAgentProfile;
 }
 
 interface AiRobotHeadIconProps {
   size?: number;
   className?: string;
   onDarkSurface?: boolean;
+  agentProfile?: NekbaarAgentProfile;
 }
 
 /**
@@ -48,11 +51,13 @@ export const AiRobotHeadIcon: React.FC<AiRobotHeadIconProps> = ({
   size = 28,
   className = '',
   onDarkSurface = false,
+  agentProfile = 'neutral',
 }) => (
   <NekbaarAgentAvatar
     size={size}
     className={className}
     halo={!onDarkSurface}
+    profile={agentProfile}
   />
 );
 
@@ -62,12 +67,12 @@ export const AiRobotHeadIcon: React.FC<AiRobotHeadIconProps> = ({
  * uses the Soft-Filled style with rounded corners, colored uniformly in signature
  * Warm Coral (#FF8C61 / #E86A3D) and cohesive warm theme tokens.
  */
-export const ThreeDIcon: React.FC<ThreeDIconProps> = ({ id, size = 26, className = '' }) => {
+export const ThreeDIcon: React.FC<ThreeDIconProps> = ({ id, size = 26, className = '', agentProfile }) => {
   const reactId = useId().replace(/:/g, '');
   const uid = `nekbar-icon-${id}-${size}-${reactId}`;
 
   if (id === 'assistant') {
-    return <AiRobotHeadIcon size={size} className={className} />;
+    return <AiRobotHeadIcon size={size} className={className} agentProfile={agentProfile} />;
   }
 
   return (

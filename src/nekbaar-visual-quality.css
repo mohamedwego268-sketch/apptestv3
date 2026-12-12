@@ -843,3 +843,121 @@ nav[data-testid="mobile-bottom-navigation-bar"]>button[aria-current="page"]>span
 #header-notifications-btn,
 #header-slidebar-menu-btn { min-width: 44px !important; width: 44px !important; height: 44px !important; }
 #brand-home-btn>div:last-child>span:last-child { white-space: normal; overflow-wrap: break-word; }
+
+/* Shared motion & accessibility foundation (wave 1) — additive only.
+   Identity preserved exactly: transform/opacity motion, existing
+   --color-focus token for focus, no new colors, fonts or libraries.
+   Usage: nk-motion-float | nk-motion-celebrate | nk-motion-tilt
+   (+ nk-motion-tilt-scene on the parent) | nk-motion-reveal
+   (+ nk-motion-reveal-delay-1/2/3) | nk-motion-press |
+   nk-focus-ring | nk-touch-target.
+   Do not stack two transform motions on one element; nest wrapper/child.
+   Tune per element via the --nk-motion-* custom properties below. */
+:root {
+  --nk-motion-duration-fast: 160ms;
+  --nk-motion-duration-base: 320ms;
+  --nk-motion-duration-float: 3600ms;
+  --nk-motion-duration-celebrate: 900ms;
+  --nk-motion-ease: cubic-bezier(.2, .75, .25, 1);
+  --nk-motion-float-distance: 6px;
+  --nk-motion-reveal-distance: 8px;
+  --nk-motion-tilt-angle: 2deg;
+  --nk-motion-celebrate-scale: 1.06;
+  --nk-motion-celebrate-iterations: 2;
+  --nk-touch-target-size: 44px;
+}
+
+/* Gentle idle float for hero art, badges and mascots. */
+.nk-motion-float {
+  animation: nk-motion-float var(--nk-motion-duration-float) ease-in-out infinite;
+}
+@keyframes nk-motion-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(calc(-1 * var(--nk-motion-float-distance))); }
+}
+
+/* Finite celebration pulse; replay by remounting (e.g. changing key). */
+.nk-motion-celebrate {
+  transform-origin: center;
+  animation: nk-motion-celebrate var(--nk-motion-duration-celebrate) var(--nk-motion-ease) var(--nk-motion-celebrate-iterations);
+}
+@keyframes nk-motion-celebrate {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(var(--nk-motion-celebrate-scale)) rotate(-1deg); }
+  70% { transform: scale(1.03) rotate(1deg); }
+}
+
+/* Soft one-time appearance; pair with a delay class for a calm stagger. */
+.nk-motion-reveal {
+  animation: nk-motion-reveal var(--nk-motion-duration-base) var(--nk-motion-ease) both;
+}
+@keyframes nk-motion-reveal {
+  from { opacity: 0; transform: translateY(var(--nk-motion-reveal-distance)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.nk-motion-reveal-delay-1 { animation-delay: 80ms; }
+.nk-motion-reveal-delay-2 { animation-delay: 160ms; }
+.nk-motion-reveal-delay-3 { animation-delay: 240ms; }
+
+/* Subtle 3D tilt for cards; pointer devices only, keyboard focus included. */
+.nk-motion-tilt-scene { perspective: 900px; }
+.nk-motion-tilt {
+  transform-style: preserve-3d;
+  transition: transform var(--nk-motion-duration-base) var(--nk-motion-ease),
+    box-shadow var(--nk-motion-duration-base) var(--nk-motion-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nk-motion-tilt:hover,
+  .nk-motion-tilt:focus-within {
+    transform: perspective(900px) rotateX(var(--nk-motion-tilt-angle))
+      rotateY(calc(-1 * var(--nk-motion-tilt-angle))) translateY(-2px);
+  }
+}
+
+/* Tactile press feedback for buttons and tappable cards. */
+.nk-motion-press {
+  transition: transform var(--nk-motion-duration-fast) var(--nk-motion-ease),
+    background-color var(--nk-motion-duration-fast) ease,
+    border-color var(--nk-motion-duration-fast) ease,
+    box-shadow var(--nk-motion-duration-fast) ease;
+}
+.nk-motion-press:active { transform: scale(.985); }
+
+/* Visible keyboard focus in the existing identity focus color.
+   --color-focus (#0d9488 light / #2DD4BF dark) clears 3:1 non-text
+   contrast against the app surfaces; 3px outline + 3px offset. */
+.nk-focus-ring:focus-visible {
+  outline: 3px solid var(--color-focus, #0d9488);
+  outline-offset: 3px;
+}
+
+/* Minimum comfortable touch target (WCAG 2.5.8 / platform guidance). */
+.nk-touch-target {
+  min-width: var(--nk-touch-target-size);
+  min-height: var(--nk-touch-target-size);
+  touch-action: manipulation;
+}
+
+@media (forced-colors: active) {
+  .nk-focus-ring:focus-visible { outline-color: Highlight; }
+}
+
+/* Global reduced-motion floor: calm every animation/transition in the app,
+   including utilities defined outside this layer. Content stays visible —
+   reveal/float/celebrate simply render in their resting state. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .nk-motion-float,
+  .nk-motion-celebrate,
+  .nk-motion-reveal { animation: none !important; }
+  .nk-motion-tilt:hover,
+  .nk-motion-tilt:focus-within,
+  .nk-motion-press:active { transform: none; }
+}

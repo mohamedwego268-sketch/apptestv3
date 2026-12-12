@@ -3538,7 +3538,7 @@ export default function App() {
                           activePage === 'assistant' ? 'scale-105' : 'group-hover:scale-105'
                         }`}
                       >
-                        <NekbaarAgentAvatar size={42} />
+                        <NekbaarAgentAvatar size={42} profile={state.role === 'mom' ? 'mother' : state.role === 'dad' ? 'father' : 'neutral'} />
                       </span>
                       <span
                         className={`mt-0.5 px-1 py-0.5 rounded-full text-[11px] tracking-tight font-extrabold leading-tight text-center whitespace-nowrap truncate max-w-full transition-colors ${

@@ -54,6 +54,34 @@ export const NEKBAAR_RADIUS = {
 export const NEKBAAR_FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] dark:focus-visible:ring-[#2DD4BF] dark:focus-visible:ring-offset-[#101D26]';
 
+/**
+ * Shared, calm motion utilities (defined in nekbaar-visual-quality.css).
+ * Identity-safe: transform/opacity only, no colors. Do not combine two
+ * transform motions (float/celebrate/reveal/tilt/press) on one element —
+ * nest them on wrapper/child instead. `celebrate` is finite; replay it by
+ * remounting (e.g. changing `key`). All of these stop under
+ * `prefers-reduced-motion: reduce` via the global rule in the CSS layer.
+ */
+export const NEKBAAR_MOTION_CLASSES = {
+  float: 'nk-motion-float',
+  celebrate: 'nk-motion-celebrate',
+  tilt: 'nk-motion-tilt',
+  tiltScene: 'nk-motion-tilt-scene',
+  reveal: 'nk-motion-reveal',
+  revealDelay1: 'nk-motion-reveal-delay-1',
+  revealDelay2: 'nk-motion-reveal-delay-2',
+  revealDelay3: 'nk-motion-reveal-delay-3',
+  press: 'nk-motion-press',
+} as const;
+
+/** Shared accessibility utilities (defined in nekbaar-visual-quality.css). */
+export const NEKBAAR_ACCESSIBILITY_CLASSES = {
+  /** 3px focus outline in the existing --color-focus token, 3px offset. */
+  focusRing: 'nk-focus-ring',
+  /** Minimum 44×44px touch target. */
+  touchTarget: 'nk-touch-target',
+} as const;
+
 
 export interface SoftFilledIconProps {
   id: ThreeDIconId;
@@ -314,7 +342,7 @@ export const PrimaryCtaButton: React.FC<PrimaryCtaButtonProps> = ({
   return (
     <button
       type="button"
-      className={`${sizeClasses} ${variantTone} active:scale-95 transition-all duration-300 ease-in-out inline-flex flex-wrap items-center justify-center gap-1.5 text-center leading-snug break-words cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${NEKBAAR_FOCUS_RING} ${className}`}
+      className={`${sizeClasses} ${variantTone} ${NEKBAAR_MOTION_CLASSES.press} ${NEKBAAR_ACCESSIBILITY_CLASSES.touchTarget} inline-flex flex-wrap items-center justify-center gap-1.5 text-center leading-snug break-words cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${NEKBAAR_FOCUS_RING} ${className}`}
       {...rest}
     >
       {children}

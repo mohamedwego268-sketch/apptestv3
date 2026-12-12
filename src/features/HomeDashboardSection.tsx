@@ -38,6 +38,14 @@ const CatalogView = React.lazy(() => import('../components/CatalogView').then((m
 const HomeValuesTrackSection = React.lazy(() => import('./HomeValuesTrackSection').then((module) => ({ default: module.HomeValuesTrackSection })));
 const HomeLearningTrackSection = React.lazy(() => import('./HomeLearningTrackSection').then((module) => ({ default: module.HomeLearningTrackSection })));
 import { HomeContentTracks } from './HomeContentTracks';
+import {
+  CelebrationBurst,
+  DAY_PART_SPEC,
+  GrowthTree,
+  NourDelightStyles,
+  getDayPart,
+  useGentleTilt,
+} from './NourDailyDelight';
 
 export interface HomeDashboardSectionProps {
   state: FamilySpaceState;
@@ -353,6 +361,19 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
   const effectiveTimeBucket =
     wisdomTimeOverride === 'auto' ? currentTimeBucket : wisdomTimeOverride;
   const [isReadingCompass, setIsReadingCompass] = useState(false);
+  // نور: تحية حية حسب وقت اليوم + لحظة احتفال صغيرة عند إكمال خطوة
+  const [, setNowTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick((t) => t + 1), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const [celebration, setCelebration] = useState<{ taskId: number; key: number; source: 'first' | 'planner' } | null>(null);
+  useEffect(() => {
+    if (!celebration) return;
+    const timer = window.setTimeout(() => setCelebration(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [celebration]);
+  const firstStepTilt = useGentleTilt();
 
   // Streamlined One-Handed Quick Log State per Child (Checklist #2)
   const [quickPulseByKid, setQuickPulseByKid] = useState<
@@ -478,8 +499,11 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
     }
     return true;
   };
-  const toggleCommandTask = async (task: RoutineTask, nextDone: boolean, targetDateISO: string) => {
+  const toggleCommandTask = async (task: RoutineTask, nextDone: boolean, targetDateISO: string, source: 'first' | 'planner' = 'planner') => {
     const wasDone = isTaskCompletedOnDate(task, targetDateISO);
+    if (nextDone && !wasDone) {
+      setCelebration({ taskId: task.id, key: Date.now(), source });
+    }
     onToggleRoutineTask?.(task.id, nextDone, targetDateISO);
     if (!nextDone || wasDone || !activeKid?.remoteId) return;
 
@@ -1005,6 +1029,11 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
           .filter((task) => !isTaskCompletedOnDate(task, todayLocalISO))
           .slice()
           .sort((a, b) => a.time.localeCompare(b.time))[0];
+        const doneTodayCount = scopedTodayTasks.filter((task) =>
+          isTaskCompletedOnDate(task, todayLocalISO)
+        ).length;
+        const dayPart = getDayPart(localNow.getHours());
+        const dayPartSpec = DAY_PART_SPEC[dayPart];
 
         const activePulse = quickPulseByKid[activeKidId] || {
           sleepLogged: false,
@@ -1041,8 +1070,12 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             data-testid="child-life-command-center"
             data-child-color={activeKidColorId}
             dir={isEn ? 'ltr' : 'rtl'}
-            className={`relative overflow-hidden rounded-[28px] border ${activeKidVisual.commandCenterBorder} bg-gradient-to-br ${activeKidVisual.commandCenterGradient} p-4 text-white shadow-[0_18px_45px_-25px_rgba(4,55,59,.65)] sm:p-5 space-y-4 transition-colors duration-300`}
+            data-day-part={dayPart}
+            className={`relative isolate overflow-hidden rounded-[28px] border ${activeKidVisual.commandCenterBorder} bg-gradient-to-br ${activeKidVisual.commandCenterGradient} p-4 text-white shadow-[0_18px_45px_-25px_rgba(4,55,59,.65)] sm:p-5 space-y-4 transition-colors duration-300`}
           >
+            <NourDelightStyles />
+            {/* لمسة لونية هادية حسب وقت اليوم، من غير تغيير ألوان الهوية الأساسية */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 transition-[background] duration-700 motion-reduce:transition-none" style={{ backgroundImage: dayPartSpec.glow }} />
             {/* Header with Child Avatar / Real Photo, Name, Visual Identity Color Picker & Remaining Tasks Counter */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1072,6 +1105,11 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       ? 'Your child’s day'
                       : 'يوم طفلك'}
                   </h2>
+                  <p className="mt-1 text-xs font-bold leading-relaxed text-white/85" role="status">
+                    <span aria-hidden="true">{dayPartSpec.icon}</span>{' '}
+                    {isEn ? dayPartSpec.greetingEn : dayPartSpec.greetingAr} ·{' '}
+                    {isEn ? dayPartSpec.noteEn : dayPartSpec.noteAr}
+                  </p>
                 </div>
               </div>
             </div>
@@ -1145,7 +1183,10 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                   data-testid="home-first-step-today"
                   aria-live="polite"
                   aria-label={isEn ? 'First step today' : 'أول خطوة النهاردة'}
-                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/20 bg-white/[0.12] p-3.5"
+                  onPointerMove={firstStepTilt.onPointerMove}
+                  onPointerLeave={firstStepTilt.onPointerLeave}
+                  style={firstStepTilt.style}
+                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/20 bg-white/[0.12] p-3.5 shadow-[0_14px_30px_-18px_rgba(0,0,0,0.55)]"
                 >
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="text-[11px] font-bold text-white/85">
@@ -1187,7 +1228,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                       type="button"
                       data-testid="home-first-step-done-btn"
                       aria-label={isEn ? `Mark done: ${nextTodayTask.name}` : `تمّت: ${nextTodayTask.name}`}
-                      onClick={() => void toggleCommandTask(nextTodayTask, true, todayLocalISO)}
+                      onClick={() => void toggleCommandTask(nextTodayTask, true, todayLocalISO, 'first')}
                       className={`min-h-[52px] shrink-0 rounded-2xl px-6 text-sm font-black transition active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent ${activeKidVisual.accentButtonClass}`}
                     >
                       {isEn ? 'Done ✓' : 'تمّت ✓'}
@@ -1215,6 +1256,17 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                     </button>
                   ) : null}
                 </section>
+
+                {/* شجرة نمو اليوم: ورقة ونجمة مع كل خطوة منجزة فعليًا */}
+                <div
+                  data-testid="home-growth-tree"
+                  className="relative rounded-2xl border border-white/15 bg-white/[0.08] p-3.5 shadow-[0_14px_30px_-20px_rgba(0,0,0,0.55)]"
+                >
+                  {celebration?.source === 'first' && (
+                    <CelebrationBurst burstKey={celebration.key} />
+                  )}
+                  <GrowthTree done={doneTodayCount} total={scopedTodayTasks.length} isEn={isEn} dark />
+                </div>
 
                 <details className="group rounded-2xl border border-white/15 bg-white/[0.07]">
                   <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 [&::-webkit-details-marker]:hidden">
@@ -1576,7 +1628,10 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
                             const isEditingThis = editingCommandTaskId === task.id && editTaskDraft;
                             const isConfirmingDelete = confirmDeleteTaskId === task.id;
                             return (
-                              <div key={task.id} data-testid={`command-task-row-${task.id}`} className="rounded-xl border border-white/10 bg-white/[0.07] p-3">
+                              <div key={task.id} data-testid={`command-task-row-${task.id}`} className="relative rounded-xl border border-white/10 bg-white/[0.07] p-3">
+                                {celebration?.source === 'planner' && celebration.taskId === task.id && (
+                                  <CelebrationBurst burstKey={celebration.key} />
+                                )}
                                 <div className="flex items-center gap-2.5">
                                   <button type="button" aria-label={doneOnDate ? (isEn ? 'Mark not done yet' : 'لسه ما خلصتش') : (isEn ? 'Mark done' : 'تمّت')} disabled={!onToggleRoutineTask} onClick={() => { void toggleCommandTask(task, !doneOnDate, selectedPlannerDateISO); }} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border text-sm font-black transition cursor-pointer ${doneOnDate ? 'border-emerald-300 bg-emerald-300 text-[#073F43]' : 'border-white/30 bg-white/5 text-white hover:bg-white/15'}`}>{doneOnDate ? '✓' : '○'}</button>
                                   <div className="min-w-0 flex-1"><div className={`break-words text-[13px] font-bold leading-snug ${doneOnDate ? 'text-white/75 line-through' : 'text-white'}`}>{task.name}</div><div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-white/80"><span>{task.time}</span><span>· {task.owner || (isEn ? 'Shared' : 'مشترك')}</span>{task.cadence === 'weekly' && <span>· {isEn ? 'Weekly' : 'أسبوعي'}</span>}{task.cadence === 'monthly' && <span>· {isEn ? `Monthly · day ${task.dayOfMonth || 1}` : `شهري · يوم ${task.dayOfMonth || 1}`}</span>}</div></div>

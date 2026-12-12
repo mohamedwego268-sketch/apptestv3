@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FamilySpaceState,
   ChildProfile,
@@ -175,9 +175,36 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
   const [quickControlsAccordionOpen, setQuickControlsAccordionOpen] = useState<boolean>(false);
   const [navigationSearch, setNavigationSearch] = useState<string>('');
   const [activeCommercialPhotoIndex, setActiveCommercialPhotoIndex] = useState(0);
+  // Product-only micro-interactions: a gentle pointer tilt on the photo and a
+  // brief "added" confirmation before the cart opens. Both stay still when the
+  // user prefers reduced motion.
+  const [productPhotoTilt, setProductPhotoTilt] = useState<{ x: number; y: number } | null>(null);
+  const [productJustAdded, setProductJustAdded] = useState(false);
+  const productAddedTimerRef = useRef<number | null>(null);
   useEffect(() => {
     setActiveCommercialPhotoIndex(0);
+    setProductPhotoTilt(null);
+    setProductJustAdded(false);
   }, [activeCommercialModal?.id]);
+  useEffect(() => () => {
+    if (productAddedTimerRef.current !== null) window.clearTimeout(productAddedTimerRef.current);
+  }, []);
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const handleProductPhotoTilt = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch' || prefersReducedMotion()) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const px = (event.clientX - rect.left) / rect.width - 0.5;
+    const py = (event.clientY - rect.top) / rect.height - 0.5;
+    // Max ~4 degrees each way: alive, never dizzy.
+    setProductPhotoTilt({ x: Math.max(-4, Math.min(4, -py * 8)), y: Math.max(-4, Math.min(4, px * 8)) });
+  };
+  const productPhotoTransform = productPhotoTilt
+    ? `perspective(900px) rotateX(${productPhotoTilt.x.toFixed(2)}deg) rotateY(${productPhotoTilt.y.toFixed(2)}deg) scale(1.015)`
+    : undefined;
   const activeParentProfile = state.parentAccounts[state.activeParentAccount];
   const drawerCountry = activeParentProfile?.country || state.country;
   const drawerCity = activeParentProfile?.city || state.city || getDefaultCityForCountry(drawerCountry);
@@ -2277,13 +2304,27 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
             aria-labelledby="commercialModalTitle"
             className="w-full max-w-4xl max-h-[calc(100dvh-20px)] sm:max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl dark:border-[#1E3646] dark:bg-[#101D26]"
           >
+            <style>{`
+              @keyframes nekbaar-add-pop { 0% { transform: scale(1); } 45% { transform: scale(1.035); } 100% { transform: scale(1); } }
+              @keyframes nekbaar-add-rise { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1); } }
+              .nekbaar-add-pop { animation: nekbaar-add-pop .45s ease-out; }
+              .nekbaar-add-rise { animation: nekbaar-add-rise .6s ease-out forwards; }
+              @media (prefers-reduced-motion: reduce) {
+                .nekbaar-add-pop, .nekbaar-add-rise { animation: none !important; }
+                .nekbaar-product-photo { transform: none !important; transition: none !important; }
+              }
+            `}</style>
             <div className="grid lg:grid-cols-[1.04fr_.96fr]">
               <div className="space-y-3 bg-[#F4F7F7] p-3 sm:p-5 dark:bg-[#0B1820]">
-                <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[20px] border border-slate-200/80 bg-white dark:border-[#1E3646] dark:bg-[#142430]">
+                <div
+                  onPointerMove={handleProductPhotoTilt}
+                  onPointerLeave={() => setProductPhotoTilt(null)}
+                  className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[20px] border border-slate-200/80 bg-white dark:border-[#1E3646] dark:bg-[#142430]"
+                >
                   {activeCommercialPhoto ? (
-                    <img src={activeCommercialPhoto} alt={lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name} loading="lazy" decoding="async" className="h-full w-full object-contain p-3 sm:p-5" />
+                    <img src={activeCommercialPhoto} alt={lang === 'en' ? activeCommercialModal.nameEn : activeCommercialModal.name} loading="lazy" decoding="async" style={{ transform: productPhotoTransform }} className="nekbaar-product-photo h-full w-full object-contain p-3 transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none sm:p-5" />
                   ) : (
-                    <div className="text-7xl">{activeCommercialModal.emoji || '🧸'}</div>
+                    <div style={{ transform: productPhotoTransform }} className="nekbaar-product-photo text-7xl transition-transform duration-200 ease-out motion-reduce:transition-none">{activeCommercialModal.emoji || '🧸'}</div>
                   )}
                   {commercialPhotos.length > 1 && (
                     <>
@@ -2326,12 +2367,31 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                   <span className="text-2xl font-black tabular-nums text-[var(--color-text)]">{formatCurrency(convertCatalogPrice(activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, state.currency), state.currency, state.language)}</span>
                   {(activeCommercialModal.providerName || activeCommercialModal.sellerName) && <span className="min-w-0 break-words text-[11px] leading-4 text-[var(--color-muted)]">{activeCommercialModal.isDemoData ? (activeCommercialModal.kind === 'service' ? (lang === 'en' ? 'Sample provider: ' : 'مقدم خدمة توضيحي: ') : (lang === 'en' ? 'Sample seller: ' : 'بائع توضيحي: ')) : activeCommercialModal.kind === 'service' ? (lang === 'en' ? 'Provider: ' : 'مقدم الخدمة: ') : (lang === 'en' ? 'Seller: ' : 'البائع: ')}{locText(activeCommercialModal.providerName || activeCommercialModal.sellerName || '', lang)}</span>}
                 </div>
+                {((activeCommercialModal.ageRange || activeCommercialModal.ageStage) || (activeCommercialModal.variants && activeCommercialModal.variants.length > 0)) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label={lang === 'en' ? 'Age and selected size' : 'العمر والمقاس المختار'}>
+                    {(activeCommercialModal.ageRange || activeCommercialModal.ageStage) && (
+                      <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-extrabold leading-4 text-amber-800 dark:text-amber-300">
+                        <span aria-hidden="true">👶</span>
+                        {lang === 'en' ? 'Age: ' : 'العمر المناسب: '}
+                        {activeCommercialModal.ageRange || (activeCommercialModal.ageStage === 'all' ? (lang === 'en' ? 'All ages' : 'كل الأعمار') : `${activeCommercialModal.ageStage?.replace('-', '–')} ${lang === 'en' ? 'years' : 'سنوات'}`)}
+                      </span>
+                    )}
+                    {activeCommercialModal.variants && activeCommercialModal.variants.length > 0 && (
+                      <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-teal-500/10 px-2.5 py-1 text-xs font-extrabold leading-4 text-teal-800 dark:text-teal-200">
+                        <span aria-hidden="true">📏</span>
+                        {selectedModalVariant
+                          ? `${lang === 'en' ? 'Selected size: ' : 'المقاس المختار: '}${locText(selectedModalVariant, lang)}`
+                          : (lang === 'en' ? 'Pick a size below' : 'اختار المقاس من تحت')}
+                      </span>
+                    )}
+                  </div>
+                )}
                 {activeCommercialModal.variants && activeCommercialModal.variants.length > 0 && (
                   <div className="mt-4 space-y-2">
                     <p id="commercial-variant-label" className="text-xs font-extrabold text-[var(--color-text)]">{lang === 'en' ? 'Choose a size or option' : 'اختار المقاس أو الاختيار'}</p>
                     <div role="group" aria-labelledby="commercial-variant-label" className="flex flex-wrap gap-2">
                       {activeCommercialModal.variants.map((variant) => (
-                        <button key={variant} type="button" onClick={() => onSelectModalVariant(variant)} aria-pressed={selectedModalVariant === variant} className={'min-h-11 max-w-full break-words rounded-xl border px-3.5 py-2 text-[11px] font-bold leading-4 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ' + (selectedModalVariant === variant ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-100' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-600')}>{locText(variant, lang)}</button>
+                        <button key={variant} type="button" onClick={() => onSelectModalVariant(variant)} aria-pressed={selectedModalVariant === variant} className={'min-h-11 min-w-11 max-w-full break-words rounded-xl border px-3.5 py-2 text-xs font-extrabold leading-4 transition active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ' + (selectedModalVariant === variant ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/15 dark:bg-teal-950/30 dark:text-teal-100' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] hover:border-teal-600')}>{selectedModalVariant === variant ? '✓ ' : ''}{locText(variant, lang)}</button>
                       ))}
                     </div>
                   </div>
@@ -2341,7 +2401,40 @@ export const FamilyAppModals: React.FC<FamilyAppModalsProps> = ({
                     {activeCommercialModal.kind === 'service' ? (
                       <button type="button" onClick={() => { onBookService(activeCommercialModal); onCloseCommercialModal(); }} className="min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? 'Try booking' : 'جرّب الحجز'}</button>
                     ) : (
-                      <button type="button" onClick={() => { onAddToCart(activeCommercialModal, selectedModalVariant); onCloseCommercialModal(); onOpenCartFromDrawer(); window.dispatchEvent(new Event('nekbaar:open-cart')); }} className="min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? 'Add to cart & continue' : 'أضف للسلة وكمّل'}</button>
+                      <button
+                        type="button"
+                        disabled={productJustAdded}
+                        aria-live="polite"
+                        onClick={() => {
+                          if (productJustAdded) return;
+                          // The chosen size travels with the item, so the cart
+                          // keeps each size on its own line.
+                          onAddToCart(activeCommercialModal, selectedModalVariant);
+                          const openCart = () => {
+                            onCloseCommercialModal();
+                            onOpenCartFromDrawer();
+                            window.dispatchEvent(new Event('nekbaar:open-cart'));
+                          };
+                          if (prefersReducedMotion()) {
+                            openCart();
+                            return;
+                          }
+                          setProductJustAdded(true);
+                          productAddedTimerRef.current = window.setTimeout(openCart, 480);
+                        }}
+                        className={`relative min-h-12 w-full break-words rounded-xl bg-[#0f766e] px-5 py-3 text-sm font-extrabold leading-5 text-white transition hover:bg-[#115e59] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488] ${productJustAdded ? 'nekbaar-add-pop' : ''}`}
+                      >
+                        {productJustAdded && (
+                          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-1 flex justify-center gap-3 text-xs">
+                            <span className="nekbaar-add-rise">✦</span>
+                            <span className="nekbaar-add-rise" style={{ animationDelay: '90ms' }}>●</span>
+                            <span className="nekbaar-add-rise" style={{ animationDelay: '180ms' }}>✦</span>
+                          </span>
+                        )}
+                        {productJustAdded
+                          ? (lang === 'en' ? 'Added to your cart ✓' : 'اتضافت لسلتك ✓')
+                          : (lang === 'en' ? 'Add to cart & continue' : 'أضف للسلة وكمّل')}
+                      </button>
                     )}
                     <button type="button" onClick={() => { onQuickAddWish(activeCommercialModal.name, activeCommercialModal.priceEGP, activeCommercialModal.priceSAR, activeCommercialModal.emoji); onCloseCommercialModal(); }} className="min-h-11 w-full rounded-xl px-4 py-2 text-xs font-bold text-[var(--color-muted)] transition hover:text-[#0d9488] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{lang === 'en' ? '♡ Save' : '♡ أضف للأمنيات'}</button>
                   </div>
