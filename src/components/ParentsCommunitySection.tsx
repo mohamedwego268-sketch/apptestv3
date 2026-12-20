@@ -3,6 +3,8 @@ import { LanguageCode, sanitizeUserText } from '../domain/familySpaceCore';
 import { SectionToolsDrawer } from './SectionToolsDrawer';
 import { NekbaarAgentMoment, useNekbaarAgentProfile, useNekbaarDialogFocus } from './NekbaarAgentAvatar';
 import { safeHttpsUrl } from '../services/safeHttpsUrl';
+import { CommunityMediaPicker, CommunityMediaPreview, revokeLocalCommunityMedia } from './CommunityMedia';
+import { nextStoryIndex, storyDurationMs, type CommunityLocalMedia } from '../domain/communityMedia';
 import {
   COMMUNITY_CIRCLES,
   circleMatchesPost,
@@ -354,6 +356,14 @@ const cleanParentStories = (value: unknown): ParentStory[] => {
   });
 };
 
+// صور أمثلة موجودة أصلًا في حالات المعاينة — لا روابط جديدة ولا صور أطفال مخترعة.
+const SAMPLE_POST_IMAGE_BY_ID: Record<number, string> = {
+  501: 'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=900&q=80',
+  503: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80',
+  504: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=900&q=80',
+  506: 'https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=900&q=80',
+};
+
 interface ParentsCommunitySectionProps {
   parentName: string;
   city: string;
@@ -406,6 +416,22 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
   const [helpfulIds, setHelpfulIds] = useState<number[]>([]);
   const [expandedPostId, setExpandedPostId] = useState<number | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<number, string>>({});
+  // وسائط المنشورات/الحالات محلية للجلسة فقط: object URLs لا تُحفظ ولا تُرفع.
+  const [postMediaById, setPostMediaById] = useState<Record<number, CommunityLocalMedia>>({});
+  const [composerMedia, setComposerMedia] = useState<CommunityLocalMedia | null>(null);
+  const [storyMediaById, setStoryMediaById] = useState<Record<string, CommunityLocalMedia>>({});
+  const [newStoryMedia, setNewStoryMedia] = useState<CommunityLocalMedia | null>(null);
+  const [storyProgress, setStoryProgress] = useState(0);
+  const [storyPaused, setStoryPaused] = useState(false);
+  const [storyReply, setStoryReply] = useState('');
+  const localMediaRef = useRef<CommunityLocalMedia[]>([]);
+  localMediaRef.current = [
+    ...Object.values(postMediaById), ...Object.values(storyMediaById),
+    ...(composerMedia ? [composerMedia] : []), ...(newStoryMedia ? [newStoryMedia] : []),
+  ];
+  useEffect(() => () => {
+    localMediaRef.current.forEach((media) => revokeLocalCommunityMedia(media));
+  }, []);
 
   // New Post Composer State
   const [composerOpen, setComposerOpen] = useState<boolean>(false);
@@ -581,6 +607,9 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     setAchievementKind(null); setAchievementCelebrated(false);
     setTopicFilter('all'); setSearchQuery(''); setVisiblePostCount(20); setVisibleStoryCount(12);
     setNewPostTopic('experiences'); setNewPostAge('2–5 سنوات'); setNewStoryEmoji('🌟');
+    localMediaRef.current.forEach((media) => revokeLocalCommunityMedia(media));
+    setPostMediaById({}); setComposerMedia(null); setStoryMediaById({}); setNewStoryMedia(null);
+    setStoryProgress(0); setStoryPaused(false); setStoryReply('');
     }
   }
   const parentIdentity = `${familyScopeKey ?? ''}:${agentProfile}:${String(parentName || '').slice(0, 60)}:${String(city || '').slice(0, 50)}`;
@@ -597,6 +626,9 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     setTopicFilter('all'); setSearchQuery(''); setVisiblePostCount(20); setVisibleStoryCount(12);
     setFeedView('all'); setActiveCircleId(null); setCommunityPanel(null);
     setSafetyPostId(null); setReportPostId(null); setProfilePostId(null);
+    localMediaRef.current.forEach((media) => revokeLocalCommunityMedia(media));
+    setPostMediaById({}); setComposerMedia(null); setStoryMediaById({}); setNewStoryMedia(null);
+    setStoryProgress(0); setStoryPaused(false); setStoryReply('');
   }
   const persistCommunity = (
     nextPosts: CommunityPost[],
@@ -681,6 +713,10 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     };
     const nextStories = [createdStory, ...storiesRef.current];
     setCustomParentStories(persistCommunity(postsRef.current, nextStories).cappedStories);
+    if (newStoryMedia) {
+      setStoryMediaById((prev) => ({ ...prev, [createdStory.id]: newStoryMedia }));
+      setNewStoryMedia(null);
+    }
     setNewStoryText('');
     setAddStoryModalOpen(false);
     setStoryModalId(createdStory.id);
@@ -760,6 +796,10 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
         'Your post was saved in the community preview inside your family space.'));
     setPosts(savedPost.cappedPosts);
     setPreview(savedPost.cappedPreview);
+    if (composerMedia) {
+      setPostMediaById((prev) => ({ ...prev, [created.id]: composerMedia }));
+      setComposerMedia(null);
+    }
     setNewPostTitle('');
     setNewPostBody('');
     setComposerOpen(false);
@@ -860,6 +900,39 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     open: Boolean(profilePost),
     onEscape: () => setProfilePostId(null),
   });
+
+  const goToStory = (direction: 1 | -1) => {
+    const index = nextStoryIndex(modalStoryIndex, familyStoryReels.length, direction);
+    if (index < 0) return;
+    const story = familyStoryReels[index];
+    setViewedStoryIds((prev) => ({ ...prev, [story.id]: true }));
+    setStoryProgress(0);
+    setStoryPaused(false);
+    setStoryReply('');
+    setStoryModalId(story.id);
+  };
+  const activeStoryMedia = activeModalStory ? storyMediaById[activeModalStory.id] : undefined;
+  useEffect(() => {
+    setStoryProgress(0);
+    setStoryPaused(false);
+    setStoryReply('');
+  }, [storyModalId]);
+  useEffect(() => {
+    if (!activeModalStory || storyPaused || !motionEnabled) return;
+    const duration = storyDurationMs(activeStoryMedia?.kind || 'text', activeStoryMedia?.durationSec);
+    const startedAt = Date.now() - storyProgress * duration;
+    const timer = window.setInterval(() => {
+      const next = Math.min(1, (Date.now() - startedAt) / duration);
+      setStoryProgress(next);
+      if (next >= 1) {
+        window.clearInterval(timer);
+        goToStory(1);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+    // storyProgress مقصود خارج الاعتماد: المؤقت بيكمل من نقطة الإيقاف.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeModalStory?.id, storyPaused, motionEnabled, activeStoryMedia?.id]);
 
   return (
     <section className={`space-y-3.5 ${motionEnabled ? '' : 'nk-section-still'}`} aria-label={isEn ? 'Parents Community' : 'مجتمع الوالدين'}>
@@ -978,9 +1051,22 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
         )}
       </div>
 
-      {/* =====================================================================
-          INSTAGRAM / FACEBOOK STYLE INTERACTIVE STORIES CAROUSEL ("حالات الآباء")
-          ===================================================================== */}
+      {/* تنظيم أول نظرة: حالات ثم دوائر ثم مشاركات، بتنقل واضح على الموبايل */}
+      <nav aria-label={isEn ? 'Community sections' : 'أقسام المجتمع'}
+        className="sticky top-2 z-20 grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-1.5 shadow-sm backdrop-blur dark:border-[#1E3646] dark:bg-[#101D26]/95">
+        {[
+          { href: '#community-stories-carousel', label: isEn ? '📱 Stories' : '📱 الحالات' },
+          { href: '#community-circles', label: isEn ? '🫂 Circles' : '🫂 الدوائر' },
+          { href: '#community-feed', label: isEn ? '💬 Posts' : '💬 المشاركات' },
+        ].map((item) => (
+          <a key={item.href} href={item.href}
+            className="flex min-h-11 items-center justify-center rounded-xl px-2 py-2 text-center text-xs font-extrabold text-[var(--color-text)] hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] dark:text-[#F8FAFC] dark:hover:bg-[#142430]">
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
+      {/* حالات الأهل 9:16 — معاينة محلية، مش نشر حي */}
       <div
         id="community-stories-carousel"
         data-testid="community-stories-carousel"
@@ -1202,6 +1288,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               />
             </div>
 
+            <CommunityMediaPicker isEn={isEn} story media={newStoryMedia}
+              onChange={setNewStoryMedia} onError={onShowToast} />
             <p role="status" className="rounded-2xl border border-[#0d9488]/30 bg-[#eaf5f3] dark:border-[#0d9488]/35 dark:bg-[#10222b] px-3 py-2.5 text-[11px] font-extrabold leading-5 text-[#134e4a] dark:text-[#99f6e4]">
               {onPersistState
                 ? (isEn
@@ -1248,8 +1336,17 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
             onClick={(e) => e.stopPropagation()}
             className="relative flex h-[100dvh] w-full max-w-[430px] items-center justify-center overflow-hidden sm:h-auto"
           >
-            <div className="community-story-frame relative max-w-full rounded-none border-0 bg-[#0B131A] text-white shadow-2xl overflow-hidden flex flex-col sm:rounded-[28px] sm:border">
-              {activeModalStory.imageUrl && (
+            <div data-story-size="1080x1920" data-story-ratio="9:16"
+              onPointerDown={() => setStoryPaused(true)}
+              onPointerUp={() => setStoryPaused(false)}
+              onPointerCancel={() => setStoryPaused(false)}
+              onPointerLeave={() => setStoryPaused(false)}
+              className="community-story-frame relative max-w-full rounded-none border-0 bg-[#0B131A] text-white shadow-2xl overflow-hidden flex flex-col sm:rounded-[28px] sm:border">
+              {activeStoryMedia && activeStoryMedia.kind !== 'audio' ? (
+                <CommunityMediaPreview media={activeStoryMedia} isEn={isEn} story
+                  onVideoEnded={() => goToStory(1)}
+                  onPlayingChange={(playing) => setStoryPaused(playing)} />
+              ) : activeModalStory.imageUrl && (
                 <img
                   src={activeModalStory.imageUrl}
                   alt=""
@@ -1274,9 +1371,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                       className="flex-1 h-1.5 rounded-full bg-white/25 overflow-hidden"
                     >
                       <div
-                        className={`h-full rounded-full transition-all ${
-                          idx <= modalStoryIndex ? 'w-full bg-[#2DD4BF]' : 'w-0'
-                        }`}
+                        style={{ width: idx < modalStoryIndex ? '100%' : idx === modalStoryIndex ? `${Math.round(storyProgress * 100)}%` : '0%' }}
+                        className="h-full rounded-full bg-[#2DD4BF] transition-[width] duration-100 motion-reduce:transition-none"
                       />
                     </div>
                   ))}
@@ -1311,13 +1407,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               <button
                 type="button"
                 aria-label={isEn ? 'Previous story' : 'الستوري السابقة'}
-                onClick={() => {
-                  const prevIdx =
-                    (modalStoryIndex - 1 + familyStoryReels.length) % familyStoryReels.length;
-                  const prevStory = familyStoryReels[prevIdx];
-                  setViewedStoryIds((prev) => ({ ...prev, [prevStory.id]: true }));
-                  setStoryModalId(prevStory.id);
-                }}
+                onClick={() => goToStory(-1)}
                 className="absolute start-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 min-w-11 min-h-11 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center text-sm font-black cursor-pointer"
               >
                 {isEn ? '‹' : '›'}
@@ -1325,12 +1415,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               <button
                 type="button"
                 aria-label={isEn ? 'Next story' : 'الستوري التالية'}
-                onClick={() => {
-                  const nextIdx = (modalStoryIndex + 1) % familyStoryReels.length;
-                  const nextStory = familyStoryReels[nextIdx];
-                  setViewedStoryIds((prev) => ({ ...prev, [nextStory.id]: true }));
-                  setStoryModalId(nextStory.id);
-                }}
+                onClick={() => goToStory(1)}
                 className="absolute end-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 min-w-11 min-h-11 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center text-sm font-black cursor-pointer"
               >
                 {isEn ? '›' : '‹'}
@@ -1345,10 +1430,46 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                 <p className="text-xs sm:text-sm font-semibold text-slate-100 leading-relaxed break-words">
                   {isEn ? activeModalStory.summaryEn : activeModalStory.summaryAr}
                 </p>
+                {activeStoryMedia?.kind === 'audio' && (
+                  <div className="w-full max-w-[320px]" onPointerDown={(event) => event.stopPropagation()}>
+                    <CommunityMediaPreview media={activeStoryMedia} isEn={isEn} story
+                      onVideoEnded={() => goToStory(1)}
+                      onPlayingChange={(playing) => setStoryPaused(playing)} />
+                  </div>
+                )}
+                <p className="rounded-full bg-black/45 px-3 py-1 text-[11px] font-extrabold text-white/90">
+                  {storyPaused
+                    ? (isEn ? '⏸ Paused' : '⏸ واقفة')
+                    : (isEn ? '9:16 · hold to pause' : '9:16 · دوسوا مطولًا للإيقاف')}
+                </p>
               </div>
 
               {/* Story Footer Controls & Quick Reactions */}
-              <div className="relative z-10 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-3.5 border-t border-white/15 bg-black/60 backdrop-blur-xs flex flex-wrap items-center justify-center gap-2 shrink-0">
+              <div className="relative z-10 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-3.5 border-t border-white/15 bg-black/60 backdrop-blur-xs space-y-2 shrink-0">
+                <form className="flex min-w-0 items-center gap-2"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const reply = sanitizeUserText(storyReply, 240);
+                    if (!reply || !passesSafety(reply)) return;
+                    setStoryReply('');
+                    onShowToast(isEn
+                      ? 'Your story reply is shown here only in this local preview — it was not sent.'
+                      : 'ردكم على الحالة ظاهر هنا بس في المعاينة المحلية — ما اتبعتش لحد.');
+                  }}>
+                  <input value={storyReply} maxLength={240}
+                    onFocus={() => setStoryPaused(true)}
+                    onBlur={() => setStoryPaused(false)}
+                    onChange={(event) => setStoryReply(event.target.value)}
+                    aria-label={isEn ? 'Reply to this story (local preview)' : 'رد على الحالة (معاينة محلية)'}
+                    placeholder={isEn ? 'Reply here…' : 'ردوا هنا…'}
+                    className="min-h-11 min-w-0 flex-1 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white placeholder:text-white/70 focus:outline-none focus:ring-2 focus:ring-[#2DD4BF]" />
+                  <button type="submit" aria-label={isEn ? 'Show reply here' : 'إظهار الرد هنا'}
+                    className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-[#0d9488] text-base font-black text-white cursor-pointer">
+                    <span aria-hidden="true">{isEn ? '➤' : '➤'}</span>
+                  </button>
+                </form>
+                <div className="flex flex-wrap items-center justify-center gap-2">
                 {['❤️', '👏', '🌟', '🤲'].map((reactEmoji) => (
                   <button
                     key={reactEmoji}
@@ -1366,6 +1487,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                     <span aria-hidden="true">{reactEmoji}</span>
                   </button>
                 ))}
+                </div>
               </div>
             </div>
           </div>
@@ -1373,7 +1495,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       )}
 
       {/* دوائر أهل حسب العمر والاهتمام + اكتشاف — معاينة، مش مجموعات حية */}
-      <div data-testid="community-circles" className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-3 dark:border-[#1E3646] dark:bg-[#101D26]">
+      <div id="community-circles" data-testid="community-circles" className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-3 dark:border-[#1E3646] dark:bg-[#101D26]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
@@ -1405,7 +1527,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               <div key={circle.id} className={`rounded-2xl border p-3 space-y-2 ${activeCircleId === circle.id ? 'border-[#0d9488] bg-teal-50 dark:bg-[#10222b]' : 'border-[var(--color-border)] bg-[var(--color-control-muted)] dark:border-[#1E3646] dark:bg-[#142430]'}`}>
                 <p className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
                   {circle.icon} {isEn ? circle.titleEn : circle.titleAr}
-                  <span className="ms-1.5 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold text-teal-800 dark:bg-[#101D26] dark:text-[#99f6e4]">{isEn ? circle.ageBandEn : circle.ageBandAr}</span>
+                  <span className="ms-1.5 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-extrabold text-teal-800 dark:bg-[#101D26] dark:text-[#99f6e4]">{isEn ? circle.ageBandEn : circle.ageBandAr}</span>
                 </p>
                 <p className="text-[11px] font-semibold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? circle.descEn : circle.descAr}</p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1500,6 +1622,15 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
           },
         ]}
       />
+
+      <div id="community-feed" className="scroll-mt-20 px-1 pt-1">
+        <h3 className="text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+          💬 {isEn ? 'Parent posts' : 'مشاركات الأهل'}
+        </h3>
+        <p className="mt-0.5 text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
+          {isEn ? 'Text, photos, video and voice notes — local preview only.' : 'نص وصور وفيديو وفويس نوتس — معاينة محلية بس.'}
+        </p>
+      </div>
 
       {/* Post Composer Collapsible Card (toggled from SectionToolsDrawer '+ New Post' action) */}
       {composerOpen && (
@@ -1601,6 +1732,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   : '🔒 بموافقة ولي الأمر بس: المشاركة هتظهر على الشاشة دي بس لما تدوسوا — مفيش نشر ولا إرسال لحد. بلاش أسماء كاملة أو اسم مدرسة أو عنوان.')}
             </p>
 
+            <CommunityMediaPicker isEn={isEn} media={composerMedia}
+              onChange={setComposerMedia} onError={onShowToast} />
             <p className="text-[11px] font-bold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
               {isEn
                 ? '🛡️ Parents only: external links, contact numbers, email and precise locations are blocked before saving. Never share a child’s photo, full name or school.'
@@ -1730,6 +1863,23 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   <p className="text-xs sm:text-sm text-[var(--color-muted)] dark:text-[#94A3B8] font-semibold leading-relaxed break-words">
                     {isEn ? post.bodyEn : post.bodyAr}
                   </p>
+                  {postMediaById[post.id] ? (
+                    <div className="min-w-0 max-w-full space-y-1.5">
+                      <CommunityMediaPreview media={postMediaById[post.id]} isEn={isEn} />
+                      <p className="text-[11px] font-extrabold text-teal-800 dark:text-[#99f6e4]">
+                        🔒 {isEn ? 'Local media on this device only — not uploaded or published.' : 'وسائط محلية على الجهاز بس — مش مرفوعة ولا منشورة.'}
+                      </p>
+                    </div>
+                  ) : isSamplePost && SAMPLE_POST_IMAGE_BY_ID[post.id] ? (
+                    <figure className="min-w-0 max-w-full space-y-1.5">
+                      <img src={SAMPLE_POST_IMAGE_BY_ID[post.id]} alt="" aria-hidden="true" loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="aspect-[16/10] w-full max-w-full rounded-2xl bg-[#0B131A] object-cover" />
+                      <figcaption className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                        {isEn ? 'Illustrative preview image' : 'صورة توضيحية للمعاينة'}
+                      </figcaption>
+                    </figure>
+                  ) : null}
                   {safetyPostId === post.id && !isOwnPost && (
                     <div data-testid={`community-safety-${post.id}`} className="space-y-2 rounded-2xl border border-[#FF8C61]/50 bg-orange-50 p-3 dark:bg-[#29251D]">
                       <p className="text-[11px] font-extrabold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">

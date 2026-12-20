@@ -246,7 +246,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       id="master-catalog-view"
       data-testid="master-catalog-view"
       dir={isEn ? 'ltr' : 'rtl'}
-      className={'rounded-2xl border border-gray-100 dark:border-[#1E3646] bg-white dark:bg-[#0F1B24] p-4 space-y-4 shadow-sm' + (motionEnabled ? '' : ' nekbaar-motion-off')}
+      className={'rounded-2xl border border-gray-100 dark:border-[#1E3646] bg-white dark:bg-[#0F1B24] p-3 space-y-3 sm:p-4 sm:space-y-4 shadow-sm' + (motionEnabled ? '' : ' nekbaar-motion-off')}
     >
       <style>{CATALOG_MOTION_OFF_CSS}</style>
       {/* Header Bar */}
@@ -304,7 +304,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
       {/* Search & Category Filter Row */}
       <div className="flex flex-col items-stretch justify-between gap-3">
-        <div role="group" aria-label={isEn ? 'Filter by category' : 'التصفية حسب التصنيف'} className="-mx-1 flex items-center gap-1.5 overflow-x-auto flex-nowrap step-tabs-scroll px-1 py-1.5">
+        <div role="group" aria-label={isEn ? 'Filter by category' : 'التصفية حسب التصنيف'} className="order-2 -mx-1 flex scroll-px-4 items-center gap-1.5 overflow-x-auto flex-nowrap step-tabs-scroll px-1 py-1.5 [mask-image:linear-gradient(to_left,transparent,black_18px,black_calc(100%-18px),transparent)]">
           {(showAllCategories ? categories : [...categories.slice(0, 7), ...(selectedCategory !== 'all' && !categories.slice(0, 7).includes(selectedCategory) ? [selectedCategory] : [])]).map((cat) => {
             const active = selectedCategory === cat;
             return (
@@ -345,9 +345,9 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               ? 'Search by product or brand...'
               : 'دوّروا باسم المنتج أو العلامة...'
           }
-          className={`w-full min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/50 dark:bg-[#142430] px-3.5 py-2 text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] placeholder:text-gray-500 dark:placeholder:text-[#94A3B8] ${NEKBAAR_FOCUS_RING}`}
+          className={`order-1 w-full min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/50 dark:bg-[#142430] px-3.5 py-2 text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] placeholder:text-gray-500 dark:placeholder:text-[#94A3B8] ${NEKBAAR_FOCUS_RING}`}
         />
-        <div data-testid="catalog-discovery-filters" className="space-y-2.5 rounded-2xl border border-gray-100 bg-white/70 p-3 dark:border-[#1E3646] dark:bg-[#0F1B24]/70">
+        <div data-testid="catalog-discovery-filters" className="order-3 space-y-2.5 rounded-2xl border border-gray-100 bg-white/70 p-3 dark:border-[#1E3646] dark:bg-[#0F1B24]/70">
           <div role="group" aria-label={isEn ? 'Filter by age' : 'الفلترة حسب العمر'} className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-extrabold text-gray-600 dark:text-[#94A3B8]">{isEn ? 'Age:' : 'العمر:'}</span>
             {STORE_AGE_FILTER_OPTIONS.map((option) => (
@@ -553,7 +553,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           ) : (searchQuery || selectedCategory !== 'all' || discoveryFilterCount > 0) && <button type="button" onClick={clearFiltersAndRefocus} className={`mt-4 min-h-[44px] rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-xs font-black text-white cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Show all products' : 'شوفوا كل المنتجات'}</button>}
         </div>
       ) : filteredItems.length > visibleCount ? (
-        <button type="button" onClick={() => { const next = visibleCount + 6; setVisibleCount(next); if (next >= filteredItems.length) window.setTimeout(() => resultCountRef.current?.focus(), 0); }} className={`w-full min-h-[48px] rounded-xl border border-[#0d9488]/40 bg-[#0d9488]/5 text-xs font-black text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10 cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? `Show ${Math.min(6, filteredItems.length - visibleCount)} more` : `شوفوا ${Math.min(6, filteredItems.length - visibleCount).toLocaleString('ar-SA')} كمان`}</button>
+        <button type="button" onClick={() => { const next = visibleCount + 6; setVisibleCount(next); if (next >= filteredItems.length) window.setTimeout(() => resultCountRef.current?.focus(), 0); }} className={`order-1 w-full min-h-[48px] rounded-xl border border-[#0d9488]/40 bg-[#0d9488]/5 text-xs font-black text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10 cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? `Show ${Math.min(6, filteredItems.length - visibleCount)} more` : `شوفوا ${Math.min(6, filteredItems.length - visibleCount).toLocaleString('ar-SA')} كمان`}</button>
       ) : null}
       {addCelebrationKey > 0 && filteredItems.length > 0 && (
         <div key={addCelebrationKey} role="status" aria-live="polite" className={'pointer-events-none fixed bottom-24 end-5 sm:bottom-5 z-40 max-w-[calc(100vw-2.5rem)] rounded-3xl border bg-white/95 p-3 shadow-[0_16px_40px_rgba(15,42,53,.22)] backdrop-blur-sm dark:bg-[#142430]/95 ' + (agentProfile === 'mother' ? 'border-[#e86a3d]/40 dark:border-[#e86a3d]/40' : 'border-teal-100 dark:border-teal-900/60')}>

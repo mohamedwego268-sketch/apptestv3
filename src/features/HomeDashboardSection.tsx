@@ -191,7 +191,7 @@ const HomeAccordionCard: React.FC<HomeAccordionCardProps> = ({
       data-testid={testId}
       data-collapsible-section="true"
       dir={isEn ? 'ltr' : 'rtl'}
-      className={`relative isolate overflow-hidden bg-gradient-to-br from-white via-white to-slate-50/80 dark:from-[#101D26] dark:via-[#101D26] dark:to-[#142430] shadow-[0_8px_24px_-18px_rgba(15,23,42,0.28)] rounded-[1.65rem] p-4 sm:p-5 border ${borderClass} space-y-4 transition-[box-shadow,border-color,transform] motion-reduce:transition-none duration-300 ease-out hover:border-teal-500/35 hover:shadow-[0_16px_34px_-20px_rgba(13,148,136,0.38)] ${isOpen ? 'ring-1 ring-teal-500/20 border-teal-500/35 shadow-[0_14px_30px_-20px_rgba(13,148,136,0.3)]' : ''}`}
+      className={`relative isolate overflow-hidden bg-gradient-to-br from-white via-white to-slate-50/80 dark:from-[#101D26] dark:via-[#101D26] dark:to-[#142430] shadow-[0_8px_24px_-18px_rgba(15,23,42,0.28)] rounded-[1.65rem] p-3 sm:p-5 border ${borderClass} space-y-3 sm:space-y-4 transition-[box-shadow,border-color,transform] motion-reduce:transition-none duration-300 ease-out hover:border-teal-500/35 hover:shadow-[0_16px_34px_-20px_rgba(13,148,136,0.38)] ${isOpen ? 'ring-1 ring-teal-500/20 border-teal-500/35 shadow-[0_14px_30px_-20px_rgba(13,148,136,0.3)]' : ''}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <button
@@ -204,7 +204,7 @@ const HomeAccordionCard: React.FC<HomeAccordionCardProps> = ({
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <span
-              className={`w-12 h-12 rounded-2xl ${iconBgClass} flex items-center justify-center text-xl shrink-0 shadow-sm ring-1 ring-black/[0.03] dark:ring-white/[0.06]`}
+              className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl ${iconBgClass} flex items-center justify-center text-xl shrink-0 shadow-sm ring-1 ring-black/[0.03] dark:ring-white/[0.06]`}
             >
               {iconEmoji}
             </span>
@@ -219,7 +219,7 @@ const HomeAccordionCard: React.FC<HomeAccordionCardProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] sm:text-xs text-gray-500 dark:text-[#A7B5C4] leading-relaxed break-words">
+              <p className="line-clamp-2 text-xs text-gray-500 dark:text-[#A7B5C4] leading-relaxed break-words">
                 {subtitle}
               </p>
             </div>
@@ -237,7 +237,7 @@ const HomeAccordionCard: React.FC<HomeAccordionCardProps> = ({
           </span>
         </button>
 
-        {headerExtraAction && <div className="shrink-0 w-full sm:w-auto">{headerExtraAction}</div>}
+        {headerExtraAction && <div className="shrink-0">{headerExtraAction}</div>}
       </div>
 
       {isOpen && (
