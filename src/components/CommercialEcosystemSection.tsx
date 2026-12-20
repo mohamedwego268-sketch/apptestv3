@@ -987,7 +987,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               width={448}
               height={368}
               loading="lazy"
-              decoding="async"
+              decoding="async" referrerPolicy="no-referrer"
               onError={(e) => {
                 const target = e.currentTarget;
                 if (target.src !== itemBgSpec.imagePath) {
@@ -1457,7 +1457,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
       totalAmount: cartTotalAmount,
       deliveryFee: 0,
       currency,
-      shippingAddress,
+      // الطلب التجريبي ما بينسخش عنوانًا دقيقًا: مدينة عامة بس من غير تفاصيل شارع.
+      shippingAddress: { ...shippingAddress, streetDetails: '' },
       paymentMethodLabelAr: 'محاكاة آمنة بضغطة واحدة — من غير دفع حقيقي',
       paymentMethodLabelEn: 'Safe one-tap simulation — no real payment',
       status: 'confirmed_demo',
@@ -1572,6 +1573,13 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
           setShowCartPanel(true);
           setStoreFlowStep('checkout');
         }}
+        demoOrdersCount={orders.length}
+        onOpenDemoOrders={allowDemoData ? () => {
+          setShowOrders(true);
+          setShowCartPanel(true);
+          setStoreFlowStep('checkout');
+          window.setTimeout(() => document.querySelector('[data-testid="store-order-history"]')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 120);
+        } : undefined}
         onOpenCategory={openCategoryFullPage}
         onBackToAll={() => {
           setActiveCategoryPageId(null);
@@ -1714,7 +1722,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                     width={368}
                     height={264}
                     loading="lazy"
-                    decoding="async"
+                    decoding="async" referrerPolicy="no-referrer"
                     onError={(event) => { event.currentTarget.style.display = 'none'; }}
                     className={`absolute inset-0 w-full h-full object-cover opacity-90 transition-transform duration-500 motion-reduce:transition-none motion-reduce:hover:scale-100 ${motionEnabled ? 'hover:scale-105' : ''}`}
                   />
@@ -2183,7 +2191,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   🛰️ {isEn ? `Sample Route · ${displayCity}` : `مسار توصيل توضيحي · ${city}`}
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-[#142430] border border-[#1E3646] text-white tabular-nums">
-                  📍 {locText(shippingAddress.streetDetails, language) || (isEn ? 'Family Home' : 'منزل الأسرة')}
+                  📍 {displayCity}
                 </span>
               </div>
 
@@ -2368,10 +2376,6 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
             <form data-testid="service-booking-form" onSubmit={(event) => {
               event.preventDefault();
               if (serviceBookingLockRef.current) return;
-              if (!serviceBookingBeneficiary.trim()) {
-                onShowToast(isEn ? 'Add the child / beneficiary name first — nothing was saved.' : 'اكتب اسم الطفل أو المستفيد الأول، ومفيش حاجة اتحفظت.');
-                return;
-              }
               const bookingDateTime = parseBookingDateTime(serviceBookingDate, serviceBookingTime);
               if (!bookingDateTime) {
                 onShowToast(isEn ? 'Pick a real calendar date and time — nothing was saved.' : 'اختار تاريخ ووقت حقيقيين، ومفيش حاجة اتحفظت.');
@@ -2395,7 +2399,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                 providerName: selectedServiceForBooking.providerName || selectedServiceForBooking.sellerName || (isEn ? 'Family Space Partner' : 'شريك نكبر'),
                 date: serviceBookingDate,
                 time: serviceBookingTime,
-                beneficiary: serviceBookingBeneficiary.trim(),
+                beneficiary: serviceBookingBeneficiary.trim() || (isEn ? 'My child' : 'طفلي'),
                 notes: serviceBookingNotes.trim(),
                 price: bookingPrice,
                 currency,
@@ -2419,8 +2423,8 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="space-y-1"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Appointment date' : 'تاريخ الموعد'}</span><input required type="date" min={formatLocalDateInput(new Date())} value={serviceBookingDate} onChange={(event) => setServiceBookingDate(event.target.value)} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-base sm:text-xs font-bold text-[var(--color-text)]" /></label>
                 <label className="space-y-1"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Sample available time' : 'موعد متاح (تجريبي)'}</span><select value={serviceBookingTime} onChange={(event) => setServiceBookingTime(event.target.value)} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-base sm:text-xs font-bold text-[var(--color-text)]"><option value="10:00">10:00</option><option value="12:30">12:30</option><option value="16:00">16:00</option><option value="18:30">18:30</option></select></label>
-                <label className="space-y-1 sm:col-span-2"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Child / beneficiary name' : 'اسم الطفل أو المستفيد'}</span><input required maxLength={80} value={serviceBookingBeneficiary} onChange={(event) => setServiceBookingBeneficiary(event.target.value)} placeholder={isEn ? 'Enter beneficiary name' : 'اكتب اسم الطفل أو المستفيد'} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-base sm:text-xs font-bold text-[var(--color-text)]" /></label>
-                <label className="space-y-1 sm:col-span-2"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Notes (optional)' : 'ملاحظات (اختياري)'}</span><textarea maxLength={400} rows={2} value={serviceBookingNotes} onChange={(event) => setServiceBookingNotes(event.target.value)} placeholder={isEn ? 'Anything the provider should know?' : 'هل هناك تفاصيل تحب إضافتها؟'} className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-base sm:text-xs font-medium text-[var(--color-text)]" /></label>
+                <label className="space-y-1 sm:col-span-2"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Child / beneficiary name (optional)' : 'اسم الطفل أو المستفيد (اختياري)'}</span><input maxLength={80} value={serviceBookingBeneficiary} onChange={(event) => setServiceBookingBeneficiary(event.target.value)} placeholder={isEn ? 'My child (leave blank if you prefer)' : 'طفلي (سيبه فاضي لو تحب)'} className="w-full min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 text-base sm:text-xs font-bold text-[var(--color-text)]" /></label>
+                <label className="space-y-1 sm:col-span-2"><span className="block text-xs font-extrabold text-[var(--color-muted)]">{isEn ? 'Notes (optional)' : 'ملاحظات (اختياري)'}</span><textarea maxLength={400} rows={2} value={serviceBookingNotes} onChange={(event) => setServiceBookingNotes(event.target.value)} placeholder={isEn ? 'Anything the provider should know?' : 'هل هناك تفاصيل تحب إضافتها؟'} className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] dark:bg-[#142430] px-3 py-2 text-base sm:text-xs font-medium text-[var(--color-text)]" /><span className="block text-[11px] font-bold leading-5 text-amber-800 dark:text-amber-200">{isEn ? 'Please do not add health details or other sensitive information here.' : 'من فضلك بلاش تفاصيل صحية أو معلومات حساسة هنا.'}</span></label>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1"><p className="text-xs text-[var(--color-muted)]">{isEn ? 'Sample slot · No real reservation is created' : 'موعد افتراضي · لن يتم إنشاء حجز حقيقي'}</p><button type="submit" className="min-h-11 rounded-xl bg-teal-700 hover:bg-teal-800 px-5 text-xs font-black text-white shadow-sm">{isEn ? 'Confirm demo booking' : 'تأكيد الحجز التجريبي'}</button></div>
             </form>
@@ -3145,7 +3149,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                   width={64}
                   height={64}
                   loading="lazy"
-                  decoding="async"
+                  decoding="async" referrerPolicy="no-referrer"
                   onError={(event) => { event.currentTarget.style.display = 'none'; }}
                   className="absolute inset-0 w-full h-full object-cover opacity-85"
                 />
@@ -3240,7 +3244,7 @@ export const CommercialEcosystemSection: React.FC<CommercialEcosystemSectionProp
                         width={48}
                         height={48}
                         loading="lazy"
-                        decoding="async"
+                        decoding="async" referrerPolicy="no-referrer"
                         onError={(event) => { event.currentTarget.style.display = 'none'; }}
                         className={`absolute inset-0 w-full h-full object-cover opacity-85 transition-transform duration-300 motion-reduce:transition-none motion-reduce:group-hover:scale-100 ${motionEnabled ? 'group-hover:scale-105' : ''}`}
                       />

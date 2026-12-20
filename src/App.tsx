@@ -3205,6 +3205,7 @@ export default function App() {
               <HomeDashboardSection
                 state={activeParentViewState}
                 displayCountry={knownDisplayCountry}
+                storeNeedsChildren={storeNeedsChildren}
                 lang={lang}
                 parentProfileSpec={parentProfileSpec}
                 cartItemCount={cartItemCount}

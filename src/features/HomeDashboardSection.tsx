@@ -60,6 +60,7 @@ import {
   useGentleTilt,
 } from './NourDailyDelight';
 import { readNekbaarMotionEnabled, useNekbaarAgentProfile } from '../components/NekbaarAgentAvatar';
+import type { StoreNeedsChildInput } from '../components/NekbaarMarketplaceExperience';
 
 /**
  * دمج سجلات بدل استبدالها: رد تحميل قديم يوصل بعد حفظ جديد
@@ -138,6 +139,13 @@ export interface HomeDashboardSectionProps {
   onOpenFamilyPlanner?: () => void;
   /** بلد عرض معروف من حساب حقيقي؛ لا يُمرَّر من بذرة المعاينة حتى لا تُفرض لهجة. */
   displayCountry?: CountryCode;
+  /**
+   * الحد الأدنى لاحتياجات المتجر زي ما App بيبنيه للمتجر بالظبط:
+   * نطاق أسرة ومعرّف طفل ثابتين، اسم للعرض بس، وعمر بشهور كاملة
+   * (null = مجهول، فمفيش ترشيح). لا صحة ولا صور ولا تاريخ ميلاد،
+   * والاسم ما بيتحفظش مع قرارات الاحتياجات. غايب = اللوحة مخفية.
+   */
+  storeNeedsChildren?: readonly StoreNeedsChildInput[];
 }
 
 /**
@@ -301,6 +309,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
   onReplaySplash,
   onOpenFamilyPlanner,
   displayCountry,
+  storeNeedsChildren,
 }) => {
   const isEn = lang === 'en';
   const [selectedKidId, setSelectedKidId] = useState<number | null>(null);
@@ -3486,6 +3495,7 @@ export const HomeDashboardSection: React.FC<HomeDashboardSectionProps> = ({
             onInspectItem={onInspectCommercialItem}
             onAddToWishes={onAddProductToWishes}
             onShowToast={onShowToast}
+            storeNeedsChildren={storeNeedsChildren}
           /></React.Suspense>
         </div>
       </HomeAccordionCard>

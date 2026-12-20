@@ -24,6 +24,16 @@ import {
   resolveStageCheckBundle,
   upsertHouseholdNeed,
 } from '../domain/storeNeeds';
+import {
+  EMPTY_STORE_DISCOVERY_FILTERS,
+  STORE_AGE_FILTER_OPTIONS,
+  activeStoreDiscoveryFilterCount,
+  availableNeedGroups,
+  availableSizeOptions,
+  filterStoreDiscoveryItems,
+  storeSellerLabel,
+  type StoreDiscoveryFilters,
+} from '../domain/storeDiscovery';
 
 export interface MarketplaceCategory {
   id: string;
@@ -53,6 +63,9 @@ interface NekbaarMarketplaceExperienceProps {
   onSortChange: (value: 'featured' | 'price-asc' | 'price-desc' | 'rating') => void;
   cartCount: number;
   onOpenCart: () => void;
+  /** Demo orders entry from the storefront; absent = button hidden. */
+  demoOrdersCount?: number;
+  onOpenDemoOrders?: () => void;
   onOpenCategory: (id: string) => void;
   onBackToAll: () => void;
   onInspect: (item: CommercialCatalogItem) => void;
@@ -85,6 +98,13 @@ interface ReorderEntry {
 // Reorder memory lives only on this device and only records items the user
 // actually added to the cart here. It is never presented as past orders.
 const REORDER_STORAGE_KEY = 'nekbaar-marketplace-reorder-v1';
+// بيانات المتجر على الجهاز معزولة بنطاق الأسرة: أسرة تانية على نفس
+// الجهاز ما تشوفش إعادة طلب/احتياجات أسرة قبلها. من غير نطاق معروف
+// بنرجع للمفتاح العام القديم (سلوك المعاينة الحالي).
+const scopedStoreStorageKey = (base: string, scope?: string | null): string => {
+  const clean = scope?.trim().slice(0, 80);
+  return clean ? `${base}:${encodeURIComponent(clean)}` : base;
+};
 
 // Visible keyboard focus on every store control. The inset variant is for
 // controls inside overflow-hidden cards/tiles, where an offset ring clips.
@@ -184,9 +204,9 @@ const shortHonestTitle = (value: string, maxLength = 54): string => {
   return `${(lastSpace >= 24 ? cut.slice(0, lastSpace) : clean.slice(0, maxLength)).trim()}…`;
 };
 
-const readReorderEntries = (): ReorderEntry[] => {
+const readReorderEntries = (storageKey: string = REORDER_STORAGE_KEY): ReorderEntry[] => {
   try {
-    const raw = window.localStorage.getItem(REORDER_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -208,9 +228,9 @@ const readReorderEntries = (): ReorderEntry[] => {
   }
 };
 
-const writeReorderEntries = (entries: ReorderEntry[]) => {
+const writeReorderEntries = (entries: ReorderEntry[], storageKey: string = REORDER_STORAGE_KEY) => {
   try {
-    window.localStorage.setItem(REORDER_STORAGE_KEY, JSON.stringify(entries));
+    window.localStorage.setItem(storageKey, JSON.stringify(entries));
   } catch {
     // Storage may be unavailable (private mode); reorder simply stays in-session.
   }
@@ -337,45 +357,48 @@ const MarketplaceProductCard = React.memo(({
           onPointerCancel={() => setTilt(null)}
         >
           <div className="nekbaar-card-tilt h-full w-full" style={motionEnabled && tilt ? { transform: `perspective(700px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale(1.03)` } : undefined}>
-            {image && !imageFailed ? <img src={image} srcSet={responsiveSrcSet(image)} sizes="(max-width: 640px) 46vw, 250px" alt="" aria-hidden="true" width={600} height={600} loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl" aria-hidden="true">{item.emoji || '🧸'}</div>}
+            {image && !imageFailed ? <img src={image} srcSet={responsiveSrcSet(image)} sizes="(max-width: 640px) 46vw, 250px" alt="" aria-hidden="true" width={600} height={600} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl" aria-hidden="true">{item.emoji || '🧸'}</div>}
           </div>
-          {badge && <span className={'absolute start-2.5 top-2.5 max-w-[calc(100%-1.25rem)] rounded-full px-3 py-1.5 text-xs font-extrabold leading-5 shadow-sm ' + badge.className}>{badge.label}</span>}
+          {badge && <span className={'absolute start-2.5 top-2.5 max-w-[calc(100%-1.25rem)] break-words rounded-full px-3 py-1.5 text-xs font-extrabold leading-5 shadow-sm ' + badge.className}>{badge.label}</span>}
         </div>
         <div className="space-y-2 p-3 pb-2.5 sm:p-4 sm:pb-3">
-          <h3 title={displayTitle !== fullTitle ? fullTitle : undefined} className="min-h-[3rem] line-clamp-2 text-sm font-extrabold leading-6 text-slate-900 dark:text-white">{displayTitle}</h3>
+          <h3 title={displayTitle !== fullTitle ? fullTitle : undefined} className="min-h-[3rem] line-clamp-2 break-words text-sm font-extrabold leading-6 text-slate-900 dark:text-white">{displayTitle}</h3>
           {meta && (fitParts.length > 0
             ? <p className="flex min-h-7 items-center gap-1.5 text-xs font-extrabold leading-5 text-teal-900 dark:text-teal-100"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600 dark:bg-teal-300" /><span className="min-w-0 break-words">{meta}</span></p>
             : <p className="line-clamp-2 min-h-5 text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200">{meta}</p>)}
+          {storeSellerLabel(item, { isDemoCatalog, isEn }) && (
+            <p className="break-words text-[11px] font-bold leading-4 text-slate-600 dark:text-slate-300">{storeSellerLabel(item, { isDemoCatalog, isEn })}</p>
+          )}
           <div className="flex min-h-6 flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-0.5">
-            <span className="text-base font-black tabular-nums text-slate-950 dark:text-white">{price === null ? '—' : formatCurrency(price, currency, language)}</span>
+            <span className="min-w-0 break-words text-base font-black tabular-nums text-slate-950 dark:text-white">{price === null ? '—' : formatCurrency(price, currency, language)}</span>
             {!isDemoCatalog && original !== null && price !== null && original > price && <span className="text-xs font-bold text-slate-700 line-through dark:text-slate-200"><span className="sr-only">{isEn ? 'was ' : 'كان '}</span>{formatCurrency(original, currency, language)}</span>}
           </div>
         </div>
       </button>
       <div className="mt-auto px-3 pb-2 sm:px-4">
-        <button type="button" onClick={handleAction} aria-label={(justAdded && !isService ? (isEn ? `${item.nameEn} added to cart` : `اتضاف ${item.name} للسلة`) : isService ? (isEn ? `Try booking ${item.nameEn}` : `جرّب حجز ${item.name}`) : isDemoCatalog ? (isEn ? `Add ${item.nameEn} to the preview cart` : `أضف ${item.name} لسلة المعاينة`) : (isEn ? `Add ${item.nameEn} to cart` : `أضف ${item.name} للسلة`)) + (!isService && quickAddSize ? (isEn ? `, size/option ${quickAddSize}` : `، مقاس/اختيار ${quickAddSize}`) : '')} className={'min-h-11 w-full rounded-xl px-2 text-[13px] font-extrabold text-white transition-colors duration-200 active:scale-[.97]  ' + FOCUS_RING + ' ' + (justAdded ? (motionEnabled ? 'nekbaar-add-pulse ' : '') + 'bg-emerald-700' : 'bg-[#0F766E] hover:bg-[#115E59]')}>{isService ? (isEn ? 'Try booking' : 'جرّب الحجز') : justAdded ? (isEn ? 'Added ✓' : 'اتضاف ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
+        <button type="button" onClick={handleAction} aria-label={(justAdded && !isService ? (isEn ? `${item.nameEn} added to cart` : `اتضاف ${item.name} للسلة`) : isService ? (isEn ? `Try booking ${item.nameEn}` : `جرّب حجز ${item.name}`) : isDemoCatalog ? (isEn ? `Add ${item.nameEn} to the preview cart` : `أضف ${item.name} لسلة المعاينة`) : (isEn ? `Add ${item.nameEn} to cart` : `أضف ${item.name} للسلة`)) + (!isService && quickAddSize ? (isEn ? `, size/option ${quickAddSize}` : `، مقاس/اختيار ${quickAddSize}`) : '')} className={'min-h-11 w-full break-words rounded-xl px-2 text-[13px] font-extrabold text-white transition-colors duration-200 active:scale-[.97]  ' + FOCUS_RING + ' ' + (justAdded ? (motionEnabled ? 'nekbaar-add-pulse ' : '') + 'bg-emerald-700' : 'bg-[#0F766E] hover:bg-[#115E59]')}>{isService ? (isEn ? 'Try booking' : 'جرّب الحجز') : justAdded ? (isEn ? 'Added ✓' : 'اتضاف ✓') : (isEn ? 'Add to cart' : 'أضف للسلة')}</button>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-1 border-t border-slate-100 dark:border-slate-700/60">
           <button type="button" onClick={() => onSaveWish(item)} aria-label={isEn ? `Save ${item.nameEn} to wishlist` : `أضف ${item.name} للأمنيات`} className={`flex min-h-11 min-w-11 items-center gap-1 px-1.5 text-xs font-bold text-slate-700 transition-colors hover:text-teal-800 dark:text-slate-200 dark:hover:text-teal-200 ${FOCUS_RING}`}><span aria-hidden="true">♡</span> {isEn ? 'Wishlist' : 'الأمنيات'}</button>
           <button type="button" onClick={() => onToggleCompare(item)} aria-pressed={isCompared} aria-label={isEn ? `Compare ${item.nameEn}` : `قارن ${item.name}`} className={'flex min-h-11 min-w-11 items-center gap-1 px-1.5 text-xs font-bold transition-colors  ' + FOCUS_RING + ' ' + (isCompared ? 'text-teal-800 dark:text-teal-200' : 'text-slate-700 hover:text-teal-800 dark:text-slate-200 dark:hover:text-teal-200')}><span aria-hidden="true">⇄</span> {isCompared ? (isEn ? 'In compare' : 'في المقارنة') : (isEn ? 'Compare' : 'قارن')}</button>
           <button type="button" aria-expanded={shareOpen} onClick={() => { setShareOpen((open) => !open); setParentApprovedShare(false); setShareFeedback(''); }} aria-label={isEn ? `Safe share card for ${item.nameEn}` : `بطاقة مشاركة آمنة لـ${item.name}`} className={`flex min-h-11 min-w-11 items-center gap-1 px-1.5 text-xs font-bold text-slate-700 transition-colors hover:text-teal-800 dark:text-slate-200 dark:hover:text-teal-200 ${FOCUS_RING}`}><span aria-hidden="true">↗</span> {isEn ? 'Share safely' : 'شارك بأمان'}</button>
         </div>
         {shareOpen && (
-          <div className="nekbaar-feedback-in space-y-2.5 pb-2 pt-1">
-            <div className="nekbaar-share-card rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-center shadow-sm dark:border-teal-900/60 dark:bg-teal-950/20">
+          <div className="nekbaar-feedback-in min-w-0 max-w-full space-y-2.5 pb-2 pt-1">
+            <div className="nekbaar-share-card min-w-0 max-w-full rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-center shadow-sm dark:border-teal-900/60 dark:bg-teal-950/20">
               <p className="text-[11px] font-black text-teal-800 dark:text-teal-200">{isEn ? 'A little Nekbaar moment' : 'لحظة صغيرة من نكبر'} <span aria-hidden="true" className="text-[#e86a3d]">♥</span></p>
               <p className="mt-1 break-words text-[13px] font-extrabold leading-5 text-slate-900 dark:text-white">{displayTitle}</p>
               <p className="mt-1 text-xs font-semibold leading-5 text-slate-700 dark:text-slate-200">{isEn ? 'A family pick we wanted to share with you.' : 'اختيار عائلي حبّينا نشاركه معاكم.'}</p>
             </div>
             <p className="text-[11px] font-semibold leading-5 text-slate-700 dark:text-slate-200">{isEn ? 'No price, rating or child details on this card. Nothing is posted automatically.' : 'البطاقة من غير سعر ولا تقييم ولا بيانات طفل، ومفيش نشر تلقائي.'}</p>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-extrabold leading-5 text-slate-800 dark:text-slate-100">
+            <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 break-words text-xs font-extrabold leading-5 text-slate-800 dark:text-slate-100">
               <input type="checkbox" checked={parentApprovedShare} onChange={(event) => setParentApprovedShare(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#0F766E]" />
               {isEn ? 'I am the parent and I approve copying this text' : 'أنا ولي الأمر وموافق على نسخ النص ده'}
             </label>
             <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200">
               {isEn ? 'Card text' : 'نص البطاقة'}
-              <textarea readOnly rows={3} value={shareText} className={`mt-1 w-full resize-none rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold leading-5 text-slate-800 dark:border-slate-600 dark:bg-[#0D1D27] dark:text-slate-100 ${FOCUS_RING}`} />
+              <textarea readOnly rows={3} value={shareText} className={`mt-1 w-full min-w-0 max-w-full resize-none rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold leading-5 text-slate-800 dark:border-slate-600 dark:bg-[#0D1D27] dark:text-slate-100 ${FOCUS_RING}`} />
             </label>
-            <button type="button" disabled={!parentApprovedShare} onClick={copyShareText} className={`min-h-11 w-full rounded-xl px-3 text-xs font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING} bg-[#0F766E] hover:bg-[#115E59]`}>{isEn ? 'Copy card text' : 'انسخ نص البطاقة'}</button>
+            <button type="button" disabled={!parentApprovedShare} onClick={copyShareText} className={`min-h-11 min-w-11 w-full break-words rounded-xl px-3 text-xs font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING} bg-[#0F766E] hover:bg-[#115E59]`}>{isEn ? 'Copy card text' : 'انسخ نص البطاقة'}</button>
             {shareFeedback && <p role="status" aria-live="polite" className="text-[11px] font-bold leading-5 text-teal-800 dark:text-teal-200">{shareFeedback}</p>}
           </div>
         )}
@@ -420,9 +443,9 @@ const declaredNeedKeys = (item: CommercialCatalogItem): string[] => {
 const STORE_NEEDS_STORAGE_KEY = 'nekbaar-store-needs-v1';
 const NEED_DECISIONS: readonly HouseholdNeedDecision[] = ['unreviewed', 'due', 'deferred', 'still-have', 'not-needed'];
 
-const readStoreNeedRecords = (): HouseholdNeed[] => {
+const readStoreNeedRecords = (storageKey: string = STORE_NEEDS_STORAGE_KEY): HouseholdNeed[] => {
   try {
-    const raw = window.localStorage.getItem(STORE_NEEDS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -456,9 +479,9 @@ const readStoreNeedRecords = (): HouseholdNeed[] => {
   }
 };
 
-const writeStoreNeedRecords = (records: HouseholdNeed[]): boolean => {
+const writeStoreNeedRecords = (records: HouseholdNeed[], storageKey: string = STORE_NEEDS_STORAGE_KEY): boolean => {
   try {
-    window.localStorage.setItem(STORE_NEEDS_STORAGE_KEY, JSON.stringify(records.slice(0, 200)));
+    window.localStorage.setItem(storageKey, JSON.stringify(records.slice(0, 200)));
     return true;
   } catch {
     return false; // private mode / quota: decisions stay in-session, we say so.
@@ -480,27 +503,38 @@ export const StageNeedsCheckPanel: React.FC<{
   );
   const [selectedChildId, setSelectedChildId] = useState<string>('');
   const child = validChildren.find((entry) => entry.childId === selectedChildId) ?? validChildren[0] ?? null;
-  const [records, setRecords] = useState<HouseholdNeed[]>(readStoreNeedRecords);
+  const needsStorageKey = scopedStoreStorageKey(STORE_NEEDS_STORAGE_KEY, validChildren[0]?.householdId);
+  const [records, setRecords] = useState<HouseholdNeed[]>(() => readStoreNeedRecords(needsStorageKey));
   const recordsRef = useRef(records);
   const [sizeDrafts, setSizeDrafts] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
   const lastNeedAddRef = useRef(new Map<string, number>());
 
+  const lastNeedsKeyRef = useRef(needsStorageKey);
+  useEffect(() => {
+    // تبديل أسرة: قرارات الأسرة السابقة ما تفضلش ظاهرة ولا تتكتب فوق الجديدة.
+    if (lastNeedsKeyRef.current === needsStorageKey) return;
+    lastNeedsKeyRef.current = needsStorageKey;
+    const next = readStoreNeedRecords(needsStorageKey);
+    recordsRef.current = next;
+    setRecords(next);
+    setSizeDrafts({});
+  }, [needsStorageKey]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== STORE_NEEDS_STORAGE_KEY) return;
-      const next = readStoreNeedRecords();
+      if (event.key !== needsStorageKey) return;
+      const next = readStoreNeedRecords(needsStorageKey);
       recordsRef.current = next;
       setRecords(next);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [needsStorageKey]);
 
   const persist = (next: HouseholdNeed[]) => {
     recordsRef.current = next;
     setRecords(next);
-    if (!writeStoreNeedRecords(next)) {
+    if (!writeStoreNeedRecords(next, needsStorageKey)) {
       setFeedback(isEn
         ? 'Saved for this visit only — this browser would not store it on the device.'
         : 'اتحفظت للزيارة دي بس، المتصفح مقدرش يحفظها على الجهاز.');
@@ -516,7 +550,7 @@ export const StageNeedsCheckPanel: React.FC<{
 
   if (!child) {
     return (
-      <section data-testid="stage-needs-check" className="rounded-[22px] border border-slate-200/90 bg-white p-4 sm:p-5 shadow-[0_3px_14px_rgba(15,23,42,.045)] dark:border-slate-700/70 dark:bg-[#142430]" aria-label={isEn ? 'Stage needs check' : 'فحص احتياجات المرحلة'}>
+      <section data-testid="stage-needs-check" className="min-w-0 max-w-full rounded-[22px] border border-slate-200/90 bg-white p-4 sm:p-5 shadow-[0_3px_14px_rgba(15,23,42,.045)] dark:border-slate-700/70 dark:bg-[#142430]" aria-label={isEn ? 'Stage needs check' : 'فحص احتياجات المرحلة'}>
         <h2 className="text-lg font-black text-slate-900 dark:text-white">{isEn ? 'Stage needs check' : 'فحص احتياجات المرحلة'}</h2>
         <p className="mt-1.5 text-[13px] font-semibold leading-6 text-slate-700 dark:text-slate-200">
           {isEn
@@ -619,13 +653,13 @@ export const StageNeedsCheckPanel: React.FC<{
             : record.decision === 'not-needed' ? (isEn ? 'Not needed' : 'مش محتاجه')
               : (isEn ? 'Worth checking' : 'يستاهل مراجعة');
     return (
-      <li key={need.needKey} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/40">
+      <li key={need.needKey} className="min-w-0 max-w-full rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/40">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-sm font-extrabold leading-6 text-slate-900 dark:text-white">{isEn ? need.titleEn : need.titleAr}</h3>
-            <p className="mt-0.5 text-[13px] font-semibold leading-6 text-slate-700 dark:text-slate-200">{isEn ? need.checkPromptEn : need.checkPromptAr}</p>
+            <h3 className="break-words text-sm font-extrabold leading-6 text-slate-900 dark:text-white">{isEn ? need.titleEn : need.titleAr}</h3>
+            <p className="mt-0.5 break-words text-[13px] font-semibold leading-6 text-slate-700 dark:text-slate-200">{isEn ? need.checkPromptEn : need.checkPromptAr}</p>
           </div>
-          <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-extrabold text-teal-900 dark:bg-teal-950/50 dark:text-teal-100">{stateLabel}</span>
+          <span className="max-w-full shrink-0 break-words rounded-full bg-teal-50 px-2.5 py-1 text-center text-[11px] font-extrabold text-teal-900 dark:bg-teal-950/50 dark:text-teal-100">{stateLabel}</span>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label={isEn ? `Your decision: ${need.titleEn}` : `قراركم: ${need.titleAr}`}>
           {decisionButtons.map((button) => (
@@ -634,7 +668,7 @@ export const StageNeedsCheckPanel: React.FC<{
               type="button"
               aria-pressed={record.decision === button.id}
               onClick={() => decide(need, button.id)}
-              className={`min-h-11 rounded-xl px-3.5 text-xs font-extrabold transition active:scale-[.97] ${FOCUS_RING} ${record.decision === button.id ? 'bg-[#0F766E] text-white' : 'border border-slate-300 bg-white text-slate-800 hover:border-teal-500 dark:border-slate-600 dark:bg-[#142430] dark:text-slate-100'}`}
+              className={`min-h-11 min-w-11 max-w-full break-words rounded-xl px-3.5 text-xs font-extrabold transition active:scale-[.97] ${FOCUS_RING} ${record.decision === button.id ? 'bg-[#0F766E] text-white' : 'border border-slate-300 bg-white text-slate-800 hover:border-teal-500 dark:border-slate-600 dark:bg-[#142430] dark:text-slate-100'}`}
             >
               {isEn ? button.en : button.ar}
             </button>
@@ -642,7 +676,7 @@ export const StageNeedsCheckPanel: React.FC<{
         </div>
         {needsSize && matched.length > 0 && (
           <div className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="min-w-[180px] flex-1 text-xs font-extrabold text-slate-800 dark:text-slate-100">
+            <label className="min-w-[min(180px,100%)] flex-1 text-xs font-extrabold text-slate-800 dark:text-slate-100">
               {isEn ? need.sizeHintEn || 'Confirm the current size' : need.sizeHintAr || 'أكدوا المقاس الحالي'}
               {variantOptions.length > 0 ? (
                 <select
@@ -662,7 +696,7 @@ export const StageNeedsCheckPanel: React.FC<{
                 />
               )}
             </label>
-            <button type="button" onClick={() => confirmSize(need)} disabled={!(sizeDrafts[need.needKey] ?? '').trim()} className={`min-h-11 rounded-xl border border-teal-600 px-4 text-xs font-extrabold text-teal-900 transition enabled:hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-45 dark:text-teal-100 dark:enabled:hover:bg-teal-950/40 ${FOCUS_RING}`}>
+            <button type="button" onClick={() => confirmSize(need)} disabled={!(sizeDrafts[need.needKey] ?? '').trim()} className={`min-h-11 min-w-11 max-w-full break-words rounded-xl border border-teal-600 px-4 text-xs font-extrabold text-teal-900 transition enabled:hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-45 dark:text-teal-100 dark:enabled:hover:bg-teal-950/40 ${FOCUS_RING}`}>
               {record.sizeConfirmed ? (isEn ? `Confirmed ✓ ${record.confirmedSize}` : `متأكد ✓ ${record.confirmedSize}`) : (isEn ? 'Confirm size' : 'أكد المقاس')}
             </button>
           </div>
@@ -676,8 +710,8 @@ export const StageNeedsCheckPanel: React.FC<{
                 householdNeed: record,
               });
               return (
-                <li key={item.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-white p-2.5 dark:bg-[#142430]">
-                  <button type="button" onClick={() => onInspect?.(item)} className={`min-h-11 min-w-[160px] flex-1 rounded-lg text-start text-[13px] font-extrabold leading-5 text-slate-900 dark:text-white ${FOCUS_RING}`}>
+                <li key={item.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-xl bg-white p-2.5 dark:bg-[#142430]">
+                  <button type="button" onClick={() => onInspect?.(item)} className={`min-h-11 min-w-[min(160px,100%)] flex-1 break-words rounded-lg text-start text-[13px] font-extrabold leading-5 text-slate-900 dark:text-white ${FOCUS_RING}`}>
                     {shortHonestTitle(isEn ? item.nameEn : item.name)}
                     {isDemoCatalog && <span className="block text-[11px] font-bold text-amber-800 dark:text-amber-200">{isEn ? 'Preview example' : 'مثال معاينة'}</span>}
                   </button>
@@ -685,7 +719,7 @@ export const StageNeedsCheckPanel: React.FC<{
                     type="button"
                     disabled={!readiness.canAddToCart || !onAddToCart}
                     onClick={() => addMatchedToCart(need, item)}
-                    className={`min-h-11 shrink-0 rounded-xl px-4 text-xs font-extrabold text-white transition enabled:bg-[#0F766E] enabled:hover:bg-[#115E59] enabled:active:scale-[.97] disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-600 ${FOCUS_RING}`}
+                    className={`min-h-11 min-w-11 max-w-full shrink-0 break-words rounded-xl px-4 text-xs font-extrabold text-white transition enabled:bg-[#0F766E] enabled:hover:bg-[#115E59] enabled:active:scale-[.97] disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-600 ${FOCUS_RING}`}
                   >
                     {readiness.canAddToCart ? (isEn ? 'Add to cart' : 'أضف للسلة') : (isEn ? 'Confirm size first' : 'أكد المقاس الأول')}
                   </button>
@@ -703,10 +737,10 @@ export const StageNeedsCheckPanel: React.FC<{
   };
 
   return (
-    <section data-testid="stage-needs-check" className="space-y-4 rounded-[22px] border border-teal-100 bg-white p-4 sm:p-5 shadow-[0_3px_14px_rgba(15,23,42,.045)] dark:border-teal-900/60 dark:bg-[#142430]" aria-label={isEn ? 'Stage needs check' : 'فحص احتياجات المرحلة'}>
+    <section data-testid="stage-needs-check" className="min-w-0 max-w-full space-y-4 rounded-[22px] border border-teal-100 bg-white p-4 sm:p-5 shadow-[0_3px_14px_rgba(15,23,42,.045)] dark:border-teal-900/60 dark:bg-[#142430]" aria-label={isEn ? 'Stage needs check' : 'فحص احتياجات المرحلة'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-black text-slate-900 dark:text-white">
+          <h2 className="break-words text-lg font-black text-slate-900 dark:text-white">
             {bundle.bundle ? (isEn ? bundle.bundle.titleEn : bundle.bundle.titleAr) : (isEn ? 'Stage needs check' : 'فحص احتياجات المرحلة')}
             {child.name ? <span className="text-teal-800 dark:text-teal-200"> · {child.name}</span> : null}
           </h2>
@@ -724,28 +758,35 @@ export const StageNeedsCheckPanel: React.FC<{
                 : `${formatCount(dueCount, language)} يستاهلوا مراجعة دلوقتي · القرارات محفوظة على الجهاز ده بس · الإضافة للسلة مش شراء.`}
             </p>
           )}
+          {ageBand !== null && bundle.items.length > 0 && (
+            <p data-testid="stage-bundle-summary" className="mt-2 inline-flex max-w-full flex-wrap rounded-full bg-teal-50 px-3 py-1.5 text-[11px] font-extrabold leading-4 text-teal-900 dark:bg-teal-950/40 dark:text-teal-100">
+              {isEn
+                ? `Check bundle: ${bundle.matchedNeedKeys.length} of ${bundle.items.length} needs have a matching listing${bundle.unmatchedNeedKeys.length ? ` · ${bundle.unmatchedNeedKeys.length} still unmatched` : ''} — a checklist, not a pre-filled cart.`
+                : `حزمة الفحص: ${formatCount(bundle.matchedNeedKeys.length, language)} من ${formatCount(bundle.items.length, language)} احتياجات ليها منتج مطابق${bundle.unmatchedNeedKeys.length ? ` · و${formatCount(bundle.unmatchedNeedKeys.length, language)} لسه من غير مطابق` : ''} — دي قايمة مراجعة، مش سلة جاهزة.`}
+            </p>
+          )}
         </div>
         {validChildren.length > 1 && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={isEn ? 'Choose a child' : 'اختاروا الطفل'}>
             {validChildren.map((entry) => (
-              <button key={entry.childId} type="button" aria-pressed={entry.childId === child.childId} onClick={() => setSelectedChildId(entry.childId)} className={`min-h-11 rounded-full px-4 text-[13px] font-extrabold transition active:scale-[.97] ${FOCUS_RING} ${entry.childId === child.childId ? 'bg-[#0F766E] text-white' : 'bg-slate-100 text-slate-800 hover:bg-teal-50 dark:bg-slate-800 dark:text-slate-100'}`}>
+              <button key={entry.childId} type="button" aria-pressed={entry.childId === child.childId} onClick={() => setSelectedChildId(entry.childId)} className={`min-h-11 min-w-11 max-w-full break-words rounded-full px-4 text-[13px] font-extrabold transition active:scale-[.97] ${FOCUS_RING} ${entry.childId === child.childId ? 'bg-[#0F766E] text-white' : 'bg-slate-100 text-slate-800 hover:bg-teal-50 dark:bg-slate-800 dark:text-slate-100'}`}>
                 {entry.name || (isEn ? 'Child' : 'طفل')}
               </button>
             ))}
           </div>
         )}
       </div>
-      {feedback && <p role="status" aria-live="polite" className="nekbaar-feedback-in text-[13px] font-extrabold leading-6 text-teal-800 dark:text-teal-200">{feedback}</p>}
+      {feedback && <p role="status" aria-live="polite" className="nekbaar-feedback-in break-words text-[13px] font-extrabold leading-6 text-teal-800 dark:text-teal-200">{feedback}</p>}
       {ageBand !== null && (
         <>
-          <ul className="grid gap-2.5 lg:grid-cols-2">{bundle.items.map((item) => renderNeed(item.need))}</ul>
+          <ul className="grid min-w-0 grid-cols-1 gap-2.5 lg:grid-cols-2">{bundle.items.map((item) => renderNeed(item.need))}</ul>
           {restNeeds.length > 0 && (
             <details className="group">
               <summary className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-1 text-[13px] font-extrabold text-teal-900 dark:text-teal-100 [&::-webkit-details-marker]:hidden ${FOCUS_RING}`}>
                 {isEn ? `All stage needs (${evaluated.length})` : `كل احتياجات المرحلة (${formatCount(evaluated.length, language)})`}
                 <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
               </summary>
-              <ul className="mt-2.5 grid gap-2.5 lg:grid-cols-2">{restNeeds.map((entry) => renderNeed(entry.need))}</ul>
+              <ul className="mt-2.5 grid min-w-0 grid-cols-1 gap-2.5 lg:grid-cols-2">{restNeeds.map((entry) => renderNeed(entry.need))}</ul>
             </details>
           )}
         </>
@@ -756,7 +797,7 @@ export const StageNeedsCheckPanel: React.FC<{
 
 export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperienceProps> = ({
   language, currency: currencyProp, city, categories, activeCategory, items, searchQuery, onSearchChange,
-  segment, onSegmentChange, sortBy, onSortChange, cartCount, onOpenCart, onOpenCategory, onBackToAll,
+  segment, onSegmentChange, sortBy, onSortChange, cartCount, onOpenCart, demoOrdersCount, onOpenDemoOrders, onOpenCategory, onBackToAll,
   onInspect, onAddToCart, onBookService, onSaveWish, compareIds, onToggleCompare, comparedItems,
   showComparePanel, onToggleComparePanel, getItemGallery, isDemoCatalog,
   storeNeedsChildren, storeNeedsItems, onAddNeedToCart,
@@ -775,16 +816,27 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
   const visibleItems = useMemo(() => activeCategory
     ? dedupedItems.filter((item) => activeCategory.matchCategories.includes(item.category))
     : dedupedItems, [dedupedItems, activeCategory]);
+  // Discovery filters (age / need / size) from listing data only — see
+  // storeDiscovery. Options come from the current catalog, so a filter
+  // never promises a need or size no listing declares.
+  const [discoveryFilters, setDiscoveryFilters] = useState<StoreDiscoveryFilters>(EMPTY_STORE_DISCOVERY_FILTERS);
+  const discoveryFilterCount = activeStoreDiscoveryFilterCount(discoveryFilters);
+  const needGroupOptions = useMemo(() => availableNeedGroups(visibleItems), [visibleItems]);
+  const sizeOptions = useMemo(() => availableSizeOptions(visibleItems), [visibleItems]);
+  const discoveryItems = useMemo(
+    () => filterStoreDiscoveryItems(visibleItems, discoveryFilters),
+    [visibleItems, discoveryFilters],
+  );
   // These tags only choose which listings fill the rail; in the preview
   // catalog the rail is labelled as examples, never as bestsellers,
   // favourites, or recommendations.
   const featured = useMemo(() => visibleItems.filter((item) => ['bestseller', 'deal', 'recommended'].includes(item.collectionTag || '')).slice(0, 8), [visibleItems]);
   // Marketplace merchandising: show a curated rail only on the unfiltered storefront,
   // then keep those same listings out of the main grid to avoid repetitive cards.
-  const showFeatured = !activeCategory && segment === 'all' && !searchQuery.trim() && featured.length > 0;
+  const showFeatured = !activeCategory && segment === 'all' && !searchQuery.trim() && discoveryFilterCount === 0 && featured.length > 0;
   const featuredItems = useMemo(() => showFeatured ? featured.slice(0, 4) : [], [showFeatured, featured]);
   const featuredIds = useMemo(() => new Set(featuredItems.map((item) => item.id)), [featuredItems]);
-  const gridItems = useMemo(() => showFeatured ? visibleItems.filter((item) => !featuredIds.has(item.id)) : visibleItems, [showFeatured, visibleItems, featuredIds]);
+  const gridItems = useMemo(() => showFeatured ? discoveryItems.filter((item) => !featuredIds.has(item.id)) : discoveryItems, [showFeatured, discoveryItems, featuredIds]);
   const categoryCounts = useMemo(() => {
     const byItemCategory = new Map<string, number>();
     dedupedItems.forEach((item) => byItemCategory.set(item.category, (byItemCategory.get(item.category) || 0) + 1));
@@ -802,22 +854,34 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
     return map;
   }, [categories]);
   const categoryCount = (category: MarketplaceCategory) => categoryCounts.get(category.id) || 0;
-  const [reorderEntries, setReorderEntries] = useState<ReorderEntry[]>(readReorderEntries);
+  const reorderStorageKey = scopedStoreStorageKey(
+    REORDER_STORAGE_KEY,
+    storeNeedsChildren?.find((entry) => entry.householdId?.trim())?.householdId,
+  );
+  const [reorderEntries, setReorderEntries] = useState<ReorderEntry[]>(() => readReorderEntries(reorderStorageKey));
   // Mirror for synchronous read-modify-write: rapid adds/clear must build on
   // the latest list, and storage writes stay out of state updaters.
   const reorderEntriesRef = useRef(reorderEntries);
   // Another tab adding/clearing remembered items must not be overwritten
   // by this tab's stale copy on its next add.
+  const lastReorderKeyRef = useRef(reorderStorageKey);
+  useEffect(() => {
+    if (lastReorderKeyRef.current === reorderStorageKey) return;
+    lastReorderKeyRef.current = reorderStorageKey;
+    const next = readReorderEntries(reorderStorageKey);
+    reorderEntriesRef.current = next;
+    setReorderEntries(next);
+  }, [reorderStorageKey]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== REORDER_STORAGE_KEY) return;
-      const next = readReorderEntries();
+      if (event.key !== reorderStorageKey) return;
+      const next = readReorderEntries(reorderStorageKey);
       reorderEntriesRef.current = next;
       setReorderEntries(next);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [reorderStorageKey]);
   const reorderAllLockRef = useRef(0);
   const lastAddRef = useRef(new Map<number, number>());
   const lastWishRef = useRef(new Map<number, number>());
@@ -829,7 +893,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
   // Keyed by the active filter set: a search/segment/sort/category change
   // collapses to one page in the same render, never flashing the expanded
   // grid for a frame before an effect resets it.
-  const gridFilterKey = `${searchQuery}\u0000${segment}\u0000${sortBy}\u0000${activeCategory?.id || ''}`;
+  const gridFilterKey = `${searchQuery}\u0000${segment}\u0000${sortBy}\u0000${activeCategory?.id || ''}\u0000${discoveryFilters.age}\u0000${discoveryFilters.needGroup}\u0000${discoveryFilters.size}`;
   const [gridPage, setGridPage] = useState<{ key: string; count: number }>({ key: gridFilterKey, count: GRID_PAGE_SIZE });
   if (gridPage.key !== gridFilterKey) setGridPage({ key: gridFilterKey, count: GRID_PAGE_SIZE });
   const visibleGridCount = gridPage.key === gridFilterKey ? gridPage.count : GRID_PAGE_SIZE;
@@ -884,7 +948,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
         .sort((a, b) => b.count - a.count || b.lastAddedAt - a.lastAddedAt)
         .slice(0, 12);
       reorderEntriesRef.current = trimmed;
-      writeReorderEntries(trimmed);
+      writeReorderEntries(trimmed, reorderStorageKey);
       setReorderEntries(trimmed);
     }
   };
@@ -923,7 +987,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
   const clearReorderList = () => {
     reorderEntriesRef.current = [];
     setReorderEntries([]);
-    writeReorderEntries([]);
+    writeReorderEntries([], reorderStorageKey);
     setReorderCartPrompt(false);
     showReorderFeedback(isEn ? 'List cleared' : 'مسحنا القائمة');
     // The clear button unmounts with the remembered list: keep focus in place.
@@ -932,7 +996,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
 
   // Daily needs rail: only on the unfiltered storefront, where `items` is the
   // full current catalog, so remembered items resolve against real listings.
-  const showDailyNeeds = !activeCategory && segment === 'all' && !searchQuery.trim();
+  const showDailyNeeds = !activeCategory && segment === 'all' && !searchQuery.trim() && discoveryFilterCount === 0;
   const reorderItems = [...reorderEntries]
     .sort((a, b) => b.count - a.count || b.lastAddedAt - a.lastAddedAt)
     .map((entry) => ({ entry, item: visibleItems.find((candidate) => candidate.id === entry.id) }))
@@ -1019,7 +1083,15 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
     />;
   };
 
-  const emptyState = searchQuery.trim()
+  const emptyState = discoveryFilterCount > 0 && !searchQuery.trim()
+    ? {
+        icon: '⌕',
+        title: isEn ? 'Nothing matches those filters' : 'مفيش حاجة مطابقة للفلاتر دي',
+        body: isEn ? 'Age, need and size come from what each listing declares — try widening one filter, or clear them all.' : 'العمر والاحتياج والمقاس جايين من بيانات كل منتج نفسه — وسّع فلتر واحد، أو امسحهم كلهم.',
+        action: isEn ? 'Clear age / need / size filters' : 'امسح فلاتر العمر والاحتياج والمقاس',
+        onAction: () => setDiscoveryFilters(EMPTY_STORE_DISCOVERY_FILTERS),
+      }
+    : searchQuery.trim()
     ? {
         icon: '⌕',
         title: isEn ? 'Nothing matches that search' : 'ملقيناش حاجة بالاسم ده',
@@ -1067,7 +1139,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
     <section ref={storeSectionRef} data-testid="nekbaar-marketplace-v2" aria-label={isEn ? 'Nekbaar family marketplace' : 'متجر نكبر للأسرة والطفل'} className={'nekbaar-store space-y-8 pb-6' + (motionEnabled ? '' : ' nekbaar-motion-off')}>
       <style>{MARKETPLACE_MOTION_CSS}</style>
       <header className="relative isolate overflow-hidden rounded-[26px] bg-[#102A35] text-white shadow-[0_14px_38px_rgba(15,42,53,.14)]">
-        {(activeCategory?.imageUrl || categories[0]?.imageUrl) && <img src={activeCategory?.imageUrl || categories[0]?.imageUrl} srcSet={responsiveSrcSet(activeCategory?.imageUrl || categories[0]?.imageUrl || '')} sizes="100vw" alt="" aria-hidden="true" width={1440} height={720} loading="eager" fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover opacity-25" />}
+        {(activeCategory?.imageUrl || categories[0]?.imageUrl) && <img src={activeCategory?.imageUrl || categories[0]?.imageUrl} srcSet={responsiveSrcSet(activeCategory?.imageUrl || categories[0]?.imageUrl || '')} sizes="100vw" alt="" aria-hidden="true" width={1440} height={720} loading="eager" fetchPriority="high" decoding="async" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover opacity-25" />}
         <div className="absolute inset-0 bg-gradient-to-br from-[#071B25]/95 via-[#0B2630]/90 to-[#0D554F]/65" />
         <div className="absolute -end-20 -top-24 h-64 w-64 rounded-full bg-teal-300/15 blur-3xl" />
         <div className="relative grid gap-6 p-5 sm:p-8 lg:grid-cols-[1fr_280px] lg:items-center">
@@ -1086,12 +1158,13 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             )}
             <div className="flex flex-col gap-2 rounded-2xl border border-white/15 bg-white p-2 shadow-lg sm:flex-row">
               <div className="flex min-w-0 flex-1 items-center gap-2 px-2"><span aria-hidden="true" className="text-xl text-slate-600">⌕</span><input ref={storeSearchInputRef} data-testid="storefront-search-input" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} type="search" placeholder={isEn ? 'Search products or services' : 'ابحث عن منتج أو خدمة'} aria-label={isEn ? 'Search marketplace' : 'ابحث في المتجر'} enterKeyHint="search" autoComplete="off" spellCheck={false} maxLength={80} className={`h-11 min-w-0 flex-1 rounded-lg bg-transparent px-1 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-600 ${FOCUS_RING_INSET}`} />{searchQuery && <button type="button" onClick={() => { onSearchChange(''); window.setTimeout(() => storeSearchInputRef.current?.focus(), 0); }} aria-label={isEn ? 'Clear search' : 'امسح البحث'} className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 ${FOCUS_RING}`}>×</button>}</div>
+              {onOpenDemoOrders && <button type="button" data-testid="marketplace-demo-orders-btn" onClick={onOpenDemoOrders} className={`min-h-11 rounded-xl border border-teal-700/40 px-4 text-[13px] font-black text-teal-800 transition-colors hover:bg-teal-50 dark:border-teal-300/40 dark:text-teal-100 dark:hover:bg-teal-950/40 ${FOCUS_RING}`}>{isEn ? 'Demo orders' : 'طلباتك التجريبية'}{typeof demoOrdersCount === 'number' && demoOrdersCount > 0 ? ` (${formatCount(demoOrdersCount, language)})` : ''}</button>}
               <button type="button" onClick={onOpenCart} aria-label={isEn ? `Cart, ${safeCartCount} item${safeCartCount === 1 ? '' : 's'}` : `سلة المشتريات، ${formatCount(safeCartCount, language)} منتج`} className={`relative min-h-11 rounded-xl bg-[#0F766E] px-5 text-[13px] font-black text-white transition-colors hover:bg-[#115E59] ${FOCUS_RING}`}>{isEn ? 'Cart' : 'سلة المشتريات'} <span aria-hidden="true">🛒</span>{safeCartCount > 0 && <span key={safeCartCount} className="ms-2 inline-block nekbaar-cart-pop rounded-full bg-white px-2 py-0.5 text-xs font-extrabold text-teal-800">{formatCount(safeCartCount, language)}</span>}</button>
             </div>
           </div>
           <div className="hidden lg:block">
             <div className="relative overflow-hidden rounded-[22px] border border-white/15 bg-white/10 p-2.5 backdrop-blur-sm">
-              {(activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl) && <img src={activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl} srcSet={responsiveSrcSet(activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl || '')} sizes="280px" alt="" aria-hidden="true" width={560} height={440} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-[220px] w-full rounded-[16px] object-cover" />}
+              {(activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl) && <img src={activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl} srcSet={responsiveSrcSet(activeCategory?.imageUrl || categories.find((entry) => entry.id === 'toys')?.imageUrl || categories[0]?.imageUrl || '')} sizes="280px" alt="" aria-hidden="true" width={560} height={440} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-[220px] w-full rounded-[16px] object-cover" />}
             </div>
           </div>
         </div>
@@ -1138,7 +1211,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
                 <div key={item.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-700/60 dark:bg-slate-800/40">
                   <button type="button" onClick={() => onInspect(item)} aria-label={isEn ? `Details for ${item.nameEn}` : `تفاصيل ${item.name}`} className={`group flex min-h-11 min-w-[180px] flex-1 items-center gap-3 rounded-xl text-start ${FOCUS_RING}`}>
                     {image
-                      ? <img src={image} srcSet={responsiveSrcSet(image)} sizes="48px" alt="" aria-hidden="true" width={48} height={48} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-xl object-cover transition-transform duration-200 motion-safe:group-hover:scale-105" />
+                      ? <img src={image} srcSet={responsiveSrcSet(image)} sizes="48px" alt="" aria-hidden="true" width={48} height={48} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-xl object-cover transition-transform duration-200 motion-safe:group-hover:scale-105" />
                       : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-2xl dark:bg-[#142430]" aria-hidden="true">{item.emoji || '🧸'}</span>}
                     <span className="min-w-0">
                       <span title={isEn ? item.nameEn : item.name} className="line-clamp-2 text-[13px] font-extrabold leading-5 text-slate-900 dark:text-white">{shortHonestTitle(isEn ? item.nameEn : item.name)}</span>
@@ -1173,7 +1246,7 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
             {(showAllCategories ? categories : categories.slice(0, 8)).map((category) => {
               const count = categoryCount(category);
               return <button key={category.id} type="button" onClick={() => onOpenCategory(category.id)} aria-label={isEn ? `${category.badgeEn.replace(/^[^\p{L}\p{N}]+\s*/u, '')}, ${count} ${isDemoCatalog ? 'examples' : 'items'}` : `${category.badgeAr.replace(/^[^\p{L}\p{N}]+\s*/u, '')}، ${formatCount(count, language)} ${isDemoCatalog ? 'أمثلة' : 'اختيارات'}`} className={`nekbaar-category-tile group relative min-h-[112px] overflow-hidden rounded-[18px] bg-slate-900 text-start shadow-sm transition-shadow duration-200 hover:shadow-lg sm:min-h-[128px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white`}>
-                {category.imageUrl && <img src={category.imageUrl} srcSet={responsiveSrcSet(category.imageUrl)} sizes="(max-width: 640px) 46vw, 320px" alt="" aria-hidden="true" width={640} height={400} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-300 motion-safe:group-hover:scale-[1.03]" />}
+                {category.imageUrl && <img src={category.imageUrl} srcSet={responsiveSrcSet(category.imageUrl)} sizes="(max-width: 640px) 46vw, 320px" alt="" aria-hidden="true" width={640} height={400} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-300 motion-safe:group-hover:scale-[1.03]" />}
                 <span className="absolute inset-0 bg-gradient-to-t from-[#07131B]/95 via-[#07131B]/40 to-transparent" />
                 <span className="relative flex h-full min-h-[112px] flex-col justify-end p-3.5 sm:min-h-[128px]"><span className="block text-sm font-black leading-6 text-white">{isEn ? category.badgeEn : category.badgeAr}</span><span className="mt-0.5 block text-xs font-semibold text-white">{formatCount(count, language)} {isDemoCatalog ? (isEn ? (count === 1 ? 'example' : 'examples') : count === 1 ? 'مثال' : 'أمثلة') : (isEn ? 'items' : count === 1 ? 'اختيار' : 'اختيارات')}</span></span>
               </button>;
@@ -1212,6 +1285,54 @@ export const NekbaarMarketplaceExperience: React.FC<NekbaarMarketplaceExperience
                 ))}
               </div>
               {activeSortHint && <p aria-live="polite" className="sr-only">{isEn ? activeSortHint.hintEn : activeSortHint.hintAr}</p>}
+            </div>
+            <div data-testid="marketplace-discovery-filters" className="space-y-2.5 rounded-2xl border border-slate-200/90 bg-white p-3 dark:border-slate-700/70 dark:bg-[#142430]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[13px] font-extrabold text-slate-800 dark:text-slate-100">{isEn ? 'Filter by age, need and size' : 'فلتر حسب العمر والاحتياج والمقاس'}</p>
+                {discoveryFilterCount > 0 && (
+                  <button type="button" onClick={() => setDiscoveryFilters(EMPTY_STORE_DISCOVERY_FILTERS)} className={`min-h-11 rounded-xl border border-slate-300 px-3 text-xs font-extrabold text-teal-800 transition hover:border-teal-500 dark:border-slate-600 dark:text-teal-200 ${FOCUS_RING}`}>
+                    {isEn ? `Clear filters (${discoveryFilterCount})` : `امسح الفلاتر (${formatCount(discoveryFilterCount, language)})`}
+                  </button>
+                )}
+              </div>
+              <div role="group" aria-label={isEn ? 'Filter by age' : 'الفلترة حسب العمر'} className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">{isEn ? 'Age:' : 'العمر:'}</span>
+                {STORE_AGE_FILTER_OPTIONS.map((option) => (
+                  <button key={option.id} type="button" aria-pressed={discoveryFilters.age === option.id} onClick={() => setDiscoveryFilters((current) => ({ ...current, age: option.id }))} className={'min-h-11 rounded-full px-3.5 text-xs font-extrabold transition active:scale-[.97] ' + FOCUS_RING + ' ' + (discoveryFilters.age === option.id ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-teal-50 hover:text-teal-800 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-teal-950/50 dark:hover:text-teal-200')}>
+                    {isEn ? option.labelEn : option.labelAr}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  {isEn ? 'Need' : 'الاحتياج'}
+                  <select value={discoveryFilters.needGroup} onChange={(event) => setDiscoveryFilters((current) => ({ ...current, needGroup: event.target.value as StoreDiscoveryFilters['needGroup'] }))} className={`mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-bold text-slate-900 dark:border-slate-600 dark:bg-[#0D1D27] dark:text-white ${FOCUS_RING}`}>
+                    <option value="all">{isEn ? 'All needs' : 'كل الاحتياجات'}</option>
+                    {needGroupOptions.map((option) => (
+                      <option key={option.id} value={option.id}>{isEn ? option.labelEn : option.labelAr} ({formatCount(option.count, language)})</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  {isEn ? 'Size' : 'المقاس'}
+                  <select value={discoveryFilters.size} onChange={(event) => setDiscoveryFilters((current) => ({ ...current, size: event.target.value }))} className={`mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-bold text-slate-900 dark:border-slate-600 dark:bg-[#0D1D27] dark:text-white ${FOCUS_RING}`}>
+                    <option value="all">{isEn ? 'All sizes' : 'كل المقاسات'}</option>
+                    {sizeOptions.map((option) => (
+                      <option key={option.size} value={option.size}>{option.size} ({formatCount(option.count, language)})</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="text-[11px] font-semibold leading-5 text-slate-600 dark:text-slate-300">
+                {isEn ? 'Only what each listing declares counts — an unknown age or size is never guessed.' : 'الفلترة على قد ما كل منتج معلنه بنفسه — العمر أو المقاس المجهول ما بيتخمّنش.'}
+              </p>
+              {segment === 'offer' && (
+                <p className="rounded-xl border border-dashed border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-bold leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
+                  {isDemoCatalog
+                    ? (isEn ? 'Example offers only — no real discount, stock or deadline is claimed here.' : 'دي أمثلة عروض بس — مفيش خصم أو مخزون أو موعد انتهاء حقيقي بيتقال هنا.')
+                    : (isEn ? 'Offers show only what the listing itself declares.' : 'العروض بتعرض اللي المنتج معلنه بنفسه بس.')}
+                </p>
+              )}
             </div>
           </div>
         </div>

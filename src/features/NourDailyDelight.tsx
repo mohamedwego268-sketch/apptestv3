@@ -836,7 +836,7 @@ export const SafeFamilyShareMoment: React.FC<{
   };
 
   return (
-    <div data-testid="home-safe-share-moment" className="rounded-2xl border border-white/15 bg-white/[0.08] p-3.5">
+    <div data-testid="home-safe-share-moment" className="min-w-0 max-w-full rounded-2xl border border-white/15 bg-white/[0.08] p-3.5">
       {!open ? (
         <div className="flex flex-wrap items-center gap-3">
           <NourAgentMoment
@@ -852,7 +852,7 @@ export const SafeFamilyShareMoment: React.FC<{
             type="button"
             data-testid="home-safe-share-open-btn"
             onClick={() => setOpen(true)}
-            className="min-h-11 shrink-0 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none hover:bg-white/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-11 min-w-11 max-w-full shrink-0 break-words rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none hover:bg-white/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             {isEn ? 'Share today’s moment' : 'شاركوا لحظة النهاردة'}
           </button>
@@ -860,13 +860,13 @@ export const SafeFamilyShareMoment: React.FC<{
       ) : (
         <div className="space-y-3">
           <p className="text-xs font-black text-white">{isEn ? 'This exact text only:' : 'النص ده بالظبط بس:'}</p>
-          <p data-testid="home-safe-share-preview" className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm font-bold leading-relaxed text-white">{shareText}</p>
+          <p data-testid="home-safe-share-preview" className="break-words rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm font-bold leading-relaxed text-white">{shareText}</p>
           <p className="text-[11px] font-semibold leading-relaxed text-white/80">
             {isEn
               ? 'No child name, photo, health or location is included. Nothing is sent until you tap share.'
               : 'من غير اسم طفل ولا صورة ولا صحة ولا مكان. ومفيش حاجة بتتبعت غير لما تضغطوا مشاركة.'}
           </p>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-extrabold leading-snug text-white">
+          <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 break-words text-xs font-extrabold leading-snug text-white">
             <input
               type="checkbox"
               data-testid="home-safe-share-consent"
@@ -883,7 +883,7 @@ export const SafeFamilyShareMoment: React.FC<{
               aria-disabled={!consent || busy || undefined}
               aria-busy={busy}
               onClick={() => void share()}
-              className={`min-h-11 rounded-xl px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${consent && !busy ? 'bg-[#0f766e] hover:bg-[#115e59] cursor-pointer' : 'bg-white/20 cursor-not-allowed opacity-70'}`}
+              className={`min-h-11 min-w-11 max-w-full break-words rounded-xl px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${consent && !busy ? 'bg-[#0f766e] hover:bg-[#115e59] cursor-pointer' : 'bg-white/20 cursor-not-allowed opacity-70'}`}
             >
               {busy ? (isEn ? 'One moment…' : 'لحظة…') : isEn ? 'Share / copy' : 'مشاركة / نسخ'}
             </button>
@@ -891,7 +891,7 @@ export const SafeFamilyShareMoment: React.FC<{
               type="button"
               data-testid="home-safe-share-cancel-btn"
               onClick={close}
-              className="min-h-11 rounded-xl border border-white/25 bg-transparent px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none hover:bg-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="min-h-11 min-w-11 max-w-full break-words rounded-xl border border-white/25 bg-transparent px-4 text-xs font-black text-white transition-colors motion-reduce:transition-none hover:bg-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               {isEn ? 'Not now' : 'مش دلوقتي'}
             </button>

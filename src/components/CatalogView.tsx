@@ -7,6 +7,16 @@ import {
 import { NEKBAAR_FOCUS_RING } from './DesignSystem';
 import { NekbaarAgentMoment, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 import { StageNeedsCheckPanel, StoreNeedsChildInput } from './NekbaarMarketplaceExperience';
+import {
+  EMPTY_STORE_DISCOVERY_FILTERS,
+  STORE_AGE_FILTER_OPTIONS,
+  activeStoreDiscoveryFilterCount,
+  availableNeedGroups,
+  availableSizeOptions,
+  matchesStoreDiscoveryFilters,
+  storeSellerLabel,
+  type StoreDiscoveryFilters,
+} from '../domain/storeDiscovery';
 
 export interface CatalogViewProps {
   lang?: LanguageCode;
@@ -126,6 +136,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [discoveryFilters, setDiscoveryFilters] = useState<StoreDiscoveryFilters>(EMPTY_STORE_DISCOVERY_FILTERS);
+  const discoveryFilterCount = activeStoreDiscoveryFilterCount(discoveryFilters);
+  const needGroupOptions = useMemo(() => availableNeedGroups(items), [items]);
+  const sizeOptions = useMemo(() => availableSizeOptions(items), [items]);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(6);
   const [showAllCategories, setShowAllCategories] = useState<boolean>(false);
@@ -150,6 +164,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const clearFiltersAndRefocus = () => {
     setSearchQuery('');
     setSelectedCategory('all');
+    setDiscoveryFilters(EMPTY_STORE_DISCOVERY_FILTERS);
     setVisibleCount(6);
     window.setTimeout(() => searchInputRef.current?.focus(), 0);
   };
@@ -183,10 +198,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       const catMatch =
         selectedCategory === 'all' || item.category === selectedCategory;
       if (!catMatch) return false;
+      if (!matchesStoreDiscoveryFilters(item, discoveryFilters)) return false;
       if (!tokens.length) return true;
       return tokens.every((token) => itemHaystacks[index].includes(token));
     });
-  }, [items, itemHaystacks, selectedCategory, searchQuery]);
+  }, [items, itemHaystacks, selectedCategory, searchQuery, discoveryFilters]);
 
   const handleRefreshCatalog = async () => {
     if (refreshingRef.current) return;
@@ -248,7 +264,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                 : 'أمثلة للمعاينة — الأسعار والتقييمات توضيحية، والشراء لسه مش مفعّل.'}
             </p>
           )}
-          {filteredItems.length > 0 && addCelebrationKey === 0 && !searchQuery.trim() && selectedCategory === 'all' && <div className="pt-2">
+          {filteredItems.length > 0 && addCelebrationKey === 0 && !searchQuery.trim() && selectedCategory === 'all' && discoveryFilterCount === 0 && <div className="pt-2">
             <NekbaarAgentMoment kind="welcome" variant="inline" size={44} announce={false} language={isEn ? 'en' : 'ar'} profile={agentProfile} motionEnabled={motionEnabled} message={isEn ? 'Welcome to the family store — browse at your pace, I am right here.' : 'أهلًا بيك في متجر الأسرة، دوّر على مهلك وأنا جنبك.'} />
           </div>}
         </div>
@@ -275,7 +291,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         </div>
       </div>
 
-      {storeNeedsChildren !== undefined && !searchQuery.trim() && selectedCategory === 'all' && (
+      {storeNeedsChildren !== undefined && !searchQuery.trim() && selectedCategory === 'all' && discoveryFilterCount === 0 && (
         <StageNeedsCheckPanel
           language={lang}
           childrenList={storeNeedsChildren}
@@ -331,11 +347,44 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           }
           className={`w-full min-h-[48px] rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-control-muted)]/50 dark:bg-[#142430] px-3.5 py-2 text-base font-semibold text-[var(--color-text)] dark:text-[#F8FAFC] placeholder:text-gray-500 dark:placeholder:text-[#94A3B8] ${NEKBAAR_FOCUS_RING}`}
         />
+        <div data-testid="catalog-discovery-filters" className="space-y-2.5 rounded-2xl border border-gray-100 bg-white/70 p-3 dark:border-[#1E3646] dark:bg-[#0F1B24]/70">
+          <div role="group" aria-label={isEn ? 'Filter by age' : 'الفلترة حسب العمر'} className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-extrabold text-gray-600 dark:text-[#94A3B8]">{isEn ? 'Age:' : 'العمر:'}</span>
+            {STORE_AGE_FILTER_OPTIONS.map((option) => (
+              <button key={option.id} type="button" aria-pressed={discoveryFilters.age === option.id} onClick={() => { setDiscoveryFilters((current) => ({ ...current, age: option.id })); setVisibleCount(6); }} className={`min-h-[44px] rounded-full px-3.5 text-xs font-extrabold transition active:scale-[.97] ${NEKBAAR_FOCUS_RING} ${discoveryFilters.age === option.id ? 'bg-[#0f766e] text-white' : 'bg-[var(--color-control-muted)] text-[var(--color-text)] dark:bg-[#142430] dark:text-[#F8FAFC]'}`}>
+                {isEn ? option.labelEn : option.labelAr}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block text-xs font-extrabold text-gray-600 dark:text-[#94A3B8]">
+              {isEn ? 'Need' : 'الاحتياج'}
+              <select value={discoveryFilters.needGroup} onChange={(event) => { setDiscoveryFilters((current) => ({ ...current, needGroup: event.target.value as StoreDiscoveryFilters['needGroup'] })); setVisibleCount(6); }} className={`mt-1 min-h-[48px] w-full rounded-xl border border-[var(--color-border)] bg-white px-3 text-[13px] font-bold text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC] ${NEKBAAR_FOCUS_RING}`}>
+                <option value="all">{isEn ? 'All needs' : 'كل الاحتياجات'}</option>
+                {needGroupOptions.map((option) => (
+                  <option key={option.id} value={option.id}>{isEn ? option.labelEn : option.labelAr} ({option.count.toLocaleString(isEn ? 'en-US' : 'ar-SA')})</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs font-extrabold text-gray-600 dark:text-[#94A3B8]">
+              {isEn ? 'Size' : 'المقاس'}
+              <select value={discoveryFilters.size} onChange={(event) => { setDiscoveryFilters((current) => ({ ...current, size: event.target.value })); setVisibleCount(6); }} className={`mt-1 min-h-[48px] w-full rounded-xl border border-[var(--color-border)] bg-white px-3 text-[13px] font-bold text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC] ${NEKBAAR_FOCUS_RING}`}>
+                <option value="all">{isEn ? 'All sizes' : 'كل المقاسات'}</option>
+                {sizeOptions.map((option) => (
+                  <option key={option.size} value={option.size}>{option.size} ({option.count.toLocaleString(isEn ? 'en-US' : 'ar-SA')})</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="text-[11px] font-semibold leading-5 text-gray-600 dark:text-[#94A3B8]">
+            {isEn ? 'Only what each listing declares counts — an unknown age or size is never guessed.' : 'الفلترة على قد ما كل منتج معلنه بنفسه — العمر أو المقاس المجهول ما بيتخمّنش.'}
+          </p>
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 px-1 text-xs font-bold text-gray-500 dark:text-[#94A3B8]">
         <span ref={resultCountRef} tabIndex={-1} aria-live="polite" className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d9488]">{isEn ? `Showing ${Math.min(visibleCount, filteredItems.length)} of ${filteredItems.length} matching items` : `بنعرض ${Math.min(visibleCount, filteredItems.length).toLocaleString('ar-SA')} من ${filteredItems.length.toLocaleString('ar-SA')} منتج وخدمة`}</span>
-        {(searchQuery || selectedCategory !== 'all') && <button type="button" onClick={clearFiltersAndRefocus} className={`min-h-[44px] min-w-[44px] px-3 rounded-lg text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10 cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Clear filters' : 'امسحوا الفلاتر'}</button>}
+        {(searchQuery || selectedCategory !== 'all' || discoveryFilterCount > 0) && <button type="button" onClick={clearFiltersAndRefocus} className={`min-h-[44px] min-w-[44px] px-3 rounded-lg text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10 cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Clear filters' : 'امسحوا الفلاتر'}</button>}
       </div>
 
       {/* Sequenced Catalog Items Grid */}
@@ -365,7 +414,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           <div
             key={item.id}
             data-testid={`catalog-item-card-${item.sequenceCode}`}
-            className="rounded-2xl border border-gray-100 dark:border-[#1E3646] bg-slate-50/75 dark:bg-[#142430]/75 p-4 flex flex-col justify-between gap-3 hover:border-[#0d9488] transition-colors duration-200"
+            className="min-w-0 max-w-full rounded-2xl border border-gray-100 dark:border-[#1E3646] bg-slate-50/75 dark:bg-[#142430]/75 p-4 flex flex-col justify-between gap-3 hover:border-[#0d9488] transition-colors duration-200"
           >
             <div className="space-y-2">
               <div className="flex items-start gap-2.5">
@@ -375,8 +424,13 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     {displayTitle}
                   </h4>
                   <p className="break-words text-xs leading-5 text-gray-600 dark:text-[#94A3B8]">
-                    {locText(item.partnerBrand || item.sellerName || item.categoryLabel, lang)} ·{' '}
-                    {item.ageStage || '0-8'}
+                    {locText(item.partnerBrand || item.categoryLabel, lang)} ·{' '}
+                    {item.ageStage
+                      ? (item.ageStage === 'all' ? (isEn ? 'All ages' : 'كل الأعمار') : `${isEn ? 'Age' : 'العمر'} ${item.ageStage.replace('-', '–')}`)
+                      : (isEn ? 'Age not stated' : 'العمر غير مذكور')}
+                    {storeSellerLabel(item, { isDemoCatalog: isPreviewCatalog, isEn }) && (
+                      <span className="block font-bold">{storeSellerLabel(item, { isDemoCatalog: isPreviewCatalog, isEn })}</span>
+                    )}
                     {!isPreviewCatalog && rating !== null && (
                       <span className="font-bold text-amber-700 dark:text-amber-300 tabular-nums"> · <span aria-hidden="true">★</span><span className="sr-only">{isEn ? 'Rating' : 'التقييم'} </span>{rating?.toLocaleString(isEn ? 'en-US' : 'ar-SA', { maximumFractionDigits: 1 })}</span>
                     )}
@@ -433,7 +487,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   aria-expanded={shareItemId === item.id}
                   onClick={() => { setShareItemId((current) => current === item.id ? null : item.id); setParentApprovedShare(false); setShareFeedback(''); }}
                   aria-label={isEn ? `Safe share card for ${item.nameEn || item.name}` : `بطاقة مشاركة آمنة لـ${item.name}`}
-                  className={`min-h-[48px] px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer inline-flex items-center justify-center gap-1 ${NEKBAAR_FOCUS_RING}`}
+                  className={`min-h-[48px] min-w-[44px] max-w-full break-words px-3 py-1 rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#0B131A] text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] cursor-pointer inline-flex items-center justify-center gap-1 ${NEKBAAR_FOCUS_RING}`}
                 >
                   <span aria-hidden="true">↗</span> {isEn ? 'Share safely' : 'شارك بأمان'}
                 </button>
@@ -464,22 +518,22 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               </div>
             </div>
             {shareItemId === item.id && (
-              <div className="space-y-2.5 border-t border-[var(--color-border)]/60 pt-3 dark:border-[#1E3646]">
-                <div className="nekbaar-catalog-share-card rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-center shadow-sm dark:border-teal-900/60 dark:bg-teal-950/20">
+              <div className="min-w-0 max-w-full space-y-2.5 border-t border-[var(--color-border)]/60 pt-3 dark:border-[#1E3646]">
+                <div className="nekbaar-catalog-share-card min-w-0 max-w-full rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-center shadow-sm dark:border-teal-900/60 dark:bg-teal-950/20">
                   <p className="text-[11px] font-black text-teal-800 dark:text-teal-200">{isEn ? 'A little Nekbaar moment' : 'لحظة صغيرة من نكبر'} <span aria-hidden="true" className="text-[#e86a3d]">♥</span></p>
                   <p className="mt-1 break-words text-sm font-extrabold leading-6 text-[var(--color-text)] dark:text-[#F8FAFC]">{displayTitle}</p>
                   <p className="mt-1 text-xs font-semibold leading-5 text-gray-600 dark:text-[#CBD5E1]">{isEn ? 'A family pick we wanted to share with you.' : 'اختيار عائلي حبّينا نشاركه معاكم.'}</p>
                 </div>
                 <p className="text-[11px] font-semibold leading-5 text-gray-600 dark:text-[#94A3B8]">{isEn ? 'No price, rating or child details on this card. Nothing is posted automatically.' : 'البطاقة من غير سعر ولا تقييم ولا بيانات طفل، ومفيش نشر تلقائي.'}</p>
-                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-extrabold leading-5 text-[var(--color-text)] dark:text-[#F8FAFC]">
+                <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 break-words text-xs font-extrabold leading-5 text-[var(--color-text)] dark:text-[#F8FAFC]">
                   <input type="checkbox" checked={parentApprovedShare} onChange={(event) => setParentApprovedShare(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#0f766e]" />
                   {isEn ? 'I am the parent and I approve copying this text' : 'أنا ولي الأمر وموافق على نسخ النص ده'}
                 </label>
                 <label className="block text-[11px] font-bold text-gray-600 dark:text-[#94A3B8]">
                   {isEn ? 'Card text' : 'نص البطاقة'}
-                  <textarea readOnly rows={3} value={shareText} className={`mt-1 w-full resize-none rounded-xl border border-[var(--color-border)] bg-white px-2.5 py-2 text-xs font-semibold leading-5 text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#0B131A] dark:text-[#F8FAFC] ${NEKBAAR_FOCUS_RING}`} />
+                  <textarea readOnly rows={3} value={shareText} className={`mt-1 w-full min-w-0 max-w-full resize-none rounded-xl border border-[var(--color-border)] bg-white px-2.5 py-2 text-xs font-semibold leading-5 text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#0B131A] dark:text-[#F8FAFC] ${NEKBAAR_FOCUS_RING}`} />
                 </label>
-                <button type="button" disabled={!parentApprovedShare} onClick={copyShareText} className={`min-h-11 w-full rounded-xl bg-[#0f766e] px-3 text-xs font-extrabold text-white transition hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-45 ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Copy card text' : 'انسخ نص البطاقة'}</button>
+                <button type="button" disabled={!parentApprovedShare} onClick={copyShareText} className={`min-h-11 min-w-11 w-full break-words rounded-xl bg-[#0f766e] px-3 text-xs font-extrabold text-white transition hover:bg-[#115e59] disabled:cursor-not-allowed disabled:opacity-45 ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Copy card text' : 'انسخ نص البطاقة'}</button>
                 {shareFeedback && <p role="status" aria-live="polite" className="text-[11px] font-bold leading-5 text-teal-800 dark:text-teal-200">{shareFeedback}</p>}
               </div>
             )}
@@ -496,7 +550,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           </div>
           {items.length === 0 ? (
             <button type="button" onClick={handleRefreshCatalog} disabled={isRefreshing} aria-busy={isRefreshing} className={`mt-4 min-h-[44px] rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-xs font-black text-white cursor-pointer disabled:cursor-wait disabled:opacity-70 ${NEKBAAR_FOCUS_RING}`}>{isRefreshing ? (isEn ? 'Refreshing...' : 'بنحدّث...') : (isEn ? 'Refresh the list' : 'حدّثوا القايمة')}</button>
-          ) : (searchQuery || selectedCategory !== 'all') && <button type="button" onClick={clearFiltersAndRefocus} className={`mt-4 min-h-[44px] rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-xs font-black text-white cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Show all products' : 'شوفوا كل المنتجات'}</button>}
+          ) : (searchQuery || selectedCategory !== 'all' || discoveryFilterCount > 0) && <button type="button" onClick={clearFiltersAndRefocus} className={`mt-4 min-h-[44px] rounded-xl bg-[#0f766e] hover:bg-[#115e59] px-4 text-xs font-black text-white cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? 'Show all products' : 'شوفوا كل المنتجات'}</button>}
         </div>
       ) : filteredItems.length > visibleCount ? (
         <button type="button" onClick={() => { const next = visibleCount + 6; setVisibleCount(next); if (next >= filteredItems.length) window.setTimeout(() => resultCountRef.current?.focus(), 0); }} className={`w-full min-h-[48px] rounded-xl border border-[#0d9488]/40 bg-[#0d9488]/5 text-xs font-black text-[#0f766e] dark:text-[#2DD4BF] hover:bg-[#0d9488]/10 cursor-pointer ${NEKBAAR_FOCUS_RING}`}>{isEn ? `Show ${Math.min(6, filteredItems.length - visibleCount)} more` : `شوفوا ${Math.min(6, filteredItems.length - visibleCount).toLocaleString('ar-SA')} كمان`}</button>

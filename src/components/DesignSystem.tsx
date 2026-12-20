@@ -1479,9 +1479,9 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
       id={id}
       data-testid={testId}
       data-master-card="true"
-      className={`rounded-[22px] border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md motion-safe:hover:scale-[1.005] motion-safe:active:scale-[0.99] transition-[transform,box-shadow,background-color,border-color,color,opacity] motion-reduce:transition-none group ${className}`}
+      className={`min-w-0 max-w-full rounded-[22px] border ${toneClasses.card} bg-[var(--color-surface)] dark:bg-[#101D26] dark:border-[#1E3646] p-4 sm:p-5 flex flex-col justify-between gap-2 soft-card-surface shadow-sm hover:shadow-md motion-safe:hover:scale-[1.005] motion-safe:active:scale-[0.99] transition-[transform,box-shadow,background-color,border-color,color,opacity] motion-reduce:transition-none group ${className}`}
     >
-      <div className="space-y-1.5" data-card-layer="1-core">
+      <div className="min-w-0 max-w-full space-y-1.5" data-card-layer="1-core">
         {/* Structured Top Image Thumbnail */}
         <div
           data-image-card="true"
@@ -1582,7 +1582,7 @@ export const MasterPatternCard: React.FC<MasterPatternCardProps> = ({
             <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1 leading-snug break-words">
               {metaLeft}
             </div>
-            {metaRightAction && <div className="shrink-0 ms-auto">{metaRightAction}</div>}
+            {metaRightAction && <div className="min-w-0 max-w-full ms-auto">{metaRightAction}</div>}
           </div>
         )}
 

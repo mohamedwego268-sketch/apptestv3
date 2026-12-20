@@ -999,17 +999,21 @@ export const NekbaarAgentDuo: React.FC<{
 }> = React.memo(({ size = 56, mood = 'welcome', lively = true, className = '', 'data-testid': dataTestId }) => {
   const { motionEnabled } = useNekbaarAgentProfile();
   const safeSize = Math.max(32, Math.min(96, Math.round(size) || 56));
+  // هالة كل شخصية بتطلع ~9% بره جسمها؛ بنحجز لها مكان جوه صندوق
+  // الثنائي نفسه عشان ما تعملش overflow أفقي على موبايل ضيق،
+  // والمسافة بين الشخصيتين تفضل زي ما هي بالظبط.
+  const haloReserve = Math.ceil(safeSize * 0.1);
   return (
     <span
       data-testid={dataTestId ?? 'nekbaar-agent-duo'}
       aria-hidden="true"
-      className={`relative inline-flex shrink-0 items-end ${className}`}
-      style={{ width: Math.round(safeSize * 1.62), height: safeSize }}
+      className={`relative inline-flex max-w-full shrink-0 items-end ${className}`}
+      style={{ width: Math.round(safeSize * 1.62) + haloReserve * 2, height: safeSize }}
     >
-      <span className="absolute bottom-0 start-0 z-10">
+      <span className="absolute bottom-0 z-10" style={{ insetInlineStart: haloReserve }}>
         <NekbaarAgentAvatar size={safeSize} variant="full" profile="mother" mood={mood} lively={lively} motionEnabled={motionEnabled} eager />
       </span>
-      <span className="absolute bottom-0 end-0">
+      <span className="absolute bottom-0" style={{ insetInlineEnd: haloReserve }}>
         <NekbaarAgentAvatar size={Math.round(safeSize * 0.88)} variant="full" profile="father" mood={mood} lively={lively} motionEnabled={motionEnabled} eager />
       </span>
     </span>

@@ -495,3 +495,64 @@ describe('store needs — two children never mix', () => {
     assert.deepEqual(result, { ok: false, reason: 'household-need-mismatch' });
   });
 });
+
+describe('store discovery — age / need / size filters', () => {
+  const base = {
+    name: 'منتج', nameEn: 'Item', kind: 'product' as const, category: 'essentials' as const,
+    categoryLabel: 'أساسيات', country: 'ALL' as const, city: 'كل المدن',
+    priceEGP: 100, priceSAR: 10, rating: '4.5', isSponsored: false,
+    description: 'وصف', emoji: '🧸',
+  };
+  const diapers = { ...base, id: 1, ageStage: '0-2' as const, needKeys: ['diapers'], variants: ['مقاس 3', 'مقاس 4'], sellerName: 'بائع توضيحي للمعاينة' };
+  const shoes = { ...base, id: 2, ageStage: '2-5' as const, needKeys: ['school-shoes'], variants: ['مقاس 26–28'] };
+  const unknown = { ...base, id: 3, variants: ['لون تيل'] };
+  const allAges = { ...base, id: 4, ageStage: 'all' as const, needKeys: ['not-a-real-need'] };
+  const items = [diapers, shoes, unknown, allAges];
+
+  it('age filter uses only the declared stage; unknown never matches a specific age', async () => {
+    const { filterStoreDiscoveryItems } = await import('./storeDiscovery');
+    const ids = (age: 'all' | '0-2' | '2-5' | '5-8') =>
+      filterStoreDiscoveryItems(items, { age, needGroup: 'all', size: 'all' }).map((item) => item.id);
+    assert.deepEqual(ids('all'), [1, 2, 3, 4]);
+    assert.deepEqual(ids('0-2'), [1, 4]);
+    assert.deepEqual(ids('2-5'), [2, 4]);
+    assert.deepEqual(ids('5-8'), [4]);
+  });
+
+  it('need filter counts only explicit needKeys mapped to a real group', async () => {
+    const { availableNeedGroups, filterStoreDiscoveryItems } = await import('./storeDiscovery');
+    assert.deepEqual(
+      filterStoreDiscoveryItems(items, { age: 'all', needGroup: 'diapering', size: 'all' }).map((item) => item.id),
+      [1],
+    );
+    const groups = availableNeedGroups(items);
+    assert.deepEqual(groups.map((group) => group.id).sort(), ['clothing', 'diapering']);
+    assert.ok(groups.every((group) => group.count === 1));
+  });
+
+  it('size filter and options come only from declared size variants', async () => {
+    const { availableSizeOptions, filterStoreDiscoveryItems } = await import('./storeDiscovery');
+    assert.deepEqual(
+      filterStoreDiscoveryItems(items, { age: 'all', needGroup: 'all', size: 'مقاس 3' }).map((item) => item.id),
+      [1],
+    );
+    assert.deepEqual(
+      availableSizeOptions(items).map((option) => option.size).sort(),
+      ['مقاس 26–28', 'مقاس 3', 'مقاس 4'],
+    );
+  });
+
+  it('seller label is illustrative in preview and absent when unnamed', async () => {
+    const { storeSellerLabel } = await import('./storeDiscovery');
+    assert.equal(storeSellerLabel(diapers, { isDemoCatalog: true, isEn: false }), 'بائع توضيحي للمعاينة');
+    assert.equal(
+      storeSellerLabel({ ...shoes, sellerName: 'متجر ما' }, { isDemoCatalog: true, isEn: false }),
+      'بائع توضيحي: متجر ما',
+    );
+    assert.equal(storeSellerLabel(shoes, { isDemoCatalog: true, isEn: false }), null);
+    assert.equal(
+      storeSellerLabel({ ...shoes, sellerName: 'متجر ما' }, { isDemoCatalog: false, isEn: false }),
+      'البائع: متجر ما',
+    );
+  });
+});

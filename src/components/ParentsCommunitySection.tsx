@@ -4,6 +4,15 @@ import { SectionToolsDrawer } from './SectionToolsDrawer';
 import { NekbaarAgentMoment, useNekbaarAgentProfile, useNekbaarDialogFocus } from './NekbaarAgentAvatar';
 import { safeHttpsUrl } from '../services/safeHttpsUrl';
 import {
+  COMMUNITY_CIRCLES,
+  circleMatchesPost,
+  cleanCommunityPreviewState,
+  communityAuthorKey,
+  detectUnsafeCommunityText,
+  unsafeCommunityTextMessage,
+  type CommunityPreviewState,
+} from '../domain/communityPreview';
+import {
   CollapsibleSectionCard,
   MasterPatternCard,
   PastelTone,
@@ -432,6 +441,16 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
   const [achievementCelebrated, setAchievementCelebrated] = useState<boolean>(false);
   const [visiblePostCount, setVisiblePostCount] = useState(20);
   const [visibleStoryCount, setVisibleStoryCount] = useState(12);
+  // حالة المعاينة التجريبية: حفظ/دوائر/كتم/حظر/إبلاغ/إشعارات/ملف آمن.
+  // بتتحفظ داخل مساحة الأسرة الحالية بس — مش مجتمعًا عامًا حيًا.
+  const [preview, setPreview] = useState<CommunityPreviewState>(() =>
+    cleanCommunityPreviewState(initialPersistedState?.preview));
+  const [feedView, setFeedView] = useState<'all' | 'saved' | 'circles'>('all');
+  const [activeCircleId, setActiveCircleId] = useState<string | null>(null);
+  const [communityPanel, setCommunityPanel] = useState<'notifications' | 'rules' | 'profile' | null>(null);
+  const [safetyPostId, setSafetyPostId] = useState<number | null>(null);
+  const [reportPostId, setReportPostId] = useState<number | null>(null);
+  const [profilePostId, setProfilePostId] = useState<number | null>(null);
 
   const defaultStoryReels = [
     {
@@ -519,8 +538,10 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
   const submitLockRef = useRef<Set<string>>(new Set());
   const postsRef = useRef(posts);
   const storiesRef = useRef(customParentStories);
+  const previewRef = useRef(preview);
   postsRef.current = posts;
   storiesRef.current = customParentStories;
+  previewRef.current = preview;
   // عزل الحساب/الأسرة: الحالة المحفوظة اللي جاية من بره لو اتبدلت لغير
   // اللي احنا بعتّناه بنفسنا، يبقى حساب/أسرة تانية — نصفّر كل المحلي
   // ونبدأ من حالتها هي، عشان منشورات أسرة ما تظهرش ولا تتحفظ على غيرها.
@@ -543,10 +564,15 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     const clean = cleanCommunityPosts(initialPersistedState?.posts);
     const nextPosts = clean.length ? clean : INITIAL_COMMUNITY_POSTS;
     const nextStories = cleanParentStories(initialPersistedState?.stories);
+    const nextPreview = cleanCommunityPreviewState(initialPersistedState?.preview);
     postsRef.current = nextPosts;
     storiesRef.current = nextStories;
+    previewRef.current = nextPreview;
     setPosts(nextPosts);
     setCustomParentStories(nextStories);
+    setPreview(nextPreview);
+    setFeedView('all'); setActiveCircleId(null); setCommunityPanel(null);
+    setSafetyPostId(null); setReportPostId(null); setProfilePostId(null);
     setLikedIds([]); setHelpfulIds([]); setExpandedPostId(null);
     setCommentDrafts({}); setComposerOpen(false);
     setNewPostTitle(''); setNewPostBody('');
@@ -569,17 +595,58 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     setLikedIds([]); setHelpfulIds([]); setReactedStoryIds([]);
     setExpandedPostId(null); setViewedStoryIds({});
     setTopicFilter('all'); setSearchQuery(''); setVisiblePostCount(20); setVisibleStoryCount(12);
+    setFeedView('all'); setActiveCircleId(null); setCommunityPanel(null);
+    setSafetyPostId(null); setReportPostId(null); setProfilePostId(null);
   }
-  const persistCommunity = (nextPosts: CommunityPost[], nextStories: typeof customParentStories) => {
+  const persistCommunity = (
+    nextPosts: CommunityPost[],
+    nextStories: typeof customParentStories,
+    nextPreview: CommunityPreviewState = previewRef.current,
+  ) => {
     const cappedPosts = cleanCommunityPosts(nextPosts);
     const cappedStories = cleanParentStories(nextStories);
+    const cappedPreview = cleanCommunityPreviewState(nextPreview);
     postsRef.current = cappedPosts;
     storiesRef.current = cappedStories;
-    const value = { ...(persistedRef.current || {}), posts: cappedPosts, stories: cappedStories };
+    previewRef.current = cappedPreview;
+    const value = {
+      ...(persistedRef.current || {}),
+      posts: cappedPosts, stories: cappedStories, preview: cappedPreview,
+    };
     lastPersistedRef.current = value;
     onPersistState?.(value);
-    return { cappedPosts, cappedStories };
+    return { cappedPosts, cappedStories, cappedPreview };
   };
+  // إشعار تجريبي من فعل الأسرة نفسها بس — مفيش إشعارات مخترعة من أهل تانيين.
+  const withNotification = (
+    state: CommunityPreviewState,
+    kind: CommunityPreviewState['notifications'][number]['kind'],
+    textAr: string,
+    textEn: string,
+  ): CommunityPreviewState => ({
+    ...state,
+    notifications: [
+      { id: `note-${Date.now()}-${state.notifications.length}`, kind, textAr, textEn, read: false },
+      ...state.notifications,
+    ].slice(0, 30),
+  });
+  const updatePreview = (next: CommunityPreviewState) => {
+    setPreview(persistCommunity(postsRef.current, storiesRef.current, next).cappedPreview);
+  };
+  // حارس السلامة: روابط/أرقام تواصل/بريد/موقع دقيق ما يتحفظوش أصلًا.
+  const passesSafety = (text: string) => {
+    const reasons = detectUnsafeCommunityText(text);
+    if (!reasons.length) return true;
+    onShowToast(unsafeCommunityTextMessage(reasons, isEn));
+    return false;
+  };
+  const safeAuthorAr = () => previewRef.current.profileVisibility === 'hidden'
+    ? 'ولي أمر (ملف آمن)'
+    : sanitizeUserText(parentName, 60) || 'ولي أمر';
+  const safeAuthorEn = () => previewRef.current.profileVisibility === 'hidden'
+    ? 'A parent (safe profile)'
+    : sanitizeUserText(parentName, 60) || 'Parent';
+  const safeCity = () => previewRef.current.showCity ? sanitizeUserText(city, 50) : '';
   const claimSubmit = (key: string) => {
     if (submitLockRef.current.has(key)) return false;
     submitLockRef.current.add(key);
@@ -596,18 +663,19 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       );
       return;
     }
+    if (!passesSafety(cleanText)) return;
     if (!claimSubmit('story')) return;
     const createdStory = {
       id: `story-user-${Date.now()}-${storiesRef.current.length}-${Math.random().toString(36).slice(2, 8)}`,
-      authorAr: sanitizeUserText(parentName, 60) || 'ولي أمر',
-      authorEn: sanitizeUserText(parentName, 60) || 'Parent',
+      authorAr: safeAuthorAr(),
+      authorEn: safeAuthorEn(),
       roleAr: '✨ لحظة من يومنا',
       roleEn: '✨ A moment from our day',
       emoji: newStoryEmoji,
       titleAr: cleanText,
       titleEn: cleanText,
-      summaryAr: `لحظة من يوم أسرة في ${sanitizeUserText(city, 40)}.`,
-      summaryEn: `Shared family moment from ${sanitizeUserText(city, 40)}.`,
+      summaryAr: safeCity() ? 'لحظة من يوم أسرة في ' + safeCity() + '.' : 'لحظة من يوم أسرتنا.',
+      summaryEn: safeCity() ? 'Shared family moment from ' + safeCity() + '.' : 'A moment from our family day.',
       // لحظة الأسرة من غير صورة جاهزة: ما نلبّسهاش صورة عيلة تانية.
       imageUrl: '',
     };
@@ -623,18 +691,26 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     );
   };
 
-  useEffect(() => { setVisiblePostCount(20); }, [topicFilter, searchQuery]);
+  useEffect(() => { setVisiblePostCount(20); }, [topicFilter, searchQuery, feedView, activeCircleId]);
   const filteredPosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const activeCircle = COMMUNITY_CIRCLES.find((circle) => circle.id === activeCircleId);
+    const joinedCircles = COMMUNITY_CIRCLES.filter((circle) => preview.joinedCircleIds.includes(circle.id));
     return posts.filter((p) => {
-      if (topicFilter !== 'all' && p.topicId !== topicFilter) {
-        return false;
+      const authorKey = communityAuthorKey(p.authorAr, p.authorEn);
+      // الكتم/الحظر محليان في المعاينة: بيخفوا الكاتب من خلاصتكم بس.
+      if (preview.blockedAuthorKeys.includes(authorKey) || preview.mutedAuthorKeys.includes(authorKey)) return false;
+      if (feedView === 'saved' && !preview.savedPostIds.includes(p.id)) return false;
+      if (feedView === 'circles') {
+        const circles = activeCircle ? [activeCircle] : joinedCircles;
+        if (!circles.some((circle) => circleMatchesPost(circle, p))) return false;
       }
+      if (topicFilter !== 'all' && p.topicId !== topicFilter) return false;
       if (!q) return true;
-      const haystack = `${p.titleAr} ${p.titleEn} ${p.bodyAr} ${p.bodyEn} ${p.authorAr}`.toLowerCase();
+      const haystack = `${p.titleAr} ${p.titleEn} ${p.bodyAr} ${p.bodyEn} ${p.authorAr} ${p.authorEn} ${p.topicLabelAr} ${p.topicLabelEn} ${p.childAgeLabelAr} ${p.childAgeLabelEn}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [posts, topicFilter, searchQuery]);
+  }, [posts, topicFilter, searchQuery, feedView, activeCircleId, preview]);
 
   const handlePublishPost = (e: React.FormEvent) => {
     e.preventDefault();
@@ -644,6 +720,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
       onShowToast(isEn ? 'Please write a title and a few details' : 'اكتبوا عنوان وشوية تفاصيل');
       return;
     }
+    if (!passesSafety(`${safeTitle} ${safeBody}`)) return;
     if (!claimSubmit('post')) return;
 
     const topicLabels: Record<CommunityPost['topicId'], { ar: string; en: string }> = {
@@ -656,10 +733,10 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
 
     const created: CommunityPost = {
       id: Math.max(Date.now(), ...postsRef.current.map((post) => post.id + 1)),
-      authorAr: sanitizeUserText(parentName, 60) || 'ولي أمر',
-      authorEn: sanitizeUserText(parentName, 60) || 'Parent',
-      authorCityAr: sanitizeUserText(city, 50),
-      authorCityEn: sanitizeUserText(city, 50),
+      authorAr: safeAuthorAr(),
+      authorEn: safeAuthorEn(),
+      authorCityAr: safeCity(),
+      authorCityEn: safeCity(),
       childAgeLabelAr: sanitizeUserText(newPostAge, 40),
       childAgeLabelEn: sanitizeUserText(newPostAge, 40),
       topicId: newPostTopic,
@@ -677,7 +754,12 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
     };
 
     const nextPosts = [created, ...postsRef.current];
-    setPosts(persistCommunity(nextPosts, storiesRef.current).cappedPosts);
+    const savedPost = persistCommunity(nextPosts, storiesRef.current,
+      withNotification(previewRef.current, 'post',
+        'اتحفظت مشاركتكم في معاينة المجتمع داخل مساحة أسرتكم.',
+        'Your post was saved in the community preview inside your family space.'));
+    setPosts(savedPost.cappedPosts);
+    setPreview(savedPost.cappedPreview);
     setNewPostTitle('');
     setNewPostBody('');
     setComposerOpen(false);
@@ -689,7 +771,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
 
   const handleAddComment = (postId: number) => {
     const text = sanitizeUserText(commentDrafts[postId] || '', 400);
-    if (!text || !claimSubmit(`comment:${postId}`)) return;
+    if (!text || !passesSafety(text) || !claimSubmit(`comment:${postId}`)) return;
     const nextPosts = postsRef.current.map((p) =>
       p.id === postId
         ? {
@@ -698,8 +780,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
               ...p.comments.slice(-49),
               {
                 id: Math.max(Date.now(), ...p.comments.map((comment) => comment.id + 1)),
-                authorAr: sanitizeUserText(parentName, 60),
-                authorEn: sanitizeUserText(parentName, 60),
+                authorAr: safeAuthorAr(),
+                authorEn: safeAuthorEn(),
                 roleBadgeAr: 'ولي أمر',
                 roleBadgeEn: 'Parent',
                 textAr: text,
@@ -710,18 +792,192 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
           }
         : p
     );
-    setPosts(persistCommunity(nextPosts, storiesRef.current).cappedPosts);
+    const savedComment = persistCommunity(nextPosts, storiesRef.current,
+      withNotification(previewRef.current, 'comment',
+        'اتحفظ ردكم في معاينة المجتمع داخل مساحة أسرتكم.',
+        'Your reply was saved in the community preview inside your family space.'));
+    setPosts(savedComment.cappedPosts);
+    setPreview(savedComment.cappedPreview);
     setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
     onShowToast(onPersistState
       ? (isEn ? 'Your reply was saved here.' : 'اتحفظ ردكم هنا.')
       : (isEn ? 'Your reply is shown here for now — it is not saved after leaving this screen.' : 'ردكم ظاهر هنا دلوقتي، ومش محفوظ بعد ما تسيبوا الشاشة.'));
   };
 
+  const toggleSavedPost = (postId: number) => {
+    const saved = previewRef.current.savedPostIds.includes(postId);
+    updatePreview({
+      ...previewRef.current,
+      savedPostIds: saved
+        ? previewRef.current.savedPostIds.filter((id) => id !== postId)
+        : [postId, ...previewRef.current.savedPostIds],
+    });
+    onShowToast(saved
+      ? (isEn ? 'Removed from your saved posts (preview).' : 'اتشالت من المحفوظة عندكم (معاينة).')
+      : (isEn ? 'Saved to your list (preview).' : 'اتحفظت في قائمتكم (معاينة).'));
+  };
+  const toggleCircle = (circleId: string, titleAr: string, titleEn: string) => {
+    const joined = previewRef.current.joinedCircleIds.includes(circleId);
+    const next = {
+      ...previewRef.current,
+      joinedCircleIds: joined
+        ? previewRef.current.joinedCircleIds.filter((id) => id !== circleId)
+        : [...previewRef.current.joinedCircleIds, circleId],
+    };
+    updatePreview(joined ? next : withNotification(next, 'circle',
+      `انضممتم لدائرة «${titleAr}» في المعاينة.`, `You joined the “${titleEn}” circle in the preview.`));
+    if (joined && activeCircleId === circleId) setActiveCircleId(null);
+    onShowToast(joined
+      ? (isEn ? 'You left this preview circle.' : 'خرجتم من دائرة المعاينة دي.')
+      : (isEn ? 'Joined — preview circle, no live members yet.' : 'انضممتم — دائرة معاينة، لسه مفيش أعضاء حقيقيين.'));
+  };
+  const muteOrBlockAuthor = (post: CommunityPost, mode: 'mute' | 'block') => {
+    const key = communityAuthorKey(post.authorAr, post.authorEn);
+    updatePreview(mode === 'mute'
+      ? { ...previewRef.current, mutedAuthorKeys: [...new Set([...previewRef.current.mutedAuthorKeys, key])] }
+      : { ...previewRef.current, blockedAuthorKeys: [...new Set([...previewRef.current.blockedAuthorKeys, key])] });
+    setSafetyPostId(null); setProfilePostId(null);
+    onShowToast(mode === 'mute'
+      ? (isEn ? 'Muted here — their posts are hidden from your preview feed.' : 'اتكتم هنا — مشاركاته هتتخفى من خلاصة المعاينة عندكم.')
+      : (isEn ? 'Blocked here — their posts are hidden from your preview feed.' : 'اتحظر هنا — مشاركاته هتتخفى من خلاصة المعاينة عندكم.'));
+  };
+  const reportPost = (post: CommunityPost, reason: CommunityPreviewState['reports'][number]['reason']) => {
+    const next = {
+      ...previewRef.current,
+      reports: [{ id: `report-${Date.now()}-${post.id}`, postId: post.id, reason }, ...previewRef.current.reports].slice(0, 50),
+    };
+    updatePreview(withNotification(next, 'report',
+      'اتسجل بلاغكم في المعاينة. الإشراف الفعلي لسه مش مربوط.',
+      'Your report was recorded in the preview. Live moderation is not connected yet.'));
+    setReportPostId(null); setSafetyPostId(null);
+    onShowToast(isEn
+      ? 'Report recorded in this preview — live moderation is not connected yet. You can also mute or block here.'
+      : 'اتسجل البلاغ في المعاينة دي — الإشراف الفعلي لسه مش مربوط. تقدروا كمان تكتموا أو تحظروا هنا.');
+  };
+  const unreadNotifications = preview.notifications.filter((note) => !note.read).length;
+  const profilePost = posts.find((post) => post.id === profilePostId) || null;
+  const profileDialogRef = useNekbaarDialogFocus<HTMLDivElement>({
+    open: Boolean(profilePost),
+    onEscape: () => setProfilePostId(null),
+  });
+
   return (
     <section className={`space-y-3.5 ${motionEnabled ? '' : 'nk-section-still'}`} aria-label={isEn ? 'Parents Community' : 'مجتمع الوالدين'}>
       {!motionEnabled && (
         <style>{`.nk-section-still, .nk-section-still * { animation: none !important; transition: none !important; }`}</style>
       )}
+      {/* وسم صريح: معاينة تجريبية للأهل فقط، مش مجتمع حي */}
+      <div data-testid="community-preview-banner" className="rounded-3xl border border-teal-600/30 bg-gradient-to-br from-teal-50 to-white p-4 sm:p-5 space-y-3 dark:border-[#1E3646] dark:from-[#10222b] dark:to-[#101D26]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+              🧪 {isEn ? 'Parents community — experimental preview' : 'مجتمع الأهل — معاينة تجريبية'}
+            </h2>
+            <p className="mt-1 text-[12px] font-semibold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
+              {isEn
+                ? 'Parents only. This is not a live public community yet: examples are for preview, and your posts, saves and safety choices stay inside your family space until a real community is connected with a privacy policy and real moderation. No private contact with children, ever.'
+                : 'للأهل فقط. ده لسه مش مجتمعًا عامًا حيًا: الأمثلة للمعاينة، ومشاركاتكم وحفظكم واختيارات الأمان بتفضل داخل مساحة أسرتكم لحد ما يتربط مجتمع حقيقي بسياسة خصوصية وإشراف فعلي. ومفيش تواصل خاص مع أطفال أبدًا.'}
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-[#FF8C61] px-3 py-1 text-[11px] font-black text-slate-950">
+            {isEn ? 'Preview · not live' : 'تجريبي · مش حي'}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {([
+            { id: 'notifications' as const, label: isEn ? `🔔 My notifications (${unreadNotifications})` : `🔔 إشعاراتي (${unreadNotifications})` },
+            { id: 'rules' as const, label: isEn ? '🛡️ Rules & privacy' : '🛡️ القواعد والخصوصية' },
+            { id: 'profile' as const, label: isEn ? '👤 My safe profile' : '👤 ملفي الآمن' },
+          ]).map((tab) => (
+            <button key={tab.id} type="button" aria-pressed={communityPanel === tab.id}
+              onClick={() => setCommunityPanel((prev) => prev === tab.id ? null : tab.id)}
+              className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${communityPanel === tab.id ? 'border-[#0d9488] bg-[#0d9488] text-white' : 'border-[var(--color-border)] bg-white/80 text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC]'}`}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {communityPanel === 'notifications' && (
+          <div data-testid="community-notifications" className="space-y-2 rounded-2xl border border-[var(--color-border)] bg-white/80 p-3 dark:border-[#1E3646] dark:bg-[#142430]">
+            <p className="text-[11px] font-bold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
+              {isEn ? 'Preview notifications come only from your own actions here — no other parent can reach you yet.' : 'إشعارات المعاينة بتيجي من أفعالكم هنا بس — لسه مفيش أهل تانيين يقدروا يوصلوا لكم.'}
+            </p>
+            {preview.notifications.length === 0 ? (
+              <p className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">{isEn ? 'No notifications yet.' : 'لسه مفيش إشعارات.'}</p>
+            ) : preview.notifications.map((note) => (
+              <p key={note.id} className={`rounded-xl px-3 py-2 text-xs font-bold leading-relaxed ${note.read ? 'bg-[var(--color-control-muted)] text-[var(--color-muted)] dark:bg-[#101D26] dark:text-[#94A3B8]' : 'bg-teal-50 text-teal-900 dark:bg-[#10222b] dark:text-[#99f6e4]'}`}>
+                {isEn ? note.textEn : note.textAr}
+              </p>
+            ))}
+            {unreadNotifications > 0 && (
+              <button type="button" onClick={() => updatePreview({ ...previewRef.current, notifications: previewRef.current.notifications.map((note) => ({ ...note, read: true })) })}
+                className="min-h-11 rounded-xl bg-[#0d9488] px-4 py-2 text-xs font-extrabold text-white cursor-pointer">
+                {isEn ? 'Mark all as read' : 'علّموا الكل كمقروء'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {communityPanel === 'rules' && (
+          <div data-testid="community-rules" className="space-y-2 rounded-2xl border border-[var(--color-border)] bg-white/80 p-3 dark:border-[#1E3646] dark:bg-[#142430]">
+            <ul className="list-disc space-y-1.5 ps-5 text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
+              <li>{isEn ? 'Parents only — no private messages to or from children.' : 'للأهل فقط — مفيش رسائل خاصة من أو إلى أطفال.'}</li>
+              <li>{isEn ? 'Never share a child’s photo, full name, school, health details or exact routine.' : 'بلاش صور طفل أو اسمه الكامل أو مدرسته أو تفاصيل صحية أو روتينه بالظبط.'}</li>
+              <li>{isEn ? 'No precise location, external links, phone numbers or email addresses — the preview blocks them before saving.' : 'مفيش موقع دقيق ولا روابط خارجية ولا أرقام تواصل ولا بريد — المعاينة بتمنعهم قبل الحفظ.'}</li>
+              <li>{isEn ? 'Be kind, no comparison or shaming. Report, mute or block anything uncomfortable.' : 'كلام لطيف من غير مقارنة أو إحراج. بلّغوا واكتموا واحظروا أي حاجة تضايقكم.'}</li>
+              <li>{isEn ? 'Report/mute/block currently work inside this preview only; live moderation is not connected yet.' : 'الإبلاغ والكتم والحظر شغالين داخل المعاينة دي بس دلوقتي؛ الإشراف الفعلي لسه مش مربوط.'}</li>
+            </ul>
+            {(preview.mutedAuthorKeys.length > 0 || preview.blockedAuthorKeys.length > 0 || preview.reports.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[11px] font-extrabold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                  {isEn
+                    ? `Here: ${preview.mutedAuthorKeys.length} muted · ${preview.blockedAuthorKeys.length} blocked · ${preview.reports.length} reports`
+                    : `هنا: ${preview.mutedAuthorKeys.length} مكتوم · ${preview.blockedAuthorKeys.length} محظور · ${preview.reports.length} بلاغ`}
+                </span>
+                {(preview.mutedAuthorKeys.length > 0 || preview.blockedAuthorKeys.length > 0) && (
+                  <button type="button" onClick={() => updatePreview({ ...previewRef.current, mutedAuthorKeys: [], blockedAuthorKeys: [] })}
+                    className="min-h-11 rounded-xl border border-[var(--color-border)] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] dark:border-[#1E3646] dark:text-[#F8FAFC] cursor-pointer">
+                    {isEn ? 'Undo all mute/block here' : 'إلغاء كل الكتم/الحظر هنا'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {communityPanel === 'profile' && (
+          <div data-testid="community-safe-profile" className="space-y-3 rounded-2xl border border-[var(--color-border)] bg-white/80 p-3 dark:border-[#1E3646] dark:bg-[#142430]">
+            <p className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
+              {isEn
+                ? 'Your safe profile shows a parent name (or hides it), your child’s age stage only — never a child’s name, photo or location. Choices apply to new posts and moments.'
+                : 'ملفكم الآمن بيظهر اسم ولي الأمر (أو يخفيه) ومرحلة عمر الطفل بس — أبدًا اسم الطفل أو صورته أو موقعه. الاختيارات بتتطبق على المنشورات واللحظات الجديدة.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" aria-pressed={preview.profileVisibility === 'age-only'}
+                onClick={() => updatePreview({ ...previewRef.current, profileVisibility: 'age-only' })}
+                className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer ${preview.profileVisibility === 'age-only' ? 'border-[#0d9488] bg-[#0d9488] text-white' : 'border-[var(--color-border)] text-[var(--color-text)] dark:border-[#1E3646] dark:text-[#F8FAFC]'}`}>
+                {isEn ? 'Show my parent name' : 'إظهار اسم ولي الأمر'}
+              </button>
+              <button type="button" aria-pressed={preview.profileVisibility === 'hidden'}
+                onClick={() => updatePreview({ ...previewRef.current, profileVisibility: 'hidden' })}
+                className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer ${preview.profileVisibility === 'hidden' ? 'border-[#FF8C61] bg-[#FF8C61] text-slate-950' : 'border-[var(--color-border)] text-[var(--color-text)] dark:border-[#1E3646] dark:text-[#F8FAFC]'}`}>
+                {isEn ? 'Hide my name' : 'إخفاء اسمي'}
+              </button>
+              <button type="button" aria-pressed={preview.showCity}
+                onClick={() => updatePreview({ ...previewRef.current, showCity: !previewRef.current.showCity })}
+                className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer ${preview.showCity ? 'border-[#0d9488] bg-[#0d9488] text-white' : 'border-[var(--color-border)] text-[var(--color-text)] dark:border-[#1E3646] dark:text-[#F8FAFC]'}`}>
+                {isEn ? `General city: ${preview.showCity ? 'shown' : 'hidden'}` : `المدينة العامة: ${preview.showCity ? 'ظاهرة' : 'مخفية'}`}
+              </button>
+            </div>
+            <p className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
+              {isEn ? 'Preview: ' : 'هيظهر كده: '}
+              <span className="text-[var(--color-text)] dark:text-[#F8FAFC]">{preview.profileVisibility === 'hidden' ? (isEn ? 'A parent (safe profile)' : 'ولي أمر (ملف آمن)') : (sanitizeUserText(parentName, 60) || (isEn ? 'Parent' : 'ولي أمر'))}</span>
+              {preview.showCity && city ? ` · 📍 ${sanitizeUserText(city, 50)}` : ''}
+            </p>
+          </div>
+        )}
+      </div>
+
       {/* =====================================================================
           INSTAGRAM / FACEBOOK STYLE INTERACTIVE STORIES CAROUSEL ("حالات الآباء")
           ===================================================================== */}
@@ -795,6 +1051,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                       alt=""
                       aria-hidden="true"
                       loading="lazy"
+                      referrerPolicy="no-referrer"
                       className="w-full h-full rounded-full object-cover border-2 border-white dark:border-[#101D26]"
                     />
                   ) : (
@@ -997,6 +1254,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   src={activeModalStory.imageUrl}
                   alt=""
                   aria-hidden="true"
+                  referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none"
                 />
               )}
@@ -1113,6 +1371,65 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
           </div>
         </div>
       )}
+
+      {/* دوائر أهل حسب العمر والاهتمام + اكتشاف — معاينة، مش مجموعات حية */}
+      <div data-testid="community-circles" className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-3 dark:border-[#1E3646] dark:bg-[#101D26]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs sm:text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+              🫂 {isEn ? 'Parent circles & discovery' : 'دوائر الأهل والاكتشاف'}
+            </h3>
+            <p className="mt-0.5 text-[11px] font-semibold text-[var(--color-muted)] dark:text-[#94A3B8]">
+              {isEn ? 'Preview circles by age and interest — joining filters your feed here; no live members yet.' : 'دوائر معاينة حسب العمر والاهتمام — الانضمام بيصفّي خلاصتكم هنا؛ لسه مفيش أعضاء حقيقيين.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={isEn ? 'Feed view' : 'عرض الخلاصة'}>
+            {([
+              { id: 'all' as const, label: isEn ? 'All posts' : 'كل المشاركات' },
+              { id: 'saved' as const, label: isEn ? `🔖 Saved (${preview.savedPostIds.length})` : `🔖 المحفوظة (${preview.savedPostIds.length})` },
+              { id: 'circles' as const, label: isEn ? `🫂 My circles (${preview.joinedCircleIds.length})` : `🫂 دوائري (${preview.joinedCircleIds.length})` },
+            ]).map((view) => (
+              <button key={view.id} type="button" aria-pressed={feedView === view.id}
+                onClick={() => { setFeedView(view.id); if (view.id !== 'circles') setActiveCircleId(null); }}
+                className={`min-h-11 rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] ${feedView === view.id ? 'border-[#0d9488] bg-[#0d9488] text-white' : 'border-[var(--color-border)] text-[var(--color-text)] dark:border-[#1E3646] dark:text-[#F8FAFC]'}`}>
+                {view.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {COMMUNITY_CIRCLES.map((circle) => {
+            const joined = preview.joinedCircleIds.includes(circle.id);
+            const matchCount = posts.filter((post) => circleMatchesPost(circle, post)).length;
+            return (
+              <div key={circle.id} className={`rounded-2xl border p-3 space-y-2 ${activeCircleId === circle.id ? 'border-[#0d9488] bg-teal-50 dark:bg-[#10222b]' : 'border-[var(--color-border)] bg-[var(--color-control-muted)] dark:border-[#1E3646] dark:bg-[#142430]'}`}>
+                <p className="text-xs font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+                  {circle.icon} {isEn ? circle.titleEn : circle.titleAr}
+                  <span className="ms-1.5 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold text-teal-800 dark:bg-[#101D26] dark:text-[#99f6e4]">{isEn ? circle.ageBandEn : circle.ageBandAr}</span>
+                </p>
+                <p className="text-[11px] font-semibold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">{isEn ? circle.descEn : circle.descAr}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" aria-pressed={joined}
+                    onClick={() => toggleCircle(circle.id, circle.titleAr, circle.titleEn)}
+                    className={`min-h-11 rounded-xl px-3 py-2 text-[11px] font-extrabold cursor-pointer ${joined ? 'bg-[#FF8C61] text-slate-950' : 'bg-[#0d9488] text-white'}`}>
+                    {joined ? (isEn ? 'Leave circle' : 'مغادرة الدائرة') : (isEn ? 'Join circle' : 'انضمام للدائرة')}
+                  </button>
+                  <button type="button" aria-pressed={activeCircleId === circle.id}
+                    onClick={() => { setActiveCircleId(activeCircleId === circle.id ? null : circle.id); setFeedView('circles'); }}
+                    className="min-h-11 rounded-xl border border-[var(--color-border)] bg-white/80 px-3 py-2 text-[11px] font-extrabold text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#101D26] dark:text-[#F8FAFC] cursor-pointer">
+                    {isEn ? `View posts (${matchCount})` : `شوفوا المشاركات (${matchCount})`}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {feedView === 'circles' && !activeCircleId && preview.joinedCircleIds.length === 0 && (
+          <p role="status" className="text-xs font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
+            {isEn ? 'Join a circle above, or tap “View posts” on any circle to explore it.' : 'انضموا لدائرة فوق، أو دوسوا «شوفوا المشاركات» على أي دائرة لاكتشافها.'}
+          </p>
+        )}
+      </div>
 
       <SectionToolsDrawer
         language={language}
@@ -1284,7 +1601,13 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   : '🔒 بموافقة ولي الأمر بس: المشاركة هتظهر على الشاشة دي بس لما تدوسوا — مفيش نشر ولا إرسال لحد. بلاش أسماء كاملة أو اسم مدرسة أو عنوان.')}
             </p>
 
-            <div className="flex justify-end gap-2">
+            <p className="text-[11px] font-bold leading-relaxed text-[var(--color-muted)] dark:text-[#94A3B8]">
+              {isEn
+                ? '🛡️ Parents only: external links, contact numbers, email and precise locations are blocked before saving. Never share a child’s photo, full name or school.'
+                : '🛡️ للأهل فقط: الروابط الخارجية وأرقام التواصل والبريد والموقع الدقيق بيتمنعوا قبل الحفظ. وبلاش صورة طفل أو اسمه الكامل أو مدرسته.'}
+            </p>
+
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setComposerOpen(false)}
@@ -1311,7 +1634,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
             </p>
             <button
               type="button"
-              onClick={() => { setSearchQuery(''); setTopicFilter('all'); }}
+              onClick={() => { setSearchQuery(''); setTopicFilter('all'); setFeedView('all'); setActiveCircleId(null); }}
               className="min-h-11 px-4 py-2 rounded-xl bg-[#0d9488] text-white text-xs font-extrabold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e]"
             >
               {isEn ? 'Show all posts' : 'شوفوا كل المشاركات'}
@@ -1332,6 +1655,8 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
           onAction={() => {
             setSearchQuery('');
             setTopicFilter('all');
+            setFeedView('all');
+            setActiveCircleId(null);
           }}
         />
         )
@@ -1359,6 +1684,9 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
             : isEn
               ? post.authorEn
               : post.authorAr;
+          const isSaved = preview.savedPostIds.includes(post.id);
+          const isOwnPost = !isSamplePost
+            && (post.authorAr === safeAuthorAr() || post.authorAr === (sanitizeUserText(parentName, 60) || 'ولي أمر'));
 
           return (
             <MasterPatternCard
@@ -1382,21 +1710,64 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   </span>
                 ) : (
                   <span>
-                    📍 {isEn ? post.authorCityEn : post.authorCityAr} · 👶{' '}
-                    {isEn ? post.childAgeLabelEn : post.childAgeLabelAr} ·{' '}
+                    {(isEn ? post.authorCityEn : post.authorCityAr)
+                      ? <>📍 {isEn ? post.authorCityEn : post.authorCityAr} · </>
+                      : null}
+                    👶 {isEn ? post.childAgeLabelEn : post.childAgeLabelAr} ·{' '}
                     {isEn ? post.timeAgoEn : post.timeAgoAr}
                   </span>
                 )
               }
               metaRightAction={
-                <span className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#A5F3FC]">
+                <button type="button" onClick={() => setProfilePostId(post.id)}
+                  aria-label={isEn ? `Safe profile of ${displayAuthor}` : `الملف الآمن لـ ${displayAuthor}`}
+                  className="min-h-11 min-w-0 max-w-full break-words text-start rounded-xl px-2 py-1 text-[11px] font-extrabold text-[var(--color-text)] underline decoration-teal-500 decoration-2 underline-offset-4 dark:text-[#A5F3FC] cursor-pointer">
                   {displayAuthor}
-                </span>
+                </button>
               }
               bodyContent={
-                <p className="text-xs sm:text-sm text-[var(--color-muted)] dark:text-[#94A3B8] font-semibold leading-relaxed break-words">
-                  {isEn ? post.bodyEn : post.bodyAr}
-                </p>
+                <div className="space-y-2">
+                  <p className="text-xs sm:text-sm text-[var(--color-muted)] dark:text-[#94A3B8] font-semibold leading-relaxed break-words">
+                    {isEn ? post.bodyEn : post.bodyAr}
+                  </p>
+                  {safetyPostId === post.id && !isOwnPost && (
+                    <div data-testid={`community-safety-${post.id}`} className="space-y-2 rounded-2xl border border-[#FF8C61]/50 bg-orange-50 p-3 dark:bg-[#29251D]">
+                      <p className="text-[11px] font-extrabold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
+                        {isEn ? 'Safety tools work inside this preview only — live moderation is not connected yet.' : 'أدوات الأمان شغالة داخل المعاينة دي بس — الإشراف الفعلي لسه مش مربوط.'}
+                      </p>
+                      {reportPostId === post.id ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {([
+                            { id: 'privacy' as const, ar: 'بيانات خاصة/طفل', en: 'Private/child data' },
+                            { id: 'unsafe' as const, ar: 'محتوى غير آمن', en: 'Unsafe content' },
+                            { id: 'spam' as const, ar: 'إزعاج/إعلان', en: 'Spam/ads' },
+                            { id: 'other' as const, ar: 'سبب تاني', en: 'Other' },
+                          ]).map((reason) => (
+                            <button key={reason.id} type="button" onClick={() => reportPost(post, reason.id)}
+                              className="min-h-11 rounded-xl bg-[#FF8C61] px-3 py-2 text-[11px] font-extrabold text-slate-950 cursor-pointer">
+                              🚩 {isEn ? reason.en : reason.ar}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          <button type="button" onClick={() => setReportPostId(post.id)}
+                            className="min-h-11 rounded-xl bg-[#FF8C61] px-3 py-2 text-[11px] font-extrabold text-slate-950 cursor-pointer">
+                            🚩 {isEn ? 'Report' : 'إبلاغ'}
+                          </button>
+                          <button type="button" onClick={() => muteOrBlockAuthor(post, 'mute')}
+                            className="min-h-11 rounded-xl border border-[var(--color-border)] bg-white/80 px-3 py-2 text-[11px] font-extrabold text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC] cursor-pointer">
+                            🔇 {isEn ? 'Mute author here' : 'كتم الكاتب هنا'}
+                          </button>
+                          <button type="button" onClick={() => muteOrBlockAuthor(post, 'block')}
+                            className="min-h-11 rounded-xl border border-red-300 bg-white/80 px-3 py-2 text-[11px] font-extrabold text-red-800 dark:border-red-900 dark:bg-[#142430] dark:text-red-200 cursor-pointer">
+                            ⛔ {isEn ? 'Block author here' : 'حظر الكاتب هنا'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               }
               footerLeft={
                 <div className="flex flex-wrap items-center gap-2">
@@ -1441,6 +1812,18 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                       {post.helpfulCount + (isHelpful ? 1 : 0)}
                     </span>
                   </button>
+
+                  <button type="button" aria-pressed={isSaved} onClick={() => toggleSavedPost(post.id)}
+                    className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer ${isSaved ? 'border-[#0d9488] bg-[#0d9488] text-white' : 'border-[var(--color-border)] bg-[var(--color-control-bg)] text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC]'}`}>
+                    🔖 {isSaved ? (isEn ? 'Saved' : 'محفوظة') : (isEn ? 'Save' : 'حفظ')}
+                  </button>
+                  {!isOwnPost && (
+                    <button type="button" aria-expanded={safetyPostId === post.id}
+                      onClick={() => { setSafetyPostId(safetyPostId === post.id ? null : post.id); setReportPostId(null); }}
+                      className="min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-control-bg)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#142430] dark:text-[#F8FAFC] cursor-pointer">
+                      🛡️ {isEn ? 'Safety' : 'أمان'}
+                    </button>
+                  )}
                 </div>
               }
               footerRight={
@@ -1460,11 +1843,11 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                   {post.comments.slice(-50).map((c) => (
                     <div
                       key={c.id}
-                      className="rounded-2xl p-3 text-xs space-y-1.5 bg-[var(--color-control-bg)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646]"
+                      className="min-w-0 max-w-full rounded-2xl p-3 text-xs space-y-1.5 bg-[var(--color-control-bg)] dark:bg-[#142430] border border-[var(--color-border)] dark:border-[#1E3646]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
+                          <span className="min-w-0 max-w-full break-words font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
                             {isSamplePost
                               ? isEn
                                 ? 'Community contributor'
@@ -1490,7 +1873,7 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
                           </span>
                         )}
                       </div>
-                      <p className="text-[var(--color-text)] dark:text-[#F8FAFC] leading-relaxed font-semibold">
+                      <p className="min-w-0 max-w-full break-words text-[var(--color-text)] dark:text-[#F8FAFC] leading-relaxed font-semibold">
                         {isEn ? c.textEn : c.textAr}
                       </p>
                     </div>
@@ -1537,6 +1920,66 @@ export const ParentsCommunitySection: React.FC<ParentsCommunitySectionProps> = (
         <button type="button" onClick={(event) => { focusAfterShowMore(event, filteredPosts.length - visiblePostCount, 20); setVisiblePostCount((count) => count + 20); }} className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-extrabold text-[var(--color-text)] dark:border-[#1E3646] dark:bg-[#142430] cursor-pointer">
           {isEn ? `Show more posts (${filteredPosts.length - visiblePostCount} left)` : `شوفوا مشاركات أكتر (${filteredPosts.length - visiblePostCount} باقي)`}
         </button>
+      )}
+      {/* ملف أهل آمن: مرحلة عمر واهتمامات بس — لا رسائل خاصة ولا بيانات طفل */}
+      {profilePost && (
+        <div ref={profileDialogRef} tabIndex={-1} role="dialog" aria-modal="true"
+          aria-label={isEn ? 'Safe parent profile' : 'ملف أهل آمن'}
+          data-testid="community-safe-profile-modal"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
+          onClick={() => setProfilePostId(null)}>
+          <div onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-3 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 shadow-2xl dark:border-[#1E3646] dark:bg-[#101D26]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-[#FF8C61] to-[#0d9488] text-lg font-black text-white">
+                  {(profilePost.id >= 501 && profilePost.id <= 506 ? (isEn ? 'P' : 'و') : (isEn ? profilePost.authorEn : profilePost.authorAr).slice(0, 1))}
+                </span>
+                <div>
+                  <h3 className="text-sm font-black text-[var(--color-text)] dark:text-[#F8FAFC]">
+                    {profilePost.id >= 501 && profilePost.id <= 506
+                      ? (isEn ? 'A parent (preview example)' : 'ولي أمر (مثال للمعاينة)')
+                      : (isEn ? profilePost.authorEn : profilePost.authorAr)}
+                  </h3>
+                  <p className="text-[11px] font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                    👶 {isEn ? profilePost.childAgeLabelEn : profilePost.childAgeLabelAr}
+                    {profilePost.id < 501 || profilePost.id > 506
+                      ? ((isEn ? profilePost.authorCityEn : profilePost.authorCityAr)
+                        ? ` · 📍 ${isEn ? profilePost.authorCityEn : profilePost.authorCityAr}` : '')
+                      : ` · 💛 ${isEn ? 'Preview example' : 'مثال للمعاينة'}`}
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setProfilePostId(null)} aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="min-h-11 min-w-11 rounded-xl bg-[var(--color-control-muted)] text-sm font-black text-[var(--color-text)] dark:bg-[#142430] dark:text-[#F8FAFC] cursor-pointer">×</button>
+            </div>
+            <p className="rounded-2xl bg-teal-50 px-3 py-2.5 text-[11px] font-bold leading-relaxed text-teal-900 dark:bg-[#10222b] dark:text-[#99f6e4]">
+              {isEn
+                ? 'Safe profile: age stage and interests only. No child name, photo or location, and no private messaging in this preview.'
+                : 'ملف آمن: مرحلة العمر والاهتمامات بس. مفيش اسم طفل ولا صورته ولا موقعه، ومفيش رسائل خاصة في المعاينة دي.'}
+            </p>
+            <p className="text-xs font-semibold leading-relaxed text-[var(--color-text)] dark:text-[#F8FAFC]">
+              {isEn ? 'Interested in: ' : 'مهتم بـ: '}
+              {[...new Set(posts.filter((post) => communityAuthorKey(post.authorAr, post.authorEn) === communityAuthorKey(profilePost.authorAr, profilePost.authorEn)).map((post) => isEn ? post.topicLabelEn : post.topicLabelAr))].join(isEn ? ', ' : '، ')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => { setSearchQuery(isEn ? profilePost.topicLabelEn : profilePost.topicLabelAr); setProfilePostId(null); }}
+                className="min-h-11 rounded-xl bg-[#0d9488] px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer">
+                {isEn ? 'Explore this topic' : 'اكتشفوا الموضوع ده'}
+              </button>
+              {profilePost.authorAr !== safeAuthorAr() && (<>
+              <button type="button" onClick={() => muteOrBlockAuthor(profilePost, 'mute')}
+                className="min-h-11 rounded-xl border border-[var(--color-border)] px-3.5 py-2 text-xs font-extrabold text-[var(--color-text)] dark:border-[#1E3646] dark:text-[#F8FAFC] cursor-pointer">
+                🔇 {isEn ? 'Mute here' : 'كتم هنا'}
+              </button>
+              <button type="button" onClick={() => muteOrBlockAuthor(profilePost, 'block')}
+                className="min-h-11 rounded-xl border border-red-300 px-3.5 py-2 text-xs font-extrabold text-red-800 dark:border-red-900 dark:text-red-200 cursor-pointer">
+                ⛔ {isEn ? 'Block here' : 'حظر هنا'}
+              </button>
+              </>)}
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

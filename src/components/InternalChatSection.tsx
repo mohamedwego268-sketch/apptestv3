@@ -34,8 +34,8 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     category: 'nursery',
     participantNameAr: 'أ. ريم — مشرفة حضانة (نموذج معاينة)',
     participantNameEn: 'Ms. Reem — Nursery supervisor (preview example)',
-    roleTitleAr: 'مشرفة فصل الحضانة والخيال (صلاحية مقتصرة على: ليلى)',
-    roleTitleEn: 'Nursery Supervisor (Scoped Access: Laila only)',
+    roleTitleAr: 'مشرفة فصل الحضانة والخيال (نموذج معاينة)',
+    roleTitleEn: 'Nursery Supervisor (preview example)',
     scopedChildAr: 'ليلى (٤ سنوات)',
     scopedChildEn: 'Laila (4 yrs)',
     onlineStatusAr: 'نموذج محادثة · مش متصلة دلوقتي',
@@ -65,8 +65,8 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
         sender: 'other',
         senderNameAr: 'أ. ريم',
         senderNameEn: 'Ms. Reem',
-        textAr: 'أيوه، حكت لهم قصة الفراشة الملونة، وجاهزة لميعاد الانصراف الساعة 2:30.',
-        textEn: 'Yes, she told them the colorful butterfly story and is ready for 2:30 PM pickup.',
+        textAr: 'أيوه، حكت لهم قصة الفراشة الملونة واستمتعت بيومها.',
+        textEn: 'Yes, she told them the colorful butterfly story and enjoyed her day.',
         timestamp: '01:20 PM',
       },
     ],
@@ -181,12 +181,6 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
       });
     return restored.length ? restored : INITIAL_CHAT_THREADS;
   };
-  const restoreDrafts = (value: unknown): Record<string, string> => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).slice(0, 100)
-      .filter(([id, draft]) => id.length <= 80 && typeof draft === 'string' && draft.length <= 500)
-      .slice(0, 20)) as Record<string, string>;
-  };
   const [threads, setThreads] = useState<ChatThread[]>(() => restoreThreads(initialPersistedState?.threads));
   const messageInputRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesViewportRef = useRef<HTMLDivElement | null>(null);
@@ -198,21 +192,24 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
   const [activeThreadId, setActiveThreadId] = useState<string>('thread-nursery');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'doctor' | 'nursery' | 'family'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [messageDrafts, setMessageDrafts] = useState<Record<string, string>>(() => restoreDrafts(initialPersistedState?.drafts));
+  // المسودات ذاكرة جلسة بس: ما بتتحفظش في الحالة المتزامنة ولا ترجع بعد تحديث.
+  const [messageDrafts, setMessageDrafts] = useState<Record<string, string>>({});
   // عزل حساب/أسرة: حالة محفوظة جديدة غير اللي بعتّناها = حساب تاني؛
   // محادثات ومسودات السابق ما تظهرش ولا تتحفظ على الجديد.
   const lastPersistedRef = useRef<Record<string, unknown> | undefined>(initialPersistedState);
   const persistState = (value: Record<string, unknown>) => {
-    persistedRef.current = value;
-    lastPersistedRef.current = value;
-    onPersistState?.(value);
+    // أي مسودة قديمة محفوظة من نسخة سابقة بتتشال من أول حفظ جاي.
+    const { drafts: _legacyDrafts, ...rest } = value;
+    persistedRef.current = rest;
+    lastPersistedRef.current = rest;
+    onPersistState?.(rest);
   };
   useEffect(() => {
     if (initialPersistedState === lastPersistedRef.current) return;
     lastPersistedRef.current = initialPersistedState;
     persistedRef.current = initialPersistedState || {};
     setThreads(restoreThreads(initialPersistedState?.threads));
-    setMessageDrafts(restoreDrafts(initialPersistedState?.drafts));
+    setMessageDrafts({});
     setActiveThreadId('thread-nursery');
     setCategoryFilter('all');
     setSearchQuery('');
@@ -243,7 +240,6 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
       Object.entries({ ...messageDrafts, [activeThread.id]: value.slice(0, 500) }).slice(-20),
     ) as Record<string, string>;
     setMessageDrafts(nextDrafts);
-    persistState({ ...persistedRef.current, drafts: nextDrafts });
   };
 
   // المحادثة المعروضة فعلًا ما تفضلش «غير مقروءة» بعد تحديث الصفحة.
@@ -269,6 +265,16 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
     }
     lastThreadRef.current = activeThread.id;
   }, [activeThread?.id, activeThread?.messages.length]);
+
+  const handleDeleteMyMessage = (messageId: number) => {
+    if (!activeThread) return;
+    const nextThreads = threads.map((th) => th.id === activeThread.id
+      ? { ...th, messages: th.messages.filter((m) => !(m.id === messageId && m.sender === 'me')) }
+      : th);
+    setThreads(nextThreads);
+    persistState({ ...persistedRef.current, threads: nextThreads });
+    onShowToast(isEn ? 'Your message was deleted from your family space.' : 'اتحذفت رسالتكم من مساحة أسرتكم.');
+  };
 
   const handleSendMessage = (customText?: string) => {
     // دوسة مزدوجة في نفس اللحظة ما تحفظش الرسالة مرتين.
@@ -308,7 +314,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
     setMessageInput('');
     messageInputRef.current?.focus({ preventScroll: true });
     onShowToast(onPersistState
-      ? (isEn ? 'Message saved here — it has not been sent to the other person yet.' : 'اتحفظت رسالتكم هنا للمعاينة — لسه ما اتبعتتش للطرف التاني.')
+      ? (isEn ? 'Saved in your shared family space — the other parent may see it; it was not sent to the doctor, nursery, or outside your family.' : 'اتحفظت رسالتكم داخل مساحة أسرتكم المشتركة وممكن ولي الأمر الآخر يشوفها — ما وصلتش للطبيب أو الحضانة أو برّه الأسرة.')
       : (isEn ? 'Message shown here for now — it is not saved after leaving this screen, and was not sent.' : 'رسالتكم ظاهرة هنا دلوقتي، ومش محفوظة بعد ما تسيبوا الشاشة، ولسه ما اتبعتتش.'));
   };
 
@@ -328,7 +334,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
             {isEn ? 'Family & Care Team Messages' : 'رسائل الأسرة ومقدمي الرعاية'}
           </h2>
           <p className="image-card-subtitle text-xs font-semibold max-w-xl">
-            {isEn ? 'Welcome — these are preview conversations for now; messages you save here are not sent to anyone yet.' : 'أهلاً بيكم — دي محادثات للمعاينة لحد دلوقتي، وأي رسالة تحفظوها هنا لسه مش بتتبعت لحد.'}
+            {isEn ? 'Welcome — these are preview conversations. A message you save stays in your shared family space and may be visible to the other parent; it is not sent to the doctor, the nursery, or anyone outside your family.' : 'أهلاً بيكم — دي محادثات للمعاينة. الرسالة اللي تحفظوها بتفضل داخل مساحة أسرتكم المشتركة، وممكن تظهر لولي الأمر الآخر، ومش بتوصل للطبيب أو الحضانة أو أي حد برّه الأسرة.'}
           </p>
         </div>
 
@@ -543,11 +549,20 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
                       </div>
                       <div className="font-medium break-words">{isEn ? msg.textEn : msg.textAr}</div>
                     </div>
-                    <span
-                      dir="auto"
-                      className="text-[11px] text-[var(--color-muted)] tabular-nums mt-1 px-1"
-                    >
-                      {msg.timestamp}
+                    <span className="mt-1 flex items-center gap-2 px-1">
+                      <span dir="auto" className="text-[11px] text-[var(--color-muted)] tabular-nums">
+                        {msg.timestamp}
+                      </span>
+                      {isMe && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMyMessage(msg.id)}
+                          aria-label={isEn ? 'Delete my message' : 'حذف رسالتي'}
+                          className="min-h-11 px-2 text-[11px] font-extrabold text-red-700 dark:text-red-300 underline underline-offset-2 cursor-pointer"
+                        >
+                          {isEn ? 'Delete my message' : 'حذف رسالتي'}
+                        </button>
+                      )}
                     </span>
                   </div>
                 );
@@ -613,7 +628,7 @@ export const InternalChatSection: React.FC<InternalChatSectionProps> = ({
                 </PrimaryCtaButton>
               </div>
               <p id="chat-composer-hint" className="text-[11px] font-semibold leading-5 text-[var(--color-muted)]">
-                {isEn ? 'Enter saves here, Shift+Enter adds a line. Drafts are saved here for preview and are not sent.' : 'Enter بيحفظ هنا، وShift+Enter بينزّل سطر. المسودة محفوظة هنا للمعاينة ومش بتتبعت.'}
+                {isEn ? 'Enter saves in your shared family space (the other parent may see it; never sent to the doctor, nursery, or outside your family). Shift+Enter adds a line. Drafts stay in this session only.' : 'Enter بيحفظ داخل مساحة أسرتكم المشتركة (وممكن ولي الأمر الآخر يشوفها، ومش بتوصل للطبيب أو الحضانة أو برّه الأسرة)، وShift+Enter بينزّل سطر. المسودة في الجلسة دي بس ومش بتتحفظ.'}
                 {messageInput.length > 400 ? ` ${messageInput.length}/500` : ''}
               </p>
             </div>
