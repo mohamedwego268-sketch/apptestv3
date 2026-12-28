@@ -1,0 +1,214 @@
+.nk-coming-soon {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  font-family: 'Cairo', 'Plus Jakarta Sans', Tahoma, Arial, sans-serif;
+  color: #0b131a;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(13, 148, 136, 0.16), transparent 34rem),
+    radial-gradient(circle at 88% 92%, rgba(232, 106, 61, 0.16), transparent 34rem),
+    linear-gradient(145deg, #f0fdfa 0%, #fff7f3 52%, #ecfeff 100%);
+}
+
+.nk-coming-soon *,
+.nk-coming-soon *::before,
+.nk-coming-soon *::after {
+  box-sizing: border-box;
+}
+
+.nk-coming-soon__card {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 680px);
+  overflow: hidden;
+  padding: clamp(30px, 7vw, 58px) clamp(22px, 7vw, 64px);
+  border: 1px solid rgba(13, 148, 136, 0.18);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.12);
+  text-align: center;
+  backdrop-filter: blur(14px);
+}
+
+.nk-coming-soon__glow {
+  position: absolute;
+  z-index: -1;
+  width: 230px;
+  height: 230px;
+  border-radius: 999px;
+  filter: blur(4px);
+  opacity: 0.55;
+}
+
+.nk-coming-soon__glow--teal {
+  inset-block-start: -110px;
+  inset-inline-start: -80px;
+  background: rgba(13, 148, 136, 0.2);
+}
+
+.nk-coming-soon__glow--coral {
+  inset-block-end: -120px;
+  inset-inline-end: -70px;
+  background: rgba(232, 106, 61, 0.2);
+}
+
+.nk-coming-soon__brand {
+  margin: 0 0 8px;
+  color: #0f766e;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.nk-coming-soon__characters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: clamp(132px, 34vw, 196px);
+  margin-block: 4px 10px;
+}
+
+.nk-coming-soon__halo {
+  display: grid;
+  place-items: center;
+  width: clamp(124px, 34vw, 184px);
+  aspect-ratio: 1;
+  border-radius: 999px;
+}
+
+.nk-coming-soon__halo--teal {
+  margin-inline-end: clamp(-28px, -5vw, -16px);
+  background: radial-gradient(circle, rgba(13, 148, 136, 0.2), rgba(13, 148, 136, 0.03) 68%);
+  animation: nk-coming-soon-float 5.5s ease-in-out infinite;
+}
+
+.nk-coming-soon__halo--coral {
+  background: radial-gradient(circle, rgba(232, 106, 61, 0.22), rgba(232, 106, 61, 0.03) 68%);
+  animation: nk-coming-soon-float 6.2s ease-in-out -2.4s infinite reverse;
+}
+
+.nk-coming-soon__halo img {
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 20px rgba(15, 23, 42, 0.14));
+}
+
+.nk-coming-soon h1 {
+  margin: 0;
+  font-size: clamp(2.15rem, 9vw, 4rem);
+  line-height: 1.25;
+  font-weight: 900;
+  text-wrap: balance;
+}
+
+.nk-coming-soon__lead {
+  max-width: 34rem;
+  margin: 18px auto 0;
+  color: #334155;
+  font-size: clamp(1.05rem, 4.4vw, 1.3rem);
+  line-height: 1.9;
+  text-wrap: balance;
+}
+
+.nk-coming-soon__note {
+  margin: 10px auto 0;
+  color: #475569;
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.nk-coming-soon__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nk-coming-soon__chips li {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 18px;
+  border: 1px solid rgba(13, 148, 136, 0.22);
+  border-radius: 999px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.nk-coming-soon__chips li:nth-child(2) {
+  border-color: rgba(232, 106, 61, 0.28);
+  background: #fff3ed;
+  color: #c2410c;
+}
+
+@keyframes nk-coming-soon-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (max-width: 420px) {
+  .nk-coming-soon {
+    padding-inline: 12px;
+  }
+
+  .nk-coming-soon__card {
+    border-radius: 24px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .nk-coming-soon {
+    color: #f8fafc;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(13, 148, 136, 0.28), transparent 34rem),
+      radial-gradient(circle at 88% 92%, rgba(232, 106, 61, 0.24), transparent 34rem),
+      linear-gradient(145deg, #0b131a 0%, #101d26 55%, #0b1b22 100%);
+  }
+
+  .nk-coming-soon__card {
+    border-color: rgba(153, 246, 228, 0.18);
+    background: rgba(16, 29, 38, 0.9);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+  }
+
+  .nk-coming-soon__brand {
+    color: #5eead4;
+  }
+
+  .nk-coming-soon__lead {
+    color: #e2e8f0;
+  }
+
+  .nk-coming-soon__note {
+    color: #cbd5e1;
+  }
+
+  .nk-coming-soon__chips li {
+    background: rgba(13, 148, 136, 0.16);
+    color: #99f6e4;
+  }
+
+  .nk-coming-soon__chips li:nth-child(2) {
+    background: rgba(232, 106, 61, 0.16);
+    color: #fed7aa;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nk-coming-soon__halo {
+    animation: none;
+  }
+}
