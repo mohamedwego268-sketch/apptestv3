@@ -26,6 +26,7 @@ type Feature = {
   screenLead: string;
   cards: Array<{ label: string; value: string; tone: 'teal' | 'coral' | 'gold' | 'blue' }>;
   progress: number;
+  bubble: string;
   icon: typeof Home;
 };
 
@@ -46,6 +47,7 @@ const FEATURES: Feature[] = [
       { label: 'لحظة حلوة', value: 'قصة قبل النوم', tone: 'gold' },
     ],
     progress: 72,
+    bubble: 'نبدأ يومنا بخطوة صغيرة',
     icon: Home,
   },
   {
@@ -64,6 +66,7 @@ const FEATURES: Feature[] = [
       { label: 'ذكرى جديدة', value: 'أول رسمة', tone: 'gold' },
     ],
     progress: 64,
+    bubble: 'لكل طفل حكايته',
     icon: Baby,
   },
   {
@@ -82,6 +85,7 @@ const FEATURES: Feature[] = [
       { label: 'النوم', value: '٨:٣٠ مساءً', tone: 'coral' },
     ],
     progress: 67,
+    bubble: 'يوم منظم وهدوء أكتر',
     icon: CalendarHeart,
   },
   {
@@ -100,6 +104,7 @@ const FEATURES: Feature[] = [
       { label: 'إعادة طلب', value: 'بضغطة واحدة', tone: 'coral' },
     ],
     progress: 81,
+    bubble: 'احتياجاته على مقاس مرحلته',
     icon: ShoppingBag,
   },
   {
@@ -118,6 +123,7 @@ const FEATURES: Feature[] = [
       { label: 'حالة جديدة', value: 'لحظة لعب', tone: 'gold' },
     ],
     progress: 58,
+    bubble: 'أهل يدعموا بعض',
     icon: UsersRound,
   },
   {
@@ -136,6 +142,7 @@ const FEATURES: Feature[] = [
       { label: 'سؤال سريع', value: 'اسأل نكبر', tone: 'coral' },
     ],
     progress: 88,
+    bubble: 'وإحنا معاكم خطوة بخطوة',
     icon: Sparkles,
   },
 ];
@@ -147,6 +154,8 @@ const FEATURES: Feature[] = [
 export function ComingSoonPage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [tourOn, setTourOn] = useState(false);
+  const [storyPhase, setStoryPhase] = useState<'intro' | 'point' | 'react' | 'idle'>('intro');
+  const [introStep, setIntroStep] = useState(0);
   const sceneRef = useRef<HTMLDivElement>(null);
   const prototypeRef = useRef<HTMLDivElement>(null);
   const active = FEATURES[activeIndex];
@@ -162,12 +171,38 @@ export function ComingSoonPage() {
   }, []);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setStoryPhase('idle');
+      return undefined;
+    }
+    const timers = [
+      window.setTimeout(() => setIntroStep(1), 650),
+      window.setTimeout(() => setIntroStep(2), 1650),
+      window.setTimeout(() => setIntroStep(3), 2750),
+      window.setTimeout(() => setStoryPhase('idle'), 4300),
+    ];
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  useEffect(() => {
     if (!tourOn) return undefined;
     const timer = window.setInterval(() => {
       setActiveIndex((current) => (current + 1) % FEATURES.length);
-    }, 3600);
+    }, 4200);
     return () => window.clearInterval(timer);
   }, [tourOn]);
+
+  useEffect(() => {
+    if (storyPhase === 'intro') return undefined;
+    setStoryPhase('point');
+    const reactTimer = window.setTimeout(() => setStoryPhase('react'), 650);
+    const idleTimer = window.setTimeout(() => setStoryPhase('idle'), 2300);
+    return () => {
+      window.clearTimeout(reactTimer);
+      window.clearTimeout(idleTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex]);
 
   const orbitStyle = useMemo(
     () => ({ '--nk-active-index': activeIndex } as React.CSSProperties),
@@ -233,11 +268,6 @@ export function ComingSoonPage() {
           <p className="nk-coming-soon__note">
             دي معاينة تفاعلية للي بنجهّزه قبل الإطلاق، عشان تعرفوا من دلوقتي هتلاقوا إيه جوه نكبر.
           </p>
-          <div className="nk-coming-soon__characters" aria-hidden="true">
-            <img src={NEKBAAR_AGENT_IMAGE} alt="" width="112" height="112" />
-            <img src={NEKBAAR_AGENT_MOTHER_IMAGE} alt="" width="112" height="112" />
-            <span>شخصيتا نكبر هيرافقوكم في كل خطوة</span>
-          </div>
         </div>
 
         <div
@@ -294,30 +324,35 @@ export function ComingSoonPage() {
               </div>
             </div>
 
-            <div className="nk-prototype__float nk-prototype__float--one" aria-hidden="true">
-              <Baby size={20} />
-              <span>ملف لكل طفل</span>
-            </div>
-            <div className="nk-prototype__float nk-prototype__float--two" aria-hidden="true">
-              <ShoppingBag size={20} />
-              <span>متجر ذكي</span>
-            </div>
-            <div className="nk-prototype__float nk-prototype__float--three" aria-hidden="true">
-              <UsersRound size={20} />
-              <span>مجتمع أهل</span>
-            </div>
-            <img
-              className="nk-prototype__character nk-prototype__character--teal"
-              src={NEKBAAR_AGENT_IMAGE}
-              alt=""
+            <div
+              className={`nk-actor nk-actor--coral nk-actor--step-${introStep}`}
+              data-phase={storyPhase}
+              data-active={active.id}
               aria-hidden="true"
-            />
-            <img
-              className="nk-prototype__character nk-prototype__character--coral"
-              src={NEKBAAR_AGENT_MOTHER_IMAGE}
-              alt=""
+            >
+              <span className="nk-actor__shadow" />
+              <span className="nk-actor__bubble">
+                {storyPhase === 'intro'
+                  ? introStep < 2
+                    ? 'أهلًا بيكم في نكبر'
+                    : 'تعالوا نشوف اللي جوه'
+                  : active.bubble}
+              </span>
+              <img src={NEKBAAR_AGENT_MOTHER_IMAGE} alt="" />
+              <span className="nk-actor__spark nk-actor__spark--one" />
+              <span className="nk-actor__spark nk-actor__spark--two" />
+            </div>
+            <div
+              className={`nk-actor nk-actor--teal nk-actor--step-${introStep}`}
+              data-phase={storyPhase}
+              data-active={active.id}
               aria-hidden="true"
-            />
+            >
+              <span className="nk-actor__shadow" />
+              <img src={NEKBAAR_AGENT_IMAGE} alt="" />
+              <span className="nk-actor__spark nk-actor__spark--one" />
+              <span className="nk-actor__spark nk-actor__spark--two" />
+            </div>
           </div>
 
           <div className="nk-prototype__controls">
