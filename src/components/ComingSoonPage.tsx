@@ -224,7 +224,7 @@ export function ComingSoonPage() {
             ? CORAL_PULL_IMAGE
             : NEKBAAR_AGENT_MOTHER_IMAGE
       : storyPhase === 'point'
-        ? CORAL_POINT_IMAGE
+        ? CORAL_PULL_IMAGE
         : storyPhase === 'react'
           ? activeIndex % 2 === 0
             ? CORAL_DANCE_IMAGE
