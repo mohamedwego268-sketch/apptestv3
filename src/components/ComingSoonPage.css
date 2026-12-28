@@ -404,7 +404,7 @@
 }
 
 .nk-prototype__float--one { inset-block-start: 92px; inset-inline-start: 2%; }
-.nk-prototype__float--two { inset-block-start: 210px; inset-inline-end: 0; color: #c2410c; animation-delay: -1.8s; }
+.nk-prototype__float--two { inset-block-start: 210px; inset-inline-end: 2%; color: #c2410c; animation-delay: -1.8s; }
 .nk-prototype__float--three { inset-block-end: 118px; inset-inline-start: 0; animation-delay: -3.4s; }
 
 .nk-prototype__character {
@@ -412,7 +412,8 @@
   z-index: 4;
   width: clamp(112px, 15vw, 168px);
   height: clamp(112px, 15vw, 168px);
-  object-fit: contain;
+  object-fit: cover;
+  border-radius: 50%;
   filter: drop-shadow(0 24px 24px rgba(15, 23, 42, 0.22));
   transform: translate3d(var(--nk-shift-x), var(--nk-shift-y), 150px);
   animation: nk-float 5.2s ease-in-out infinite;
@@ -426,7 +427,7 @@
   display: grid;
   justify-items: center;
   gap: 14px;
-  margin-top: -18px;
+  margin-top: 22px;
 }
 
 .nk-prototype__tabs {
@@ -655,11 +656,30 @@
   }
 
   .nk-prototype__scene {
-    min-height: 590px;
+    min-height: 690px;
   }
 
   .nk-phone {
-    width: min(76vw, 320px);
+    width: min(72vw, 300px);
+  }
+
+  .nk-phone__screen {
+    padding: 18px 16px 14px;
+  }
+
+  .nk-phone__feature-icon {
+    width: 50px;
+    height: 50px;
+    margin-top: 24px;
+  }
+
+  .nk-phone__cards {
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .nk-phone__card {
+    padding: 11px 12px;
   }
 
   .nk-prototype__float {
@@ -667,13 +687,23 @@
     font-size: 0.86rem;
   }
 
-  .nk-prototype__float--one { inset-block-start: 64px; inset-inline-start: 0; }
-  .nk-prototype__float--two { inset-block-start: 178px; }
-  .nk-prototype__float--three { inset-block-end: 92px; }
+  .nk-prototype__float--one { inset-block-start: 58px; inset-inline-start: 0; }
+  .nk-prototype__float--two { inset-block-start: 164px; inset-inline-end: 0; }
+  .nk-prototype__float--three { inset-block-end: 54px; inset-inline-start: 0; }
 
   .nk-prototype__character {
-    width: 104px;
-    height: 104px;
+    width: 82px;
+    height: 82px;
+  }
+
+  .nk-prototype__character--teal {
+    inset-block-end: 8px;
+    inset-inline-end: 0;
+  }
+
+  .nk-prototype__character--coral {
+    inset-block-start: 0;
+    inset-inline-start: 0;
   }
 
   .nk-inside__grid {
