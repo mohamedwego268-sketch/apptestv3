@@ -13,6 +13,16 @@ import {
 } from 'lucide-react';
 import { NEKBAAR_AGENT_IMAGE } from '../assets/nekbaarAgentImage';
 import { NEKBAAR_AGENT_MOTHER_IMAGE } from '../assets/nekbaarAgentMotherImage';
+import {
+  CORAL_DANCE_IMAGE,
+  CORAL_POINT_IMAGE,
+  CORAL_PULL_IMAGE,
+  CORAL_WAVE_IMAGE,
+  TEAL_DANCE_IMAGE,
+  TEAL_POINT_IMAGE,
+  TEAL_PULL_IMAGE,
+  TEAL_WAVE_IMAGE,
+} from '../assets/nekbaarCharacterPoses';
 import './ComingSoonPage.css';
 
 type Feature = {
@@ -156,7 +166,6 @@ export function ComingSoonPage() {
   const [tourOn, setTourOn] = useState(false);
   const [storyPhase, setStoryPhase] = useState<'intro' | 'point' | 'react' | 'idle'>('intro');
   const [introStep, setIntroStep] = useState(0);
-  const [characterAction, setCharacterAction] = useState<'none' | 'dance' | 'wave' | 'pull' | 'chase' | 'bow'>('none');
   const sceneRef = useRef<HTMLDivElement>(null);
   const prototypeRef = useRef<HTMLDivElement>(null);
   const active = FEATURES[activeIndex];
@@ -205,15 +214,41 @@ export function ComingSoonPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex]);
 
+  const coralPose =
+    storyPhase === 'intro'
+      ? introStep === 1
+        ? CORAL_WAVE_IMAGE
+        : introStep === 2
+          ? CORAL_POINT_IMAGE
+          : introStep === 3
+            ? CORAL_PULL_IMAGE
+            : NEKBAAR_AGENT_MOTHER_IMAGE
+      : storyPhase === 'point'
+        ? CORAL_POINT_IMAGE
+        : storyPhase === 'react'
+          ? activeIndex % 2 === 0
+            ? CORAL_DANCE_IMAGE
+            : CORAL_WAVE_IMAGE
+          : NEKBAAR_AGENT_MOTHER_IMAGE;
+  const tealPose =
+    storyPhase === 'intro'
+      ? introStep === 2
+        ? TEAL_WAVE_IMAGE
+        : introStep === 3
+          ? TEAL_POINT_IMAGE
+          : NEKBAAR_AGENT_IMAGE
+      : storyPhase === 'point'
+        ? TEAL_POINT_IMAGE
+        : storyPhase === 'react'
+          ? activeIndex % 2 === 0
+            ? TEAL_WAVE_IMAGE
+            : TEAL_DANCE_IMAGE
+          : NEKBAAR_AGENT_IMAGE;
+
   const orbitStyle = useMemo(
     () => ({ '--nk-active-index': activeIndex } as React.CSSProperties),
     [activeIndex],
   );
-
-  const playCharacterAction = (action: typeof characterAction) => {
-    setCharacterAction(action);
-    window.setTimeout(() => setCharacterAction('none'), 3000);
-  };
 
   const chooseFeature = (index: number) => {
     setActiveIndex(index);
@@ -330,7 +365,7 @@ export function ComingSoonPage() {
               </div>
             </div>
 
-            <div className={`nk-topic-banner ${characterAction === 'pull' || storyPhase === 'point' ? 'is-open' : ''}`} aria-hidden="true">
+            <div className={`nk-topic-banner ${storyPhase === 'point' || (storyPhase === 'intro' && introStep === 3) ? 'is-open' : ''}`} aria-hidden="true">
               <span className="nk-topic-banner__rope" />
               <span className="nk-topic-banner__card">
                 <small>{active.eyebrow}</small>
@@ -338,14 +373,9 @@ export function ComingSoonPage() {
               </span>
             </div>
             <div
-              className={`nk-actor nk-actor--coral nk-actor--step-${introStep} nk-actor--action-${characterAction}`}
+              className={`nk-actor nk-actor--coral nk-actor--step-${introStep}`}
               data-phase={storyPhase}
               data-active={active.id}
-              role="button"
-              tabIndex={0}
-              aria-label="العب مع شخصية نكبر المرجانية"
-              onClick={() => playCharacterAction(characterAction === 'dance' ? 'wave' : 'dance')}
-              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') playCharacterAction('dance'); }}
             >
               <span className="nk-actor__shadow" />
               <span className="nk-actor__bubble">
@@ -355,35 +385,23 @@ export function ComingSoonPage() {
                     : 'تعالوا نشوف اللي جوه'
                   : active.bubble}
               </span>
-              <img src={NEKBAAR_AGENT_MOTHER_IMAGE} alt="" />
+              <img key={coralPose.slice(-24)} src={coralPose} alt="" />
               <span className="nk-actor__spark nk-actor__spark--one" />
               <span className="nk-actor__spark nk-actor__spark--two" />
             </div>
             <div
-              className={`nk-actor nk-actor--teal nk-actor--step-${introStep} nk-actor--action-${characterAction}`}
+              className={`nk-actor nk-actor--teal nk-actor--step-${introStep}`}
               data-phase={storyPhase}
               data-active={active.id}
-              role="button"
-              tabIndex={0}
-              aria-label="العب مع شخصية نكبر التيل"
-              onClick={() => playCharacterAction(characterAction === 'pull' ? 'chase' : 'pull')}
-              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') playCharacterAction('pull'); }}
             >
               <span className="nk-actor__shadow" />
-              <img src={NEKBAAR_AGENT_IMAGE} alt="" />
+              <img key={tealPose.slice(-24)} src={tealPose} alt="" />
               <span className="nk-actor__spark nk-actor__spark--one" />
               <span className="nk-actor__spark nk-actor__spark--two" />
             </div>
           </div>
 
           <div className="nk-prototype__controls">
-            <div className="nk-play-controls" aria-label="العب مع شخصيتي نكبر">
-              <button type="button" onClick={() => playCharacterAction('dance')}>رقّصهم</button>
-              <button type="button" onClick={() => playCharacterAction('wave')}>باي باي</button>
-              <button type="button" onClick={() => playCharacterAction('pull')}>شدّ الموضوع</button>
-              <button type="button" onClick={() => playCharacterAction('chase')}>مطاردة لعب</button>
-              <button type="button" onClick={() => playCharacterAction('bow')}>تحية أخيرة</button>
-            </div>
             <div className="nk-prototype__tabs" role="tablist" aria-label="أقسام نكبر">
               {FEATURES.map((feature, index) => (
                 <button

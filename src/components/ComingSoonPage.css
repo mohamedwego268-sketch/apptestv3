@@ -1027,3 +1027,13 @@
   from { translate: 0 0; rotate: -12deg; }
   to { translate: 0 -24px; rotate: 13deg; }
 }
+
+/* Real articulated poses lead the story; no separate play buttons. */
+.nk-play-controls { display:none !important; }
+.nk-actor { pointer-events:none; cursor:default; }
+.nk-actor img { animation:nk-pose-pop 520ms cubic-bezier(.2,1.25,.3,1), nk-actor-breathe 3.8s ease-in-out 520ms infinite; }
+@keyframes nk-pose-pop {
+  0% { opacity:.35; transform:translateY(16px) rotate(-4deg) scale(.9,1.06); }
+  55% { opacity:1; transform:translateY(-14px) rotate(3deg) scale(1.04,.96); }
+  100% { opacity:1; transform:translateY(0) rotate(0deg) scale(1,1); }
+}
