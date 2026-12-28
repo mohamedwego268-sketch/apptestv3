@@ -821,7 +821,7 @@
 .nk-actor__bubble {
   position: absolute;
   z-index: 3;
-  inset-block-start: -34px;
+  inset-block-start: -16px;
   inset-inline-start: 58%;
   width: max-content;
   max-width: 190px;
