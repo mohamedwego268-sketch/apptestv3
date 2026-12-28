@@ -1,10 +1,26 @@
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
+import { ComingSoonPage } from './components/ComingSoonPage.tsx';
 import { AppErrorBoundary } from './components/ErrorBoundary.tsx';
+import { NEKBAAR_COMING_SOON_ENABLED } from './domain/comingSoon.ts';
+import './index.css';
+import './nekbaar-visual-quality.css';
 
 const AdminPortal = lazy(() => import('./features/AdminPortal.tsx'));
 const VendorPortal = lazy(() => import('./features/VendorPortal.tsx'));
+const AppShell = lazy(async () => {
+  const [{ default: App }, { MasterControllerProvider }] = await Promise.all([
+    import('./App.tsx'),
+    import('./services/MasterAppController.ts'),
+  ]);
+  return {
+    default: () => (
+      <MasterControllerProvider>
+        <App />
+      </MasterControllerProvider>
+    ),
+  };
+});
 
 function RouteLoadingFallback() {
   return (
@@ -16,25 +32,18 @@ function RouteLoadingFallback() {
     </div>
   );
 }
-import { MasterControllerProvider } from './services/MasterAppController.ts';
-import './index.css';
-import './nekbaar-visual-quality.css';
 
 const isAdminRoute = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
 const isVendorRoute = window.location.pathname === '/partner' || window.location.pathname.startsWith('/partner/');
 
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
-    <Suspense fallback={<RouteLoadingFallback />}>
-      {isAdminRoute ? (
-        <AdminPortal />
-      ) : isVendorRoute ? (
-        <VendorPortal />
-      ) : (
-        <MasterControllerProvider>
-          <App />
-        </MasterControllerProvider>
-      )}
-    </Suspense>
+    {NEKBAAR_COMING_SOON_ENABLED ? (
+      <ComingSoonPage />
+    ) : (
+      <Suspense fallback={<RouteLoadingFallback />}>
+        {isAdminRoute ? <AdminPortal /> : isVendorRoute ? <VendorPortal /> : <AppShell />}
+      </Suspense>
+    )}
   </AppErrorBoundary>
 );
