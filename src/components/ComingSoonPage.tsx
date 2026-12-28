@@ -156,6 +156,7 @@ export function ComingSoonPage() {
   const [tourOn, setTourOn] = useState(false);
   const [storyPhase, setStoryPhase] = useState<'intro' | 'point' | 'react' | 'idle'>('intro');
   const [introStep, setIntroStep] = useState(0);
+  const [characterAction, setCharacterAction] = useState<'none' | 'dance' | 'wave' | 'pull' | 'chase' | 'bow'>('none');
   const sceneRef = useRef<HTMLDivElement>(null);
   const prototypeRef = useRef<HTMLDivElement>(null);
   const active = FEATURES[activeIndex];
@@ -208,6 +209,11 @@ export function ComingSoonPage() {
     () => ({ '--nk-active-index': activeIndex } as React.CSSProperties),
     [activeIndex],
   );
+
+  const playCharacterAction = (action: typeof characterAction) => {
+    setCharacterAction(action);
+    window.setTimeout(() => setCharacterAction('none'), 3000);
+  };
 
   const chooseFeature = (index: number) => {
     setActiveIndex(index);
@@ -324,11 +330,22 @@ export function ComingSoonPage() {
               </div>
             </div>
 
+            <div className={`nk-topic-banner ${characterAction === 'pull' || storyPhase === 'point' ? 'is-open' : ''}`} aria-hidden="true">
+              <span className="nk-topic-banner__rope" />
+              <span className="nk-topic-banner__card">
+                <small>{active.eyebrow}</small>
+                <strong>{active.label}</strong>
+              </span>
+            </div>
             <div
-              className={`nk-actor nk-actor--coral nk-actor--step-${introStep}`}
+              className={`nk-actor nk-actor--coral nk-actor--step-${introStep} nk-actor--action-${characterAction}`}
               data-phase={storyPhase}
               data-active={active.id}
-              aria-hidden="true"
+              role="button"
+              tabIndex={0}
+              aria-label="العب مع شخصية نكبر المرجانية"
+              onClick={() => playCharacterAction(characterAction === 'dance' ? 'wave' : 'dance')}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') playCharacterAction('dance'); }}
             >
               <span className="nk-actor__shadow" />
               <span className="nk-actor__bubble">
@@ -343,10 +360,14 @@ export function ComingSoonPage() {
               <span className="nk-actor__spark nk-actor__spark--two" />
             </div>
             <div
-              className={`nk-actor nk-actor--teal nk-actor--step-${introStep}`}
+              className={`nk-actor nk-actor--teal nk-actor--step-${introStep} nk-actor--action-${characterAction}`}
               data-phase={storyPhase}
               data-active={active.id}
-              aria-hidden="true"
+              role="button"
+              tabIndex={0}
+              aria-label="العب مع شخصية نكبر التيل"
+              onClick={() => playCharacterAction(characterAction === 'pull' ? 'chase' : 'pull')}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') playCharacterAction('pull'); }}
             >
               <span className="nk-actor__shadow" />
               <img src={NEKBAAR_AGENT_IMAGE} alt="" />
@@ -356,6 +377,13 @@ export function ComingSoonPage() {
           </div>
 
           <div className="nk-prototype__controls">
+            <div className="nk-play-controls" aria-label="العب مع شخصيتي نكبر">
+              <button type="button" onClick={() => playCharacterAction('dance')}>رقّصهم</button>
+              <button type="button" onClick={() => playCharacterAction('wave')}>باي باي</button>
+              <button type="button" onClick={() => playCharacterAction('pull')}>شدّ الموضوع</button>
+              <button type="button" onClick={() => playCharacterAction('chase')}>مطاردة لعب</button>
+              <button type="button" onClick={() => playCharacterAction('bow')}>تحية أخيرة</button>
+            </div>
             <div className="nk-prototype__tabs" role="tablist" aria-label="أقسام نكبر">
               {FEATURES.map((feature, index) => (
                 <button
