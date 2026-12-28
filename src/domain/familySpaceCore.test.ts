@@ -1010,6 +1010,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
                     user: { ...user },
                     session: {
                       access_token: `jwt_${user.id}`,
+                      expires_at: Math.floor(Date.now() / 1000) + 3600,
                       user: { ...user },
                     },
                   },
@@ -1044,6 +1045,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
                     user: { ...user },
                     session: {
                       access_token: `jwt_${user.id}`,
+                      expires_at: Math.floor(Date.now() / 1000) + 3600,
                       user: { ...user },
                     },
                   },
@@ -1064,6 +1066,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${currentSessionUser.id}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: { ...currentSessionUser },
                 },
               },
@@ -1493,6 +1496,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
             data: {
               session: {
                 access_token: 'jwt_valid',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUserAUuid,
                   email: 'owner@nekbaar.app',
@@ -1605,6 +1609,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               },
               session: {
                 access_token: 'jwt_signin_restored',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUserUuid,
                   email,
@@ -1627,6 +1632,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
             data: {
               session: {
                 access_token: 'jwt_signin_restored',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUserUuid,
                   email: 'mariam@nekbaar.app',
@@ -2175,6 +2181,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${sessionAuthUid}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: {
                     id: sessionAuthUid,
                     email: sessionAuthUid === authUserAUuid ? 'tarek@nekbaar.app' : 'nada@nekbaar.app',
@@ -2387,6 +2394,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${sessionAuthUid}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: {
                     id: sessionAuthUid,
                     email: 'parent@nekbaar.app',
@@ -2812,6 +2820,7 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
               data: {
                 session: {
                   access_token: `jwt_${sessionAuthUid}`,
+                  expires_at: Math.floor(Date.now() / 1000) + 3600,
                   user: au || { id: sessionAuthUid },
                 },
               },
@@ -3088,15 +3097,15 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
       'utf8'
     );
 
-    // 1. Registration card dimensions, 42px field height, official slogan, and portal dropdowns
+    // 1. Registration card dimensions, 44px field height, official slogan, and portal dropdowns
     assert.ok(onboardingSrc.includes('max-w-[430px]'), 'Registration card width must remain 430px');
     assert.ok(
       onboardingSrc.includes('grid-cols-[1fr_1fr_auto] gap-1.5 items-center'),
       'Country/City two-column + GPS grid row must remain intact'
     );
     assert.ok(
-      onboardingSrc.includes('min-h-[42px] h-[42px]'),
-      'Country/City trigger controls must preserve 42px height'
+      onboardingSrc.includes('min-h-11 h-11'),
+      'Country/City trigger controls must preserve 44px touch height'
     );
     assert.ok(
       onboardingSrc.includes('createPortal('),
@@ -3138,9 +3147,16 @@ describe('Phase 1 Stabilization — Onboarding Payloads & Non-Destructive Local 
       'Duplicated inline store filter button must be removed'
     );
 
-    assert.ok(
+    // Children section is intentionally lightened: the header already carries
+    // the add-child CTA, so no duplicate SectionToolsDrawer is rendered there.
+    assert.equal(
       childrenSrc.includes('sectionId="children"'),
-      'Children Profiles section must render SectionToolsDrawer'
+      false,
+      'Children Profiles section must not render a duplicate SectionToolsDrawer'
+    );
+    assert.ok(
+      childrenSrc.includes('onOpenAddChild') && childrenSrc.includes('+ Add a child'),
+      'Children Profiles header must keep the add-child entry point'
     );
   });
 
@@ -3661,8 +3677,7 @@ describe('Homepage child emotional check-in linkage', () => {
     assert.ok(parentingSrc.includes('onActiveKidChange?: (kidId: number) => void'));
     assert.ok(parentingSrc.includes('onActiveKidChange?.(kid.id)'));
     assert.ok(homeSrc.includes('onActiveKidChange={(kidId) =>'));
-    assert.ok(homeSrc.includes('const selectedIndex = state.kids.findIndex((kid) => kid.id === kidId)'));
-    assert.ok(homeSrc.includes('if (selectedIndex >= 0) setSelectedKidIdx(selectedIndex)'));
+    assert.ok(homeSrc.includes('if (state.kids.some((kid) => kid.id === kidId)) setSelectedKidId(kidId)'));
     assert.ok(homeSrc.includes("recordType: 'emotional_social'"));
     assert.ok(homeSrc.includes('moodKey: mood.id'));
   });
@@ -3757,12 +3772,16 @@ describe('Homepage child-log save safety', () => {
     for (const action of ['sleep', 'meal', 'care', 'sports', 'hydration']) {
       assert.ok(homeSrc.includes('${activeKidId}:' + action), `Missing per-child save key for ${action}`);
     }
-    assert.ok(homeSrc.includes('disabled={pulse.sleepLogged || isSleepSaving}'));
-    assert.ok(homeSrc.includes('disabled={pulse.mealLogged || isMealSaving}'));
-    assert.ok(homeSrc.includes('disabled={pulse.careLogged || isCareSaving}'));
-    assert.ok(homeSrc.includes('disabled={isSportDoneToday || isSportSaving}'));
+    assert.ok(homeSrc.includes('aria-disabled={pulse.sleepLogged || isSleepSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (pulse.sleepLogged || isSleepSaving) return;'));
+    assert.ok(homeSrc.includes('aria-disabled={pulse.mealLogged || isMealSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (pulse.mealLogged || isMealSaving) return;'));
+    assert.ok(homeSrc.includes('aria-disabled={pulse.careLogged || isCareSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (pulse.careLogged || isCareSaving) return;'));
+    assert.ok(homeSrc.includes('aria-disabled={isSportDoneToday || isSportSaving || undefined}'));
+    assert.ok(homeSrc.includes('if (isSportDoneToday || isSportSaving) return;'));
     assert.ok(homeSrc.includes('جارٍ الحفظ…'));
-    assert.ok(homeSrc.includes('Saved sleep, meal and care entries appear in the child profile.'));
+    assert.ok(homeSrc.includes('Log sleep, food or feelings above — one small step is enough.'));
   });
 });
 
@@ -3793,7 +3812,7 @@ describe('Home content journey accessibility and track integrity', () => {
     assert.ok(!homeSrc.includes('home-parent-wellbeing-card'));
     assert.ok(!homeSrc.includes('home-personalized-welcome-banner'));
     assert.ok(!homeSrc.includes('home-welcome-child-context'));
-    assert.ok(homeSrc.includes('Support for the Whole Family'));
+    assert.ok(homeSrc.includes('Support for you, too'));
     assert.ok(homeSrc.includes('رسائل الأسرة'));
     assert.ok(homeSrc.includes('initialKidId={activeKid?.id ?? null}'));
     assert.ok(homeSrc.includes("dailyEssentials: 'home-daily-essentials-hub'"));
@@ -3869,6 +3888,7 @@ describe('Backend & Database Engineering: Query Deduplication, Relational Consis
             data: {
               session: {
                 access_token: 'jwt_token_dedup',
+                expires_at: Math.floor(Date.now() / 1000) + 3600,
                 user: {
                   id: authUid,
                   email: 'parent@nekbaar.app',

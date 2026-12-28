@@ -1,5 +1,6 @@
-import React, { useState, useId } from 'react';
+import React, { useEffect, useRef, useState, useId } from 'react';
 import { AvatarAccessoryTheme } from '../domain/assetManifest3D';
+import { NekbaarAgentAvatar, NekbaarAgentProfile, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 
 export type ThreeDIconId =
   | 'home'
@@ -30,144 +31,38 @@ interface ThreeDIconProps {
   id: ThreeDIconId;
   size?: number;
   className?: string;
+  /** لأيقونة المساعد بس: mother يعرض الشخصية المرجانية، والباقي الأصلية. من غيرها بيقرأ السياق المشترك. */
+  agentProfile?: NekbaarAgentProfile;
 }
 
 interface AiRobotHeadIconProps {
   size?: number;
   className?: string;
   onDarkSurface?: boolean;
+  agentProfile?: NekbaarAgentProfile;
 }
 
 /**
- * Minimalist Robot Head Icon combined with subtle sparkling elements for the Dynamic AI Assistant FAB
- * and AI Agent navigation items.
+ * أيقونة مساعد نكبر — الشخصية الجديدة نفسها في كل مكان
+ * (التنقل، القائمة الجانبية/المودالز، وأي ThreeDIcon id="assistant").
+ * الاسم القديم باقي للتوافق مع الاستدعاءات الحالية بس.
  */
 export const AiRobotHeadIcon: React.FC<AiRobotHeadIconProps> = ({
   size = 28,
   className = '',
   onDarkSurface = false,
+  agentProfile,
 }) => {
-  const reactId = useId().replace(/:/g, '');
-  const uid = `ai-robot-${size}-${reactId}`;
+  // من غير prop صريح، الأفاتار نفسه بيقرأ شخصية صاحب الحساب واختيار
+  // إيقاف الحركة الموحد من السياق — مفيش تمرير مكرر هنا.
+  const safeSize = Number.isFinite(size) ? Math.min(96, Math.max(16, size)) : 28;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={`inline-block shrink-0 select-none ${className}`}
-      aria-hidden="true"
-      data-ai-robot-icon="true"
-    >
-      <defs>
-        <linearGradient id={`${uid}-coral`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FF9E7A" />
-          <stop offset="55%" stopColor="#FF8C61" />
-          <stop offset="100%" stopColor="#E86A3D" />
-        </linearGradient>
-        <linearGradient id={`${uid}-visor`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#1E293B" />
-          <stop offset="100%" stopColor="#0F172A" />
-        </linearGradient>
-      </defs>
-
-      {/* Soft-Filled Rounded Tile Base */}
-      {!onDarkSurface && (
-        <rect
-          x="3"
-          y="3"
-          width="42"
-          height="42"
-          rx="13"
-          fill="#FFF0EA"
-          stroke="#FFD6C4"
-          strokeWidth="1.2"
-        />
-      )}
-
-      {/* Subtle Sparkling Elements (4-Point Stars) */}
-      <path
-        d="M10 9.5L11.1 12.2L13.8 13.3L11.1 14.4L10 17.1L8.9 14.4L6.2 13.3L8.9 12.2L10 9.5Z"
-        fill={onDarkSurface ? '#FFF7ED' : '#FF8C61'}
-      />
-      <path
-        d="M38.5 8L39.3 10.1L41.4 10.9L39.3 11.7L38.5 13.8L37.7 11.7L35.6 10.9L37.7 10.1L38.5 8Z"
-        fill={onDarkSurface ? '#FDE68A' : '#FB923C'}
-      />
-      <circle
-        cx="39"
-        cy="35"
-        r="1.8"
-        fill={onDarkSurface ? '#FDE68A' : '#FF8C61'}
-      />
-
-      {/* Minimalist Robot Antenna */}
-      <path
-        d="M24 10V15"
-        stroke={onDarkSurface ? '#FFFFFF' : `url(#${uid}-coral)`}
-        strokeWidth="2.8"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="24"
-        cy="8.5"
-        r="2.6"
-        fill={onDarkSurface ? '#FDE68A' : `url(#${uid}-coral)`}
-      />
-
-      {/* Side Ear Nodes */}
-      <rect
-        x="7.5"
-        y="22"
-        width="3.5"
-        height="9"
-        rx="1.75"
-        fill={onDarkSurface ? '#FED7AA' : '#FFB08F'}
-      />
-      <rect
-        x="37"
-        y="22"
-        width="3.5"
-        height="9"
-        rx="1.75"
-        fill={onDarkSurface ? '#FED7AA' : '#FFB08F'}
-      />
-
-      {/* Minimalist Rounded Robot Head Shell */}
-      <rect
-        x="10.5"
-        y="15"
-        width="27"
-        height="23"
-        rx="8.5"
-        fill={onDarkSurface ? '#FFFFFF' : `url(#${uid}-coral)`}
-      />
-
-      {/* Inner Visor Screen */}
-      <rect
-        x="14.5"
-        y="19.5"
-        width="19"
-        height="11.5"
-        rx="5"
-        fill={`url(#${uid}-visor)`}
-      />
-
-      {/* Friendly Glowing Robot Eyes */}
-      <circle cx="20" cy="25.2" r="2.2" fill="#5EEAD4" />
-      <circle cx="28" cy="25.2" r="2.2" fill="#5EEAD4" />
-      <circle cx="19.4" cy="24.5" r="0.7" fill="#FFFFFF" />
-      <circle cx="27.4" cy="24.5" r="0.7" fill="#FFFFFF" />
-
-      {/* Gentle Smile Line */}
-      <path
-        d="M21 34.2C22.2 35.3 25.8 35.3 27 34.2"
-        stroke={onDarkSurface ? '#E86A3D' : '#FFFFFF'}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-    </svg>
+    <NekbaarAgentAvatar
+      size={safeSize}
+      className={className}
+      halo={!onDarkSurface}
+      profile={agentProfile}
+    />
   );
 };
 
@@ -177,12 +72,13 @@ export const AiRobotHeadIcon: React.FC<AiRobotHeadIconProps> = ({
  * uses the Soft-Filled style with rounded corners, colored uniformly in signature
  * Warm Coral (#FF8C61 / #E86A3D) and cohesive warm theme tokens.
  */
-export const ThreeDIcon: React.FC<ThreeDIconProps> = ({ id, size = 26, className = '' }) => {
+export const ThreeDIcon: React.FC<ThreeDIconProps> = React.memo(({ id, size: requestedSize = 26, className = '', agentProfile }) => {
+  const size = Number.isFinite(requestedSize) ? Math.min(96, Math.max(12, requestedSize)) : 26;
   const reactId = useId().replace(/:/g, '');
   const uid = `nekbar-icon-${id}-${size}-${reactId}`;
 
   if (id === 'assistant') {
-    return <AiRobotHeadIcon size={size} className={className} />;
+    return <AiRobotHeadIcon size={size} className={className} agentProfile={agentProfile} />;
   }
 
   return (
@@ -550,7 +446,7 @@ export const ThreeDIcon: React.FC<ThreeDIconProps> = ({ id, size = 26, className
       )}
     </svg>
   );
-};
+});
 
 interface ThreeDChildAvatarProps {
   name?: string;
@@ -569,7 +465,7 @@ interface ThreeDChildAvatarProps {
  * - Otherwise renders a distinctive 3D stylized clay portrait tailored to gender, age stage (0-2, 2-5, 5-8),
  *   and chosen 3D personality/accessory theme (astronaut, artist, scientist, athlete, reader, nature).
  */
-export const ThreeDChildAvatar: React.FC<ThreeDChildAvatarProps> = ({
+export const ThreeDChildAvatar: React.FC<ThreeDChildAvatarProps> = React.memo(({
   name = '',
   gender,
   stageCode = '2-5',
@@ -579,7 +475,10 @@ export const ThreeDChildAvatar: React.FC<ThreeDChildAvatarProps> = ({
   useIllustratedAvatar = false,
   size = 'md',
 }) => {
-  const safeName = typeof name === 'string' ? name : '';
+  const safeName = typeof name === 'string' ? name.trim().slice(0, 80) : '';
+  const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const numericSize = typeof size === 'number' && Number.isFinite(size) ? Math.min(96, Math.max(32, size)) : undefined;
+  const numericStyle = numericSize ? { width: numericSize, height: numericSize } : undefined;
   const resolvedTheme: AvatarAccessoryTheme = accessoryTheme || theme || 'astronaut';
   const dims =
     size === 'lg' || (typeof size === 'number' && size >= 64)
@@ -587,17 +486,28 @@ export const ThreeDChildAvatar: React.FC<ThreeDChildAvatarProps> = ({
       : size === 'sm' || (typeof size === 'number' && size <= 48)
       ? 'w-11 h-11'
       : 'w-14 h-14';
-  const showRealPhoto = Boolean(photoDataUrl && !useIllustratedAvatar);
+  // صورة الطفل محلية بس: data URL بصيغة آمنة وحجم محدود، وأي رابط خارجي
+  // أو صيغة غريبة ترجع للشخصية المرسومة بهدوء بدل تحميل مصدر مجهول.
+  const safePhotoDataUrl =
+    typeof photoDataUrl === 'string' &&
+    photoDataUrl.length <= 3_000_000 &&
+    /^data:image\/(?:jpeg|png|webp);base64,[a-zA-Z0-9+/=\s]+$/.test(photoDataUrl)
+      ? photoDataUrl
+      : undefined;
+  const showRealPhoto = Boolean(safePhotoDataUrl && !useIllustratedAvatar);
 
   if (showRealPhoto) {
     return (
       <div
         className={`${dims} relative rounded-2xl overflow-hidden border-2 border-white shadow-md shrink-0 bg-[var(--color-control-muted)]`}
-        title={safeName}
+        style={numericStyle}
       >
         <img
-          src={photoDataUrl}
+          src={safePhotoDataUrl}
           alt={safeName}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
           className="w-full h-full object-cover"
           referrerPolicy="no-referrer"
         />
@@ -605,7 +515,7 @@ export const ThreeDChildAvatar: React.FC<ThreeDChildAvatarProps> = ({
     );
   }
 
-  const uid = `avatar3d-${gender}-${stageCode}-${resolvedTheme}-${safeName.length}`;
+  const uid = `avatar3d-${reactId}`;
   const isGirl = gender === 'girl';
 
   const bgGradient = isGirl
@@ -624,12 +534,15 @@ export const ThreeDChildAvatar: React.FC<ThreeDChildAvatarProps> = ({
   return (
     <div
       className={`${dims} relative rounded-2xl p-1 flex items-center justify-center shrink-0 select-none`}
+      role={safeName ? 'img' : undefined}
+      aria-hidden={safeName ? undefined : true}
       style={{
+        ...numericStyle,
         background: bgGradient,
         boxShadow:
           '0 8px 18px -6px rgba(38, 28, 46, 0.22), inset 0 2px 4px rgba(255, 255, 255, 0.85), inset 0 -3px 6px rgba(0, 0, 0, 0.12)',
       }}
-      aria-label={`3D avatar for ${name}`}
+      aria-label={safeName || undefined}
     >
       <svg viewBox="0 0 80 80" className="w-full h-full overflow-visible" aria-hidden="true">
         <defs>
@@ -710,14 +623,14 @@ export const ThreeDChildAvatar: React.FC<ThreeDChildAvatarProps> = ({
 
       {/* 3D Accessory Floating Badge */}
       <span
-        className="absolute -bottom-1 -left-1 w-6 h-6 rounded-full bg-white shadow-sm border border-[var(--color-border)] flex items-center justify-center text-xs"
+        className="absolute -bottom-1 -start-1 w-6 h-6 rounded-full bg-white shadow-sm border border-[var(--color-border)] flex items-center justify-center text-xs"
         aria-hidden="true"
       >
         {accessoryEmoji[resolvedTheme] || '🌟'}
       </span>
     </div>
   );
-};
+});
 
 interface ThreeDInteractiveSceneProps {
   variant: 'hero-family' | 'health-hub' | 'commerce-podium';
@@ -734,15 +647,47 @@ export const ThreeDInteractiveScene: React.FC<ThreeDInteractiveSceneProps> = ({
   subtitle,
 }) => {
   const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
+  const tiltFrameRef = useRef<number | null>(null);
+  useEffect(() => () => { if (tiltFrameRef.current !== null) cancelAnimationFrame(tiltFrameRef.current); }, []);
+  const { motionEnabled } = useNekbaarAgentProfile();
+  const motionAllowed = () => motionEnabled
+    && !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    if (motionEnabled) return;
+    // إطار ميلان معلّق ما يرجّعش الحركة بعد إيقافها.
+    if (tiltFrameRef.current !== null) { cancelAnimationFrame(tiltFrameRef.current); tiltFrameRef.current = null; }
+    setTilt({ rx: 0, ry: 0 });
+  }, [motionEnabled]);
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query) return;
+    const sync = () => {
+      if (!query.matches) return;
+      if (tiltFrameRef.current !== null) { cancelAnimationFrame(tiltFrameRef.current); tiltFrameRef.current = null; }
+      setTilt({ rx: 0, ry: 0 });
+    };
+    sync();
+    query.addEventListener?.('change', sync);
+    return () => query.removeEventListener?.('change', sync);
+  }, []);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || !motionAllowed()) return;
     const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: Number((-y * 8).toFixed(2)), ry: Number((x * 10).toFixed(2)) });
+    // تحديث واحد لكل إطار بدل إعادة رسم مع كل حركة مؤشر.
+    if (tiltFrameRef.current !== null) return;
+    tiltFrameRef.current = requestAnimationFrame(() => {
+      tiltFrameRef.current = null;
+      setTilt({ rx: Number((-y * 5).toFixed(2)), ry: Number((x * 6).toFixed(2)) });
+    });
   };
 
   const handlePointerLeave = () => {
+    // إطار معلّق ما يطبّقش ميلان بعد ما المؤشر مشي.
+    if (tiltFrameRef.current !== null) { cancelAnimationFrame(tiltFrameRef.current); tiltFrameRef.current = null; }
     setTilt({ rx: 0, ry: 0 });
   };
 
@@ -750,8 +695,8 @@ export const ThreeDInteractiveScene: React.FC<ThreeDInteractiveSceneProps> = ({
     <div
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      onClick={() => setTilt((prev) => ({ rx: prev.rx === 0 ? 4 : 0, ry: prev.ry === 0 ? -5 : 0 }))}
-      className="relative rounded-2xl p-4 select-none cursor-pointer transition-transform duration-200 ease-out"
+      onPointerCancel={handlePointerLeave}
+      className="relative min-w-0 rounded-2xl p-4 select-none transition-transform duration-200 ease-out motion-reduce:transition-none"
       style={{
         transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
         background:
@@ -766,10 +711,10 @@ export const ThreeDInteractiveScene: React.FC<ThreeDInteractiveSceneProps> = ({
       }}
     >
       {variant === 'hero-family' && (
-        <div className="flex flex-col items-center text-center space-y-2.5 min-w-[200px]">
+        <div className="flex min-w-0 flex-col items-center text-center space-y-2.5">
           <div className="flex items-center justify-center -space-x-2 rtl:space-x-reverse py-1">
-            <ThreeDChildAvatar name="عز" gender="boy" stageCode="5-8" accessoryTheme="astronaut" size="md" />
-            <ThreeDChildAvatar name="نور" gender="girl" stageCode="2-5" accessoryTheme="artist" size="md" />
+            <ThreeDChildAvatar gender="boy" stageCode="5-8" accessoryTheme="astronaut" size="md" />
+            <ThreeDChildAvatar gender="girl" stageCode="2-5" accessoryTheme="artist" size="md" />
           </div>
           <div className="flex items-center gap-1.5">
             <ThreeDIcon id="calendar" size={22} />
@@ -778,9 +723,9 @@ export const ThreeDInteractiveScene: React.FC<ThreeDInteractiveSceneProps> = ({
             <ThreeDIcon id="games" size={22} />
             <ThreeDIcon id="services" size={22} />
           </div>
-          {title && <div className="text-xs font-extrabold text-[var(--color-text)]">{title}</div>}
+          {title && <div className="max-w-full break-words text-xs font-extrabold text-slate-900">{title}</div>}
           {subtitle && (
-            <div className="text-[11px] text-[var(--color-role-text)] font-semibold tabular-nums">
+            <div className="max-w-full break-words text-[11px] text-slate-700 font-semibold tabular-nums">
               {subtitle}
             </div>
           )}
@@ -788,36 +733,36 @@ export const ThreeDInteractiveScene: React.FC<ThreeDInteractiveSceneProps> = ({
       )}
 
       {variant === 'health-hub' && (
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <ThreeDIcon id="health" size={40} />
             <ThreeDIcon id="media" size={36} />
             <ThreeDIcon id="assistant" size={36} />
           </div>
-          <div className="text-end">
-            <div className="text-xs font-extrabold text-[var(--color-text)]">
-              {title || 'مركز الصحة وعلم النفس التربوي ثلاثي الأبعاد'}
+          <div className="min-w-0 flex-1 text-end">
+            <div className="break-words text-xs font-extrabold text-slate-900">
+              {title || 'الصحة ومتابعة النمو'}
             </div>
-            <div className="text-[11px] text-[var(--color-muted)]">
-              {subtitle || 'محتوى علمي مطمئن ومراجع من مختصين'}
+            <div className="break-words text-[11px] font-semibold text-slate-700">
+              {subtitle || 'متابعة بسيطة، والمحتوى للتوعية بس'}
             </div>
           </div>
         </div>
       )}
 
       {variant === 'commerce-podium' && (
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <ThreeDIcon id="services" size={40} />
             <ThreeDIcon id="wishes" size={36} />
             <ThreeDIcon id="cart" size={36} />
           </div>
-          <div className="text-end">
-            <div className="text-xs font-extrabold text-[var(--color-text)]">
-              {title || 'منصة تسوق الأسرة ثلاثية الأبعاد'}
+          <div className="min-w-0 flex-1 text-end">
+            <div className="break-words text-xs font-extrabold text-slate-900">
+              {title || 'متجر الأسرة — معاينة'}
             </div>
-            <div className="text-[11px] text-[var(--color-muted)]">
-              {subtitle || 'ألعاب منتسوري، ملابس قطنية، وخدمات موثوقة'}
+            <div className="break-words text-[11px] font-semibold text-slate-700">
+              {subtitle || 'أمثلة للمعاينة، والشراء لسه مش مفعّل'}
             </div>
           </div>
         </div>

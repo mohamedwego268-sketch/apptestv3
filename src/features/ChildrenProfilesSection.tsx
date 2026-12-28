@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CHILD_COLOR_PALETTE_ORDER,
   CHILD_VISUAL_IDENTITY_THEMES,
@@ -8,13 +8,16 @@ import {
   LanguageCode,
   VoiceVaultMoment,
   calculateChildAge,
+  dateLocalISO,
   getChildVisualIdentitySpec,
+  isTaskCompletedOnDate,
+  isTaskScheduledForDate,
   locText,
   resolveChildColorTheme,
 } from '../domain/familySpaceCore';
-import { AVATAR_ACCESSORY_THEMES } from '../domain/assetManifest3D';
 import { getCardBackgroundSpec } from '../domain/cardBackgrounds';
 import {
+  FriendlyEmptyState,
   MasterPatternCard,
   PrimaryCtaButton,
   StarOfTheDayCrownBadge,
@@ -22,7 +25,7 @@ import {
 import { ThreeDChildAvatar, ThreeDIcon } from '../components/ThreeDVisuals';
 import { ChildGrowthChart } from '../components/ChildGrowthChart';
 import { ChildLifeTimelinePanel } from './ChildLifeTimelinePanel';
-import { SectionToolsDrawer } from '../components/SectionToolsDrawer';
+import { NourAgentMoment, nourFocusSoon, nourFormatGrowthMeasurement, nourListWindow, nourSafeGrowthMeasurement } from './NourDailyDelight';
 
 export interface ChildrenProfilesSectionProps {
   state: FamilySpaceState;
@@ -44,88 +47,115 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
   onChangeChildColorTheme,
 }) => {
   const isEn = lang === 'en';
+  const [growthOpen, setGrowthOpen] = useState(false);
+  // حد عرض للأطفال: أول دفعة بطاقات وحكايات، والباقي بعدد مخفي صريح.
+  const [visibleKidCount, setVisibleKidCount] = useState(12);
+  const kidWindow = nourListWindow(state.kids.length, visibleKidCount, 12);
+  const visibleKids = state.kids.slice(0, kidWindow.shown);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  // نجمة اليوم بعدّ واحد لكل الأطفال، مش مسح مهام كامل لكل بطاقة.
+  // مفتاح اليوم في الاعتماد: بعد نص الليل النجمة ما تفضلش بتاعة إمبارح.
+  const todayISO = dateLocalISO(new Date());
+  // كأب داخل بسرعة: عايز أعرف «لسه إيه النهاردة؟» من غير ما أفتح كل بطاقة.
+  // بنعدّ المجدول والمنجز الحقيقيين للنهاردة بس، من غير أي تقدير.
+  const todayByKid = useMemo(() => {
+    const counts = new Map<number, { scheduled: number; done: number }>();
+    for (const task of state.tasks) {
+      if (task.kidId == null || !isTaskScheduledForDate(task, todayISO)) continue;
+      const entry = counts.get(Number(task.kidId)) || { scheduled: 0, done: 0 };
+      entry.scheduled += 1;
+      if (isTaskCompletedOnDate(task, todayISO)) entry.done += 1;
+      counts.set(Number(task.kidId), entry);
+    }
+    return counts;
+  }, [state.tasks, todayISO]);
+  const hasRecordedGrowth = state.kids.some(
+    (kid) =>
+      nourSafeGrowthMeasurement(kid.growthHeightCm, 'heightCm') !== null ||
+      nourSafeGrowthMeasurement(kid.growthWeightKg, 'weightKg') !== null,
+  );
 
   return (
-    <section className="space-y-4" aria-label={isEn ? 'Your Children & Their Growth' : 'ملفات أطفالك ومراحل نموهم'}>
+    <section ref={sectionRef} tabIndex={-1} className="space-y-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] rounded-2xl" aria-label={isEn ? 'Your children and their growth' : 'أطفالك ونموهم'}>
       <div
         style={{ backgroundImage: getCardBackgroundSpec('children', state.darkMode).backgroundImageCss }}
         className="image-bg-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
       >
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="image-card-badge px-2.5 py-0.5 rounded-full text-xs font-extrabold">
-              {isEn ? 'Your children’s profiles and growth' : 'كل معلومات طفلك وتفاصيل نموه في مكان واحد'}
-            </span>
-          </div>
-          <h2 className="image-card-title text-base sm:text-lg font-extrabold leading-snug">
-            {isEn
-              ? 'Child Profiles & Growth'
-              : 'ملف طفلك ومتابعة نموه'}
+        <div>
+          <h2 className="image-card-title text-lg sm:text-xl font-extrabold leading-snug">
+            {isEn ? 'Your children & their growth' : 'أطفالك ونموهم'}
           </h2>
         </div>
-        <PrimaryCtaButton variant="teal" size="sm" onClick={onOpenAddChild}>
-          {isEn ? '+ Add Child Profile' : '+ إضافة طفل جديد'}
-        </PrimaryCtaButton>
+        {state.kids.length > 0 && (
+          <PrimaryCtaButton variant="teal" size="sm" onClick={onOpenAddChild}>
+            {isEn ? '+ Add a child' : '+ إضافة طفل'}
+          </PrimaryCtaButton>
+        )}
       </div>
 
-      <SectionToolsDrawer
-        language={lang}
-        sectionId="children"
-        titleAr="أدوات ملفات الأطفال"
-        titleEn="Children tools"
-        badgeCount={state.kids.length}
-        quickActions={[
-          {
-            id: 'add-child',
-            icon: '➕',
-            labelAr: '+ إضافة طفل',
-            labelEn: '+ Add Child',
-            onClick: onOpenAddChild,
-          },
-          ...state.kids.map((kid) => ({
-            id: `edit-kid-${kid.id}`,
-            icon: kid.gender === 'girl' ? '👧' : '👦',
-            labelAr: `ملف ${locText(kid.name, 'ar')}`,
-            labelEn: `${locText(kid.name, 'en')} Profile`,
-            onClick: () => onOpenEditChild(kid),
-          })),
-        ]}
+
+      {/* لحظة واحدة للأطفال والنمو، من غير قيم مخترعة */}
+      <NourAgentMoment
+        testId="children-agent-moment"
+        size={40}
+        isEn={isEn}
+        mood={state.kids.length === 0 ? 'welcome' : 'idle'}
+        textAr={
+          state.kids.length === 0
+            ? 'أهلًا بيكم، نبدأ بأول طفل؟'
+            : hasRecordedGrowth
+              ? state.kids.length === 1
+                ? `كل قياس متسجل بيحكي حكاية نمو ${locText(state.kids[0].name, lang)}`
+                : 'كل قياس متسجل بيحكي حكاية نمو'
+              : 'لسه هنسجل أول قياس، على مهلنا خالص'
+        }
+        textEn={
+          state.kids.length === 0
+            ? 'Welcome — shall we start with your first child?'
+            : hasRecordedGrowth
+              ? state.kids.length === 1
+                ? `Every recorded measure tells ${locText(state.kids[0].name, lang)}’s growth story`
+                : 'Every recorded measure tells a growth story'
+              : 'No measure recorded yet — no rush at all'
+        }
       />
 
-      {/* Interactive Recharts Growth Visualization (Height & Weight over Time) */}
-      {state.kids.length > 0 && (
-        <ChildGrowthChart
-          kids={state.kids}
-          language={lang}
-          darkMode={Boolean(state.darkMode)}
-          onEditChildGrowth={onOpenEditChild}
-        />
-      )}
-
       {state.kids.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--color-border)] dark:border-[#1E3646] p-6 text-center text-xs sm:text-sm font-bold text-[var(--color-muted)]">
-          {isEn
-            ? 'No children added yet. Tap "+ Add Child Profile" to add your first child.'
-            : 'لسه مفيش أطفال مضافين. اضغط على «إضافة طفل جديد» عشان تضيف أول طفل.'}
-        </div>
+        <FriendlyEmptyState
+          presence="none"
+          id="empty-children-state"
+          iconId="children"
+          tone="teal"
+          title={isEn ? 'No children here yet' : 'لسه مفيش أطفال هنا'}
+          subtitle={
+            isEn
+              ? 'Add your first child, and their day will come together here.'
+              : 'أضيفوا أول طفل، ويومه هيتجمع هنا.'
+          }
+          actionLabel={isEn ? '+ Add a child' : '+ إضافة طفل'}
+          onAction={onOpenAddChild}
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {state.kids.map((kid) => {
+          {visibleKids.map((kid) => {
             const ageInfo = calculateChildAge(kid.birth, state.language);
-            const kidTasksCount = state.tasks.filter((tItem) => Number(tItem.kidId) === kid.id).length;
-            const kidEventsCount = state.events.filter((ev) => Number(ev.childId) === kid.id).length;
-            const kidWishesCount = state.wishes.filter((w) => Number(w.kid) === kid.id).length;
-            const themeObj =
-              AVATAR_ACCESSORY_THEMES.find((th) => th.id === kid.avatarTheme) ||
-              AVATAR_ACCESSORY_THEMES[0];
             const displayKidName = locText(kid.name, lang);
             const resolvedColorId = resolveChildColorTheme(kid, state.kids);
             const visualSpec = getChildVisualIdentitySpec(resolvedColorId);
             const cardTone = visualSpec.cardTone;
 
-            const kidDoneTasksCount = state.tasks.filter(
-              (tItem) => tItem.done && Number(tItem.kidId) === kid.id
-            ).length;
+            // نجمة اليوم بإنجاز النهاردة الحقيقي بس: مهمة مجدولة النهاردة
+            // وخلصت النهاردة، مش done قديم شايل من يوم فات.
+            const kidToday = todayByKid.get(kid.id) || { scheduled: 0, done: 0 };
+            const kidDoneTasksCount = kidToday.done;
+            const kidRemainingToday = Math.max(0, kidToday.scheduled - kidToday.done);
+            const todayNextStep = kidToday.scheduled === 0
+              ? (isEn ? 'No tasks scheduled today' : 'مفيش مهام مجدولة النهاردة')
+              : kidRemainingToday === 0
+                ? (isEn ? `All ${kidToday.scheduled} of today’s tasks are done 🎉` : `خلصت مهام النهاردة كلها (${kidToday.scheduled}) 🎉`)
+                : (isEn ? `${kidRemainingToday} of ${kidToday.scheduled} tasks left today` : `لسه ${kidRemainingToday} من ${kidToday.scheduled} مهمة النهاردة`);
+            const safeHeightCm = nourFormatGrowthMeasurement(kid.growthHeightCm, 'heightCm');
+            const safeWeightKg = nourFormatGrowthMeasurement(kid.growthWeightKg, 'weightKg');
 
             return (
               <MasterPatternCard
@@ -137,10 +167,12 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                 onThumbnailClick={() => onOpenEditChild(kid)}
                 topLeftBadge={ageInfo.label}
                 topRightBadge={
-                  <StarOfTheDayCrownBadge
-                    language={lang}
-                    completedCount={kidDoneTasksCount}
-                  />
+                  kidDoneTasksCount > 0 ? (
+                    <StarOfTheDayCrownBadge
+                      language={lang}
+                      completedCount={kidDoneTasksCount}
+                    />
+                  ) : undefined
                 }
                 titlePrefixSlot={
                   <ThreeDChildAvatar
@@ -155,69 +187,31 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                 }
                 title={displayKidName}
                 metaLeft={
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5">
                     <ThreeDIcon id="health" size={14} />
                     <span>{ageInfo.stageTitle}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {kid.photoDataUrl && !kid.useIllustratedAvatar
-                        ? isEn
-                          ? '📸 Real Photo'
-                          : '📸 صورة حقيقية'
-                        : isEn
-                        ? `✨ ${themeObj.labelEn}`
-                        : `✨ ${themeObj.labelAr}`}
-                    </span>
                   </span>
                 }
-                metaRightAction={
-                  <button
-                    type="button"
-                    onClick={() => onOpenEditChild(kid)}
-                    className="min-h-[44px] px-2.5 text-xs font-extrabold text-[#0d9488] dark:text-[#A5F3FC] hover:underline cursor-pointer"
-                  >
-                    {isEn ? 'Edit Child Info' : 'تعديل بيانات الطفل'}
-                  </button>
-                }
                 bodyContent={
-                  <div className="space-y-3">
-                    {/* Compact Visual Tags for Growth & Linked Counts */}
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2 text-center">
-                        <div className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                          {isEn ? 'Routine' : 'الروتين'}
-                        </div>
-                        <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
-                          {kidTasksCount} {isEn ? 'tasks' : 'مهام'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2 text-center">
-                        <div className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                          {isEn ? 'Events' : 'المواعيد'}
-                        </div>
-                        <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
-                          {kidEventsCount} {isEn ? 'events' : 'موعد'}
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2 text-center">
-                        <div className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
-                          {isEn ? 'Wishes' : 'الأمنيات'}
-                        </div>
-                        <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] tabular-nums">
-                          {kidWishesCount} {isEn ? 'wishes' : 'أمنية'}
-                        </div>
-                      </div>
-                    </div>
-
+                  <details className="group">
+                    <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-1 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]">
+                      <span>{isEn ? 'More about them' : 'تفاصيل أكتر'} · {todayNextStep}</span>
+                      <span className="transition-transform motion-reduce:transition-none group-open:rotate-180" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div className="space-y-3 pt-1">
+                    <p role="status" className="rounded-xl border border-[#0d9488]/25 bg-[#e6f4f1] dark:border-[#0d9488]/35 dark:bg-[#142430] px-3 py-2 text-xs font-extrabold leading-relaxed text-[#134e4a] dark:text-[#99f6e4]">
+                      {isEn ? 'Next step today: ' : 'خطوة النهاردة: '}{todayNextStep}
+                      {kidToday.scheduled === 0 && (isEn ? ' — add one from the routine when you are ready.' : ' — زوّدوا واحدة من الروتين وقت ما تحبوا.')}
+                    </p>
                     {/* Dedicated Color Identity Selector */}
                     <div className="rounded-xl bg-white/85 dark:bg-[#142430] border border-white dark:border-[#1E3646] p-2.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC]">
-                        {isEn ? 'Command Center Color:' : 'لون مركز قيادة الطفل:'}{' '}
+                        {isEn ? 'Child color:' : 'لون الطفل:'}{' '}
                         <span className="text-[var(--color-muted)] dark:text-[#94A3B8]">
                           {isEn ? visualSpec.labelEn : visualSpec.labelAr}
                         </span>
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={isEn ? `Color for ${displayKidName}` : `لون ${displayKidName}`}>
                         {CHILD_COLOR_PALETTE_ORDER.map((colorId) => {
                           const cSpec = CHILD_VISUAL_IDENTITY_THEMES[colorId];
                           const isSelectedColor = resolvedColorId === colorId;
@@ -232,14 +226,20 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                                   : `تغيير لون ${displayKidName} إلى ${cSpec.labelAr}`
                               }
                               aria-pressed={isSelectedColor}
+                              disabled={!onChangeChildColorTheme}
                               onClick={() => onChangeChildColorTheme?.(kid.id, colorId)}
-                              style={{ backgroundColor: cSpec.swatchHex }}
-                              className={`h-6 w-6 rounded-full border-2 transition-transform cursor-pointer ${
-                                isSelectedColor
-                                  ? 'border-slate-900 dark:border-white scale-110 ring-2 ring-offset-1 ring-slate-400'
-                                  : 'border-white/80 opacity-80 hover:opacity-100'
-                              }`}
-                            />
+                              className="grid h-11 w-11 shrink-0 place-items-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                            >
+                              <span
+                                aria-hidden="true"
+                                style={{ backgroundColor: cSpec.swatchHex }}
+                                className={`h-6 w-6 rounded-full border-2 transition-transform motion-reduce:transition-none ${
+                                  isSelectedColor
+                                    ? 'border-slate-900 dark:border-white scale-110 ring-2 ring-offset-1 ring-slate-400'
+                                    : 'border-white/80 opacity-80'
+                                }`}
+                              />
+                            </button>
                           );
                         })}
                       </div>
@@ -250,34 +250,44 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
                       <div className="font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] mb-1">
                         {isEn ? 'Interests:' : 'الحاجات اللي بيحبها:'}
                       </div>
-                      {locText(kid.interests || 'لم تحدد الاهتمامات بعد', lang)} ·{' '}
-                      {isEn ? 'Vaccinations:' : 'التطعيمات:'}{' '}
-                      {(kid.vaccinationsNote ? locText(kid.vaccinationsNote, lang) : (isEn ? 'Not recorded' : 'غير مسجل'))}
+                      {kid.interests
+                        ? locText(kid.interests, lang)
+                        : isEn
+                        ? 'Nothing added yet — edit the profile to add what they love.'
+                        : 'لسه ما اتضافتش — عدّلوا الملف وأضيفوا اللي بيحبه.'}
                     </div>
-                  </div>
+                    </div>
+                  </details>
                 }
                 footerLeft={
                   <span dir="ltr" className="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-[#A5F3FC] tabular-nums">
-                    {kid.growthHeightCm ? `${kid.growthHeightCm} ${isEn ? 'cm' : 'سم'}` : ''}
-                    {kid.growthHeightCm && kid.growthWeightKg ? ' · ' : ''}
-                    {kid.growthWeightKg ? `${kid.growthWeightKg} ${isEn ? 'kg' : 'كجم'}` : ''}
+                    {safeHeightCm !== null ? `${safeHeightCm} ${isEn ? 'cm' : 'سم'}` : ''}
+                    {safeHeightCm !== null && safeWeightKg !== null ? ' · ' : ''}
+                    {safeWeightKg !== null ? `${safeWeightKg} ${isEn ? 'kg' : 'كجم'}` : ''}
+                    {safeHeightCm === null && safeWeightKg === null && (
+                      <span dir={isEn ? 'ltr' : 'rtl'} className="text-xs font-bold text-[var(--color-muted)] dark:text-[#94A3B8]">
+                        {isEn ? 'Height & weight not recorded yet' : 'لسه ما اتسجلش الطول والوزن'}
+                      </span>
+                    )}
                   </span>
                 }
                 footerRight={
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      aria-label={isEn ? `Edit ${displayKidName}` : `تعديل ${displayKidName}`}
                       onClick={() => onOpenEditChild(kid)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] shadow-2xs cursor-pointer"
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-extrabold border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] text-[var(--color-text)] dark:text-[#F8FAFC] shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
                     >
-                      {isEn ? 'Edit Child Profile' : 'تعديل ملف الطفل'}
+                      {isEn ? 'Edit' : 'تعديل'}
                     </button>
                     <button
                       type="button"
+                      aria-label={isEn ? `Delete ${displayKidName}` : `حذف ${displayKidName}`}
                       onClick={() => onConfirmDeleteChild(kid.id)}
-                      className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border border-red-200 dark:border-red-900/60 bg-white dark:bg-[#142430] text-red-700 dark:text-red-300 cursor-pointer"
+                      className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border border-red-200 dark:border-red-900/60 bg-white dark:bg-[#142430] text-red-700 dark:text-red-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e86a3d]"
                     >
-                      {isEn ? 'Delete' : 'حذف الملف'}
+                      {isEn ? 'Delete' : 'حذف'}
                     </button>
                   </div>
                 }
@@ -287,7 +297,38 @@ export const ChildrenProfilesSection: React.FC<ChildrenProfilesSectionProps> = (
         </div>
       )}
 
-      {state.kids.map((kid) => (
+      {kidWindow.hidden > 0 && (
+        <button
+          type="button"
+          onClick={() => { setVisibleKidCount(kidWindow.nextVisible); if (kidWindow.nextVisible >= state.kids.length) nourFocusSoon(() => sectionRef.current); }}
+          className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] dark:border-[#1E3646] px-3 text-xs font-extrabold text-[#0d9488] dark:text-[#2DD4BF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488]"
+        >
+          {isEn ? `Show more children (${kidWindow.hidden} hidden)` : `عرض أطفال أكتر (${kidWindow.hidden} مخفيين)`}
+        </button>
+      )}
+
+      {/* Interactive Recharts Growth Visualization (Height & Weight over Time) */}
+      {state.kids.length > 0 && (
+        <details open={growthOpen} onToggle={(event) => setGrowthOpen(event.currentTarget.open)} className="group rounded-[20px] border border-[var(--color-border)] dark:border-[#1E3646] bg-[var(--color-surface)] dark:bg-[#101D26]">
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-extrabold text-[var(--color-text)] dark:text-[#F8FAFC] [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d9488] rounded-[20px]">
+            <span>{isEn ? 'Growth over time' : 'نموهم مع الوقت'}</span>
+            <span className="text-[var(--color-muted)] transition-transform motion-reduce:transition-none group-open:rotate-180" aria-hidden="true">⌄</span>
+          </summary>
+          {growthOpen && (
+          <div className="px-2 pb-2">
+            <ChildGrowthChart
+              kids={state.kids}
+              language={lang}
+              darkMode={Boolean(state.darkMode)}
+              onEditChildGrowth={onOpenEditChild}
+            />
+          </div>
+          )}
+        </details>
+      )}
+
+      {/* حكاية كل طفل بفتحة واحدة بس: اللوحة نفسها قابلة للطي وبتتحمل عند الفتح */}
+      {visibleKids.map((kid) => (
         <ChildLifeTimelinePanel
           key={kid.id}
           childId={kid.remoteId}

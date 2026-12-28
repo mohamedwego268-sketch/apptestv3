@@ -26,6 +26,8 @@ import {
   evaluateAuthSessionResponse,
   mapChildProfileToContractRow,
 } from '../domain/supabaseDatabaseContract';
+import { stripSecretsForLocalPersistence } from './familyStorageService';
+import { safeHttpsUrl } from './safeHttpsUrl';
 
 export const SUPABASE_PROJECT_URL = SUPABASE_URL;
 export { SUPABASE_ANON_KEY };
@@ -51,6 +53,123 @@ export function isValidUuid(value: unknown): value is string {
   if (!trimmed || trimmed === String(SHARED_FAMILY_ID)) return false;
   return UUID_V4_OR_GENERIC_REGEX.test(trimmed);
 }
+
+/** نص راجع من قاعدة/مدخل: حد طول، لا أحرف تحكم/اتجاهية، ولا قيمة سرية عالية الثقة. */
+export function cleanServiceText(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string') return '';
+  const capped = value
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLength)
+    .trim();
+  return stripSecretsForLocalPersistence(capped);
+}
+
+/** تاريخ ميلاد طفل حقيقي: صيغة دقيقة، مش مستقبلي، وعمر معقول (لحد ٢٥ سنة). */
+export function isPlausibleChildBirthDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return false;
+  const clean = value.trim();
+  const time = new Date(`${clean}T12:00:00Z`).getTime();
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== clean) return false;
+  const now = Date.now();
+  return time <= now && time >= now - 25 * 365.25 * 24 * 60 * 60 * 1000;
+}
+
+/** قياس نمو واقعي؛ صفر/سالب/NaN/أرقام خيالية ترجع null مش تتعرض كحقيقة. */
+export function plausibleGrowthValue(
+  value: unknown,
+  min: number,
+  max: number
+): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+    ? value
+    : null;
+}
+
+/** تفاصيل ملف طفل JSON حر: أسرار تتشال وحجم محدود، وإلا كائن فاضي. */
+export function sanitizeProfileDetails(value: unknown): ChildProfileDetails {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const clean = stripSecretsForLocalPersistence(value as Record<string, unknown>);
+  try {
+    return JSON.stringify(clean).length <= 32_000
+      ? (clean as ChildProfileDetails)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** طابع تأكيد/انتهاء صالح فعلًا، مش أي نص غير فاضي أو تاريخ مستقبلي ملعوب فيه. */
+export function isValidPastTimestamp(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const clean = value.trim();
+  // Supabase بيرجع ISO؛ «123» أو «Jan 1 2026» أو سنة قديمة جدًا مش
+  // طابع تأكيد قناة حقيقي حتى لو Date عرف يفسرهم.
+  const match = clean.match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?)?$/
+  );
+  if (!match) return false;
+  const [, year, month, day, hour, minute, second] = match;
+  const dateOnly = `${year}-${month}-${day}`;
+  const dateCheck = new Date(`${dateOnly}T12:00:00Z`);
+  if (
+    !Number.isFinite(dateCheck.getTime()) ||
+    dateCheck.toISOString().slice(0, 10) !== dateOnly ||
+    (hour !== undefined && Number(hour) > 23) ||
+    (minute !== undefined && Number(minute) > 59) ||
+    (second !== undefined && Number(second) > 59)
+  ) return false;
+  const time = new Date(clean).getTime();
+  return (
+    Number.isFinite(time) &&
+    time >= Date.UTC(2000, 0, 1) &&
+    time <= Date.now() + 5 * 60 * 1000
+  );
+}
+
+/**
+ * جلسة حية فعلًا: حدث خروج أو انتهاء غائب/منتهي مش جلسة، حتى لو
+ * كائن session القديم لسه واصل في الحدث. جلسات Supabase الحقيقية
+ * دايمًا فيها expires_at بالثواني ومستخدم UUID.
+ */
+export function isLiveAuthSession(session: unknown, event?: unknown): boolean {
+  if (event === 'SIGNED_OUT' || !session || typeof session !== 'object') return false;
+  const candidate = session as {
+    access_token?: unknown;
+    expires_at?: unknown;
+    user?: { id?: unknown };
+  };
+  const nowSec = Date.now() / 1000;
+  return (
+    // مرحلة ١٩: جلسة Supabase الحقيقية دايمًا فيها access_token؛
+    // كائن uuid+انتهاء بس من تخزين ملعوب فيه مش جلسة حية.
+    typeof candidate.access_token === 'string' &&
+    candidate.access_token.trim().length >= 8 &&
+    !/\s/.test(candidate.access_token.trim()) &&
+    isValidUuid(candidate.user?.id) &&
+    typeof candidate.expires_at === 'number' &&
+    Number.isFinite(candidate.expires_at) &&
+    candidate.expires_at > nowSec &&
+    // انتهاء واقعي بالثواني: توكن وصول Supabase ساعات، فحد ٣٠ يوم
+    // سخي — قيمة بالملي ثانية أو سنة ٩٩٩٩ جلسة ملعوب فيها مش حية.
+    candidate.expires_at <= nowSec + 30 * 24 * 60 * 60
+  );
+}
+
+function isValidTimeZone(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value.trim() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const CHILD_AVATAR_THEMES = new Set([
+  'astronaut', 'artist', 'scientist', 'athlete', 'reader', 'nature',
+]);
 
 /**
  * Database Table Names Bound to Nekbaar (نكبر)
@@ -197,14 +316,15 @@ export async function withSupabaseRetry<T>(
 }
 
 /**
- * Generates a deterministic, secure family pairing token for QR Code & OTP Co-Parent linking.
+ * رمز ربط أسرة: عشوائي آمن دايمًا. الصيغة القديمة كانت متوقعة من
+ * familyId وآخر ٤ أرقام جوال، فالمعاملات دي ما عادتش تدخل الرمز
+ * أصلًا (محفوظة بس لتوافق الاستدعاءات القديمة).
  */
 export function generateFamilyPairingToken(
-  familyId: string | number = SHARED_FAMILY_ID,
-  partnerPhone: string = '559876543'
+  _familyId: string | number = SHARED_FAMILY_ID,
+  _partnerPhone: string = ''
 ): string {
-  const cleanDigits = partnerPhone.replace(/\D/g, '').slice(-4) || '2026';
-  return `NEKBAAR-FAM-${familyId}-${cleanDigits}-SECURE`;
+  return generateSecureFamilyPairingToken();
 }
 
 /**
@@ -287,6 +407,47 @@ function isUndefinedColumnError(err: { code?: string; message?: string } | null 
 const inFlightFamilyContextRequests = new WeakMap<object, Promise<VerifiedSupabaseFamilyContext>>();
 
 /**
+ * سباق جلسة: لو الحساب اتبدّل/خرج أثناء استعلام العضوية، النتيجة
+ * القديمة ما ترجعش كأنها جلسة حالية (كتابة بتوكن حساب وfamily_id
+ * حساب تاني). بنسمع أحداث Auth مرة واحدة لكل عميل ونقارن uid
+ * الحدث الأخير بـuid الجلسة اللي بدأنا بيها؛ نفس الحساب (تجديد
+ * توكن/تحديث مستخدم) ما يبطلش الطلب. عملاء اختبار بلا مستمع
+ * بيعدّوا زي ما هم.
+ */
+const authSessionWatchers = new WeakMap<object, { lastUid: string | null | undefined }>();
+
+function watchAuthSession(client: SupabaseClient): { lastUid: string | null | undefined } {
+  const key = client as unknown as object;
+  let watcher = authSessionWatchers.get(key);
+  if (watcher) return watcher;
+  watcher = { lastUid: undefined };
+  authSessionWatchers.set(key, watcher);
+  try {
+    client.auth?.onAuthStateChange?.((_event, session) => {
+      watcher!.lastUid = session?.user?.id ?? null;
+    });
+  } catch {
+    // مستمع غير متاح: نكمل من غيره بدل ما نكسر التحقق.
+  }
+  return watcher;
+}
+
+/** أكواد دعوة معروفة بس اللي تعدي من رسالة RPC؛ باقي النص الخام لا. */
+const KNOWN_INVITATION_ERROR_CODES = [
+  'INVITATION_EXPIRED',
+  'INVITATION_IDENTITY_MISMATCH',
+  'INVITATION_NOT_FOUND',
+  'FAMILY_DATA_EXISTS',
+  'IDENTITY_NOT_VERIFIED',
+] as const;
+
+function safeInvitationErrorMessage(raw: unknown, fallback: string): string {
+  const text = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
+  const code = KNOWN_INVITATION_ERROR_CODES.find((known) => text.includes(known));
+  return code ? `${fallback} (${code})` : fallback;
+}
+
+/**
  * Strictly resolves an authenticated Supabase Auth session AND verifies the user's real
  * `family_id` UUID directly from database membership (`public.users`), NEVER trusting
  * `localStorage`, `SHARED_FAMILY_ID = 1`, or unverified `user_metadata.family_id`.
@@ -317,6 +478,7 @@ export async function resolveVerifiedFamilyContext(
     return existingInFlight;
   }
 
+  const sessionWatcher = watchAuthSession(activeClient);
   const requestPromise = (async (): Promise<VerifiedSupabaseFamilyContext> => {
   try {
     const { data: sessionRes, error: sessionErr } = await withSupabaseTimeout(
@@ -325,7 +487,10 @@ export async function resolveVerifiedFamilyContext(
     );
     const session = sessionRes?.session;
     const sessionUser = session?.user;
-    if (sessionErr || !session || !sessionUser || !isValidUuid(sessionUser.id)) {
+    // جلسة من غير انتهاء صالح/منتهية مش جلسة حية حتى لو getSession
+    // رجّع كائن مستخدم من التخزين — نفس بوابة باقي الخدمات بالظبط،
+    // فالتحقق المركزي ما يبقاش أضعف من سطح المحتوى أو التسجيل.
+    if (sessionErr || !isLiveAuthSession(session) || !sessionUser || !isValidUuid(sessionUser.id)) {
       return {
         authenticated: false,
         userId: null,
@@ -335,22 +500,16 @@ export async function resolveVerifiedFamilyContext(
         phoneVerified: false,
         verifiedFamilyId: null,
         userRow: null,
-        error: sessionErr?.message || 'Unauthenticated: no active Supabase Auth session.',
+        error: 'Unauthenticated: no active Supabase Auth session.',
       };
     }
 
     const authUid = sessionUser.id.trim();
-    const userEmail = sessionUser.email?.trim() || null;
-    const emailVerified = Boolean(
-      (typeof sessionUser.email_confirmed_at === 'string' &&
-        sessionUser.email_confirmed_at.trim().length > 0) ||
-        (typeof (sessionUser as unknown as Record<string, unknown>).confirmed_at === 'string' &&
-          String((sessionUser as unknown as Record<string, unknown>).confirmed_at).trim().length > 0)
-    );
-    const phoneVerified = Boolean(
-      typeof sessionUser.phone_confirmed_at === 'string' &&
-        sessionUser.phone_confirmed_at.trim().length > 0
-    );
+    const userEmail = cleanServiceText(sessionUser.email, 254) || null;
+    // confirmed_at العام ممكن يكون تأكيد جوال، فمش دليل تأكيد بريد؛
+    // وكل قناة بتتأكد بطابعها هي وبس وبتاريخ صالح مش مستقبلي.
+    const emailVerified = isValidPastTimestamp(sessionUser.email_confirmed_at);
+    const phoneVerified = isValidPastTimestamp(sessionUser.phone_confirmed_at);
 
     // Verify real family ownership from the `users` table by authenticated `auth_user_id`
     const { data: userRows, error: userErr } = await withSupabaseTimeout(
@@ -362,6 +521,25 @@ export async function resolveVerifiedFamilyContext(
       2500
     );
 
+    // مرحلة ١٧: فحص التبديل قبل فرع خطأ الاستعلام كمان — خروج/تبديل
+    // أثناء استعلام فاشل ما يرجعش authenticated بهوية الحساب القديم.
+    if (
+      sessionWatcher.lastUid !== undefined &&
+      sessionWatcher.lastUid !== authUid
+    ) {
+      return {
+        authenticated: false,
+        userId: null,
+        profileUserId: null,
+        email: null,
+        emailVerified: false,
+        phoneVerified: false,
+        verifiedFamilyId: null,
+        userRow: null,
+        error: 'Unauthenticated: the session changed during verification.',
+      };
+    }
+
     if (userErr) {
       return {
         authenticated: true,
@@ -372,7 +550,7 @@ export async function resolveVerifiedFamilyContext(
         phoneVerified,
         verifiedFamilyId: null,
         userRow: null,
-        error: userErr.message,
+        error: 'Unable to verify family membership right now.',
       };
     }
 
@@ -380,6 +558,21 @@ export async function resolveVerifiedFamilyContext(
       Array.isArray(userRows) && userRows.length > 0
         ? (userRows[0] as Record<string, unknown>)
         : null;
+    // صف المستخدم راجع بـselect('*'): اللي يطلع لباقي الخدمات قائمة
+    // سماح بس، أي عمود داخلي إضافي ما يعدّيش.
+    const safeRow: Record<string, unknown> | null = row
+      ? {
+          id: typeof row.id === 'string' ? row.id.trim() : row.id,
+          auth_user_id: typeof row.auth_user_id === 'string' ? row.auth_user_id.trim() : row.auth_user_id,
+          family_id: typeof row.family_id === 'string' ? row.family_id.trim() : row.family_id,
+          full_name: cleanServiceText(row.full_name, 120),
+          role: cleanServiceText(row.role, 32),
+          email: cleanServiceText(row.email, 254),
+          phone: cleanServiceText(row.phone, 32),
+          country: cleanServiceText(row.country, 8),
+          is_legacy_orphan: row.is_legacy_orphan === true,
+        }
+      : null;
 
     if (row?.is_legacy_orphan === true) {
       return {
@@ -391,8 +584,8 @@ export async function resolveVerifiedFamilyContext(
         emailVerified,
         phoneVerified,
         verifiedFamilyId: null,
-        userRow: row,
-        error: 'Profile row is quarantined as a legacy orphan and cannot grant family ownership.',
+        userRow: safeRow,
+        error: 'This account is not linked to a verified family workspace.',
       };
     }
 
@@ -403,9 +596,7 @@ export async function resolveVerifiedFamilyContext(
     const dbFamilyId =
       row && typeof row.family_id === 'string' ? row.family_id.trim() : null;
     const rowFullName =
-      row && typeof row.full_name === 'string' && row.full_name.trim()
-        ? row.full_name.trim()
-        : null;
+      cleanServiceText(row?.full_name, 120) || null;
     const normalizedRowRole =
       row && typeof row.role === 'string' ? row.role.trim().toLowerCase() : '';
     const rowRole: 'father' | 'mother' | null =
@@ -415,7 +606,7 @@ export async function resolveVerifiedFamilyContext(
           ? 'mother'
           : null;
     const rowPhone =
-      row && typeof row.phone === 'string' && row.phone.trim() ? row.phone.trim() : null;
+      cleanServiceText(row?.phone, 32) || null;
 
     if (
       !isValidUuid(rowAuthUserId) ||
@@ -434,11 +625,8 @@ export async function resolveVerifiedFamilyContext(
         emailVerified,
         phoneVerified,
         verifiedFamilyId: null,
-        userRow: row,
-        error:
-          row && !('family_id' in row)
-            ? 'Live public.users table is missing column family_id (Phase 2 migration required).'
-            : 'No verified UUID family_id linked to authenticated user (auth_user_id) in database.',
+        userRow: safeRow,
+        error: 'No verified family workspace is linked to this account.',
       };
     }
 
@@ -454,7 +642,7 @@ export async function resolveVerifiedFamilyContext(
       emailVerified,
       phoneVerified,
       verifiedFamilyId: dbFamilyId,
-      userRow: row,
+      userRow: safeRow,
       error: null,
     };
   } catch (err) {
@@ -467,7 +655,7 @@ export async function resolveVerifiedFamilyContext(
       phoneVerified: false,
       verifiedFamilyId: null,
       userRow: null,
-      error: err instanceof Error ? err.message : 'Failed to verify authenticated family context.',
+      error: 'Failed to verify authenticated family context.',
     };
   }
   })().finally(() => {
@@ -500,13 +688,13 @@ export async function ensureSharedFamilyRecordInSupabase(
   const country: CountryCode = resolveCountryCode(params?.country, 'EG');
   const fallbackRecord: Family = {
     id: rawFamilyId,
-    family_name: params?.familyName?.trim() || 'أسرة أحمد ومريم — نكبر',
+    family_name: cleanServiceText(params?.familyName, 160) || 'أسرة نكبر',
     country,
-    city: params?.city?.trim() || getDefaultCityForCountry(country),
+    city: cleanServiceText(params?.city, 120) || getDefaultCityForCountry(country),
     currency: isSupportedCurrencyCode(params?.currency)
       ? resolveCurrencyCode(params?.currency, country)
       : getSuggestedCurrencyForCountry(country),
-    active_parent: params?.activeParent || 'mother',
+    active_parent: params?.activeParent === 'father' ? 'father' : 'mother',
     updated_at: new Date().toISOString(),
   };
 
@@ -608,7 +796,7 @@ export async function ensureSharedFamilyRecordInSupabase(
       return {
         family: verifiedFamilyRecord,
         synced: false,
-        error: updateRes.error.message,
+        error: 'Failed to update the existing family record.',
       };
     }
 
@@ -629,7 +817,7 @@ export async function ensureSharedFamilyRecordInSupabase(
     return {
       family: verifiedFamilyRecord,
       synced: false,
-      error: err instanceof Error ? err.message : 'Failed to update the existing family record.',
+      error: 'Failed to update the existing family record.',
     };
   }
 }
@@ -692,70 +880,49 @@ export async function fetchUsersFromSupabase(
     );
 
     if (error) {
-      return { data: [], resolvedFamilyId: targetFamilyUuid, error: error.message };
+      return { data: [], resolvedFamilyId: targetFamilyUuid, error: 'Unable to load family members.' };
     }
 
     if (!Array.isArray(data) || data.length === 0) {
       return { data: [], resolvedFamilyId: targetFamilyUuid, error: null };
     }
 
-    let detectedFamilyId: string | number = targetFamilyUuid;
+    // صف من أسرة تانية (RLS أدمن/بيانات تالفة) ما يدخلش، والدور من
+    // عمود الدور بس مش من الاسم، وغياب verified مش معناه موثّق.
+    const mappedUsers: User[] = data
+      .filter((row: Record<string, unknown>) =>
+        row && typeof row === 'object' &&
+        (!isValidUuid(row.family_id) || row.family_id.trim() === targetFamilyUuid))
+      .slice(0, 20)
+      .map((row: Record<string, unknown>) => {
+        const rawName =
+          cleanServiceText(row.name, 120) ||
+          cleanServiceText(row.full_name, 120) ||
+          cleanServiceText(row.first_name, 120);
+        const rawRole = cleanServiceText(row.role, 32).toLowerCase();
+        const isMother = rawRole === 'mother' || rawRole === 'mom' || rawRole === 'الأم';
+        const phoneVal =
+          cleanServiceText(row.phone, 32) || cleanServiceText(row.phone_number, 32);
+        return {
+          id: isValidUuid(row.id) ? row.id.trim() : isMother ? 'parent-maryam' : 'parent-ahmad',
+          family_id: targetFamilyUuid,
+          name: rawName,
+          full_name: cleanServiceText(row.full_name, 120) || rawName,
+          role: isMother ? 'mother' : 'father',
+          phone: phoneVal,
+          phone_number: phoneVal,
+          email: cleanServiceText(row.email, 254) || undefined,
+          country: resolveCountryCode(row.country, 'EG'),
+          verified: row.verified === true,
+        };
+      });
 
-    const mappedUsers: User[] = data.map((row: Record<string, unknown>) => {
-      const rawName =
-        (typeof row.name === 'string' && row.name.trim()) ||
-        (typeof row.full_name === 'string' && row.full_name.trim()) ||
-        (typeof row.first_name === 'string' && row.first_name.trim()) ||
-        '';
-
-      const rawRole = typeof row.role === 'string' ? row.role.toLowerCase() : '';
-      const isMother =
-        rawRole === 'mother' ||
-        rawRole === 'mom' ||
-        rawRole.includes('أم') ||
-        rawName.includes('مريم') ||
-        rawName.toLowerCase().includes('mariam') ||
-        rawName.toLowerCase().includes('maryam');
-
-      const phoneVal =
-        (typeof row.phone === 'string' && row.phone.trim()) ||
-        (typeof row.phone_number === 'string' && row.phone_number.trim()) ||
-        '';
-
-      const rowFamilyId = isValidUuid(row.family_id)
-        ? row.family_id.trim()
-        : targetFamilyUuid;
-
-      detectedFamilyId = rowFamilyId;
-
-      return {
-        id:
-          typeof row.id === 'string' && row.id.trim()
-            ? row.id.trim()
-            : isMother
-            ? 'parent-maryam'
-            : 'parent-ahmad',
-        family_id: rowFamilyId,
-        name: rawName,
-        full_name:
-          typeof row.full_name === 'string' && row.full_name.trim()
-            ? row.full_name.trim()
-            : rawName,
-        role: rawRole === 'mother' || rawRole === 'mom' || rawRole.includes('أم') ? 'mother' : 'father',
-        phone: phoneVal,
-        phone_number: phoneVal,
-        email: typeof row.email === 'string' ? row.email : undefined,
-        country: resolveCountryCode(row.country, 'EG'),
-        verified: typeof row.verified === 'boolean' ? row.verified : true,
-      };
-    });
-
-    return { data: mappedUsers, resolvedFamilyId: detectedFamilyId, error: null };
+    return { data: mappedUsers, resolvedFamilyId: targetFamilyUuid, error: null };
   } catch (err) {
     return {
       data: [],
       resolvedFamilyId: familyId,
-      error: err instanceof Error ? err.message : 'Network error while fetching users.',
+      error: 'Network error while fetching users.',
     };
   }
 }
@@ -822,111 +989,83 @@ export async function fetchChildrenFromSupabase(
       };
     }
 
-    const { data, error } = await withSupabaseRetry(() =>
-      activeClient
+    const { data, error } = await withSupabaseRetry(() => {
+      const query = activeClient
         .from(SUPABASE_TABLES.CHILDREN)
         .select('*')
-        .eq('family_id', targetFamilyUuid)
-    );
+        .eq('family_id', targetFamilyUuid);
+      return typeof query.limit === 'function' ? query.limit(50) : query;
+    });
 
     if (error) {
-      return { data: [], error: error.message };
+      return { data: [], error: 'Unable to load children.' };
     }
 
     if (!Array.isArray(data) || data.length === 0) {
       return { data: [], error: null };
     }
 
-    const mappedChildren: Child[] = data.map(
-      (row: Record<string, unknown>, idx: number) => {
+    const mappedChildren: Child[] = data
+      .filter((row: Record<string, unknown>) =>
+        row && typeof row === 'object' &&
+        (!isValidUuid(row.family_id) || row.family_id.trim() === targetFamilyUuid))
+      .slice(0, 50)
+      .map((row: Record<string, unknown>, idx: number) => {
         const rawName =
-          (typeof row.name === 'string' && row.name.trim()) ||
-          (typeof row.full_name === 'string' && row.full_name.trim()) ||
-          (typeof row.first_name === 'string' && row.first_name.trim()) ||
+          cleanServiceText(row.name, 80) ||
+          cleanServiceText(row.full_name, 80) ||
+          cleanServiceText(row.first_name, 80) ||
           `طفل ${idx + 1}`;
-
         let normalizedName = rawName;
         const lower = rawName.toLowerCase();
         if (lower === 'hamza') normalizedName = 'حمزة';
         else if (lower === 'laila' || lower === 'layla') normalizedName = 'ليلى';
         else if (lower === 'youssef' || lower === 'yousef' || lower === 'yusuf')
           normalizedName = 'يوسف';
-
         const canonicalMatch = DEFAULT_SUPABASE_CHILDREN.find(
           (dk) => dk.name === normalizedName
         );
-
-        const isGirl =
-          row.gender === 'girl' ||
-          row.gender === 'female' ||
-          normalizedName === 'ليلى' ||
-          lower === 'laila' ||
-          lower === 'layla';
-
-        const rawBirth =
-          (typeof row.birth === 'string' && row.birth.trim()) ||
-          (typeof row.birth_date === 'string' && row.birth_date.trim()) ||
-          (typeof row.date_of_birth === 'string' && row.date_of_birth.trim()) ||
-          '';
-
-        const remoteId =
-          typeof row.id === 'string' && row.id.trim()
-            ? row.id.trim()
-            : typeof row.id === 'number' && Number.isFinite(row.id)
+        // النوع من عموده بس، مش مستنتج من اسم الطفل.
+        const isGirl = row.gender === 'girl' || row.gender === 'female';
+        const birthCandidate =
+          cleanServiceText(row.birth, 32) ||
+          cleanServiceText(row.birth_date, 32) ||
+          cleanServiceText(row.date_of_birth, 32);
+        const remoteId = isValidUuid(row.id)
+          ? row.id.trim()
+          : typeof row.id === 'number' && Number.isSafeInteger(row.id) && row.id > 0
             ? row.id
             : undefined;
-
-        const localNumericId =
-          typeof row.id === 'number' && Number.isFinite(row.id) && row.id > 0
-            ? row.id
-            : idx + 1;
-
         return {
-          id: localNumericId,
+          id:
+            typeof row.id === 'number' && Number.isSafeInteger(row.id) && row.id > 0
+              ? row.id
+              : idx + 1,
           ...(remoteId !== undefined ? { remote_id: remoteId } : {}),
-          family_id: isValidUuid(row.family_id) ? row.family_id.trim() : targetFamilyUuid,
+          family_id: targetFamilyUuid,
           name: normalizedName,
-          birth: rawBirth,
+          birth: isPlausibleChildBirthDate(birthCandidate) ? birthCandidate : '',
           gender: isGirl ? 'girl' : 'boy',
-          emoji:
-            typeof row.emoji === 'string' && row.emoji.trim()
-              ? row.emoji
-              : canonicalMatch?.emoji || (isGirl ? '👧🏻' : '👦🏻'),
+          emoji: cleanServiceText(row.emoji, 16) || canonicalMatch?.emoji || (isGirl ? '👧🏻' : '👦🏻'),
           avatar_theme:
-            (typeof row.avatar_theme === 'string'
+            typeof row.avatar_theme === 'string' && CHILD_AVATAR_THEMES.has(row.avatar_theme)
               ? (row.avatar_theme as ChildProfile['avatarTheme'])
-              : canonicalMatch?.avatar_theme) || (isGirl ? 'artist' : 'astronaut'),
-          profile_details:
-            row.profile_details && typeof row.profile_details === 'object' && !Array.isArray(row.profile_details)
-              ? (row.profile_details as ChildProfileDetails)
-              : {},
+              : canonicalMatch?.avatar_theme || (isGirl ? 'artist' : 'astronaut'),
+          profile_details: sanitizeProfileDetails(row.profile_details),
           interests:
-            typeof row.interests === 'string' && row.interests.trim()
-              ? row.interests.trim()
-              : typeof row.passions_or_heroes === 'string' && row.passions_or_heroes.trim()
-              ? row.passions_or_heroes.trim()
-              : '',
-          vaccinations_note:
-            typeof row.vaccinations_note === 'string' && row.vaccinations_note.trim()
-              ? row.vaccinations_note
-              : '',
-          growth_height_cm:
-            typeof row.growth_height_cm === 'number'
-              ? row.growth_height_cm
-              : null,
-          growth_weight_kg:
-            typeof row.growth_weight_kg === 'number'
-              ? row.growth_weight_kg
-              : null,
+            cleanServiceText(row.interests, 500) ||
+            cleanServiceText(row.passions_or_heroes, 500),
+          vaccinations_note: cleanServiceText(row.vaccinations_note, 1000),
+          growth_height_cm: plausibleGrowthValue(row.growth_height_cm, 30, 220),
+          growth_weight_kg: plausibleGrowthValue(row.growth_weight_kg, 1, 200),
         };
-      }
-    );
+      });
 
     return { data: mappedChildren, error: null };
   } catch (err) {
     return {
       data: [],
-      error: err instanceof Error ? err.message : 'Network error while fetching children.',
+      error: 'Network error while fetching children.',
     };
   }
 }
@@ -1016,34 +1155,34 @@ function mapSupabaseExtendedFamilyRow(
   row: Record<string, unknown>,
   fallbackIdx: number
 ): FamilyMember {
-  const defaultMember = DEFAULT_SEED.family[fallbackIdx] || DEFAULT_SEED.family[0];
-  const remoteId =
-    typeof row.id === 'string' && row.id.trim()
-      ? row.id.trim()
-      : typeof row.id === 'number'
+  // غياب بيانات التواصل يفضل فاضي؛ بيانات عضو تجريبي ما تتلزقش في
+  // عضو حقيقي، والنصوص محدودة ومن غير أحرف اتجاهية.
+  const remoteId = isValidUuid(row.id)
+    ? row.id.trim()
+    : typeof row.id === 'number' && Number.isSafeInteger(row.id) && row.id > 0
       ? row.id
       : undefined;
-  const resolvedName =
-    (typeof row.name === 'string' && row.name.trim()) ||
-    (typeof row.full_name === 'string' && row.full_name.trim()) ||
-    defaultMember.name;
-  const resolvedRole =
-    (typeof row.role === 'string' && row.role.trim()) ||
-    (typeof row.relation_type === 'string' && row.relation_type.trim()) ||
-    defaultMember.role;
   return {
-    ...defaultMember,
-    id: typeof row.id === 'number' && Number.isFinite(row.id) ? row.id : defaultMember.id || fallbackIdx + 1,
+    id: typeof row.id === 'number' && Number.isSafeInteger(row.id) && row.id > 0
+      ? row.id
+      : fallbackIdx + 1,
     ...(remoteId !== undefined ? { remoteId } : {}),
-    name: resolvedName,
-    role: resolvedRole,
-    side: typeof row.side === 'string' && row.side.trim() ? row.side.trim() : defaultMember.side,
-    phoneNumber:
-      typeof row.phone_number === 'string' && row.phone_number.trim()
-        ? row.phone_number.trim()
-        : defaultMember.phoneNumber,
-    email:
-      typeof row.email === 'string' && row.email.trim() ? row.email.trim() : defaultMember.email,
+    name: cleanServiceText(row.name, 120) || cleanServiceText(row.full_name, 120) || 'فرد من العائلة',
+    role: cleanServiceText(row.role, 80) || cleanServiceText(row.relation_type, 80) || 'قريب',
+    side: cleanServiceText(row.side, 40) || 'مشترك',
+    phoneNumber: cleanServiceText(row.phone_number, 32) || cleanServiceText(row.phone, 32),
+    email: cleanServiceText(row.email, 254),
+    wishes: false,
+    events: false,
+    emoji: cleanServiceText(row.emoji, 16) || '👤',
+    assignedKidIds: [],
+    // صلاحيات العضو التجريبي (صحة/صور خاصة/طوارئ) ما تتورثش لعضو حقيقي.
+    permissions: {
+      profile: false, routine: false, calendar: false, wishes: false,
+      growth: false, health: false, privatePhotos: false,
+      receiveReminders: false, submitCareUpdates: false,
+      emergencyAccess: false, viewEducational: false, uploadReports: false,
+    },
   };
 }
 
@@ -1140,6 +1279,8 @@ export async function fetchFamilySpaceFromSupabase(
         ),
       ]);
 
+    // تفاصيل أخطاء الاستعلامات للكشف الداخلي عن انقطاع/مهلة بس؛
+    // اللي يطلع للواجهة رسالة عامة، مش نص قاعدة خام.
     const queryErrors = [
       usersResult.error,
       childrenResult.error,
@@ -1217,7 +1358,7 @@ export async function fetchFamilySpaceFromSupabase(
 
     let updatedExtendedFamily = currentState.family;
     if (extendedRows.length > 0) {
-      updatedExtendedFamily = extendedRows.map((row, idx) =>
+      updatedExtendedFamily = extendedRows.filter((row: Record<string, unknown>) => !isValidUuid(row?.family_id) || row.family_id.trim() === verifiedFamilyUuid).slice(0, 30).map((row, idx) =>
         mapSupabaseExtendedFamilyRow(row as Record<string, unknown>, idx)
       );
     }
@@ -1227,19 +1368,12 @@ export async function fetchFamilySpaceFromSupabase(
       ? resolveCountryCode(primaryFamilyRow?.country, currentState.country)
       : currentState.country;
     const familyEntity: Family = {
-      id:
-        typeof primaryFamilyRow?.id === 'string' && primaryFamilyRow.id.trim()
-          ? primaryFamilyRow.id.trim()
-          : verifiedFamilyUuid,
+      id: verifiedFamilyUuid,
       family_name:
-        typeof primaryFamilyRow?.family_name === 'string' && primaryFamilyRow.family_name.trim()
-          ? primaryFamilyRow.family_name
-          : 'أسرة نكبر',
+        cleanServiceText(primaryFamilyRow?.family_name, 160) || 'أسرة نكبر',
       country: resolvedFamCountry,
       city:
-        typeof primaryFamilyRow?.city === 'string' && primaryFamilyRow.city.trim()
-          ? primaryFamilyRow.city
-          : currentState.city || getDefaultCityForCountry(resolvedFamCountry),
+        cleanServiceText(primaryFamilyRow?.city, 120) || cleanServiceText(currentState.city, 120) || getDefaultCityForCountry(resolvedFamCountry),
       currency: isSupportedCurrencyCode(primaryFamilyRow?.currency)
         ? resolveCurrencyCode(primaryFamilyRow?.currency, resolvedFamCountry)
         : currentState.currency || getSuggestedCurrencyForCountry(resolvedFamCountry),
@@ -1336,59 +1470,56 @@ export async function fetchFamilySpaceFromSupabase(
         orders: Array.isArray(privatePayload.orders) ? privatePayload.orders : currentState.orders,
         darkMode: typeof privatePayload.darkMode === 'boolean' ? privatePayload.darkMode : currentState.darkMode,
       }),
+      // لا تجاوز بعد التطبيع: أطفال/حسابات/اسم من payload مشترك
+      // لازم يعدّوا حدود التطبيع (عدد/صورة/طول) زي أي مصدر تاني.
       verifiedFamilyId: verifiedFamilyUuid,
-      kids: resolvedKids,
-      parentAccounts: updatedParentAccounts,
       activeParentAccount: authenticatedParentRole,
-      parentName: typeof privatePayload.parentName === 'string'
-        ? privatePayload.parentName
-        : activeParentProfile.fullName || currentState.parentName,
     };
 
-    const mappedCatalog: CommercialCatalogItem[] = catalogRows.map(
-      (row: Record<string, unknown>, idx: number) => ({
-        id: typeof row.id === 'number' ? row.id : 9000 + idx + 1,
-        name:
-          (typeof row.name === 'string' && row.name.trim()) ||
-          (typeof row.title === 'string' && row.title.trim()) ||
-          'منتج عائلي مميز',
-        nameEn:
-          (typeof row.name_en === 'string' && row.name_en.trim()) ||
-          (typeof row.title === 'string' && row.title.trim()) ||
-          'Featured Family Item',
-        kind:
-          row.kind === 'service' || row.kind === 'product' || row.kind === 'offer'
-            ? row.kind
-            : 'product',
-        category:
-          (typeof row.category === 'string'
-            ? (row.category as CommercialCatalogItem['category'])
-            : 'toys') || 'toys',
-        categoryLabel:
-          typeof row.category_label === 'string' ? row.category_label : 'ألعاب وتنمية',
-        country: isSupportedCountryCode(row.country) ? resolveCountryCode(row.country) : 'ALL',
-        city: typeof row.city === 'string' ? row.city : 'القاهرة',
-        priceEGP:
-          typeof row.price_egp === 'number'
-            ? row.price_egp
-            : typeof row.price === 'number'
-            ? row.price
-            : 450,
-        priceSAR:
-          typeof row.price_sar === 'number'
-            ? row.price_sar
-            : typeof row.price === 'number'
-            ? Math.round(row.price / 4.5)
-            : 95,
-        rating: typeof row.rating === 'string' ? row.rating : '4.9',
-        isSponsored: Boolean(row.is_sponsored),
-        description:
-          typeof row.description === 'string'
-            ? row.description
-            : 'منتج مختار بعناية لأطفال الأسرة.',
-        emoji: typeof row.emoji === 'string' ? row.emoji : '🧸',
+    const catalogNow = Date.now();
+    const mappedCatalog: CommercialCatalogItem[] = catalogRows
+      .filter((row: Record<string, unknown>) => {
+        if (!row || typeof row !== 'object') return false;
+        // منتج موقوف/مخفي من السوق ما يوصلش للواجهة ولو RLS رجّعه للأدمن.
+        if (row.is_active === false || row.marketplace_visible === false) return false;
+        for (const key of ['listing_starts_at', 'listing_ends_at'] as const) {
+          const value = row[key];
+          if (value === null || value === undefined) continue;
+          const time = typeof value === 'string' ? new Date(value).getTime() : NaN;
+          if (!Number.isFinite(time)) return false;
+          if (key === 'listing_starts_at' && time > catalogNow) return false;
+          if (key === 'listing_ends_at' && time <= catalogNow) return false;
+        }
+        return true;
       })
-    );
+      .slice(0, 50)
+      .map((row: Record<string, unknown>, idx: number) => {
+        const price = (value: unknown, fallback: number) =>
+          typeof value === 'number' && Number.isFinite(value)
+            ? Math.min(1_000_000, Math.max(0, value))
+            : fallback;
+        const ratingNumber = Number(row.rating);
+        return {
+          id: typeof row.id === 'number' && Number.isSafeInteger(row.id) && row.id > 0
+            ? row.id
+            : 9000 + idx + 1,
+          name: cleanServiceText(row.name, 200) || cleanServiceText(row.title, 200) || 'منتج عائلي مميز',
+          nameEn: cleanServiceText(row.name_en, 200) || cleanServiceText(row.title, 200) || 'Featured Family Item',
+          kind: row.kind === 'service' || row.kind === 'offer' ? row.kind : 'product',
+          category: ['toys','nursery','doctor','clothing','essentials','courses','sports','events_parks','books','nutrition','furniture','consultation','delivery','school','safety','travel','family_home','parent_care'].includes(String(row.category)) ? row.category : 'toys',
+          categoryLabel: cleanServiceText(row.category_label, 120) || 'ألعاب وتنمية',
+          country: isSupportedCountryCode(row.country) ? resolveCountryCode(row.country) : 'ALL',
+          city: cleanServiceText(row.city, 120) || 'القاهرة',
+          priceEGP: price(row.price_egp ?? row.price, 450),
+          priceSAR: price(row.price_sar, typeof row.price === 'number' && Number.isFinite(row.price) ? Math.round(Math.max(0, row.price) / 4.5) : 95),
+          rating: Number.isFinite(ratingNumber)
+            ? String(Math.min(5, Math.max(0, ratingNumber)))
+            : '0',
+          isSponsored: row.is_sponsored === true,
+          description: cleanServiceText(row.description, 2000) || 'منتج مختار بعناية لأطفال الأسرة.',
+          emoji: cleanServiceText(row.emoji, 16) || '🧸',
+        } as CommercialCatalogItem;
+      });
 
     const hasNetworkOrTimeoutError = queryErrors.some(
       (msg) =>
@@ -1414,13 +1545,14 @@ export async function fetchFamilySpaceFromSupabase(
         extendedFamilyCount: updatedExtendedFamily.length,
         catalogCount: mappedCatalog.length,
         syncedAt: new Date().toISOString(),
-        errorMessage: hasNetworkOrTimeoutError ? queryErrors[0] : null,
+        errorMessage: hasNetworkOrTimeoutError ? 'Unable to reach the family database right now.' : null,
       },
-      error: hasNetworkOrTimeoutError ? queryErrors[0] : null,
+      error: hasNetworkOrTimeoutError ? 'Unable to reach the family database right now.' : null,
     };
   } catch (err) {
-    const errorMsg =
-      err instanceof Error ? err.message : 'Unable to reach Supabase database.';
+    const timedOut =
+      err instanceof Error && err.message.includes('SUPABASE_TIMEOUT');
+    const errorMsg = 'Unable to reach Supabase database.';
     return {
       nextState: currentState,
       users: DEFAULT_SUPABASE_USERS,
@@ -1429,7 +1561,7 @@ export async function fetchFamilySpaceFromSupabase(
       catalogItems: [],
       summary: {
         connected: false,
-        timedOut: errorMsg.includes('SUPABASE_TIMEOUT'),
+        timedOut,
         sharedFamilyId: SHARED_FAMILY_ID,
         usersCount: DEFAULT_SUPABASE_USERS.length,
         familiesCount: 1,
@@ -1542,6 +1674,17 @@ export async function persistFamilyWorkspaceStateToSupabase(
       parentProfile: state.parentAccounts[activeRole],
     };
 
+    // حمولة JSONB مش مكان أسرار: community/chat/حساب/عنوان شحن ممكن
+    // يتلوثوا بحقول إضافية، فتنقية وحجم محدود قبل أي كتابة.
+    const safeSharedPayload = stripSecretsForLocalPersistence(sharedPayload);
+    const safePrivatePayload = stripSecretsForLocalPersistence(privatePayload);
+    if (
+      JSON.stringify(safeSharedPayload).length > 2_000_000 ||
+      JSON.stringify(safePrivatePayload).length > 2_000_000
+    ) {
+      return { synced: false, error: 'Family workspace data is too large to save safely.' };
+    }
+
     const [sharedVersionRes, privateVersionRes] = await Promise.all([
       withSupabaseRetry(() => activeClient.from(SUPABASE_TABLES.FAMILY_SHARED_STATE)
         .select('version').eq('family_id', familyId).maybeSingle()),
@@ -1549,16 +1692,18 @@ export async function persistFamilyWorkspaceStateToSupabase(
         .select('version').eq('auth_user_id', authUserId).eq('family_id', familyId).maybeSingle()),
     ]);
     if (sharedVersionRes.error || privateVersionRes.error) {
-      throw new Error(sharedVersionRes.error?.message || privateVersionRes.error?.message || 'Could not read workspace versions.');
+      throw new Error('Could not read workspace versions.');
     }
 
-    const sharedVersion = Number(sharedVersionRes.data?.version || 0) + 1;
-    const privateVersion = Number(privateVersionRes.data?.version || 0) + 1;
+    const sharedVersionValue = sharedVersionRes.data?.version;
+    const sharedVersion = (Number.isSafeInteger(sharedVersionValue) && Number(sharedVersionValue) >= 0 ? Number(sharedVersionValue) : 0) + 1;
+    const privateVersionValue = privateVersionRes.data?.version;
+    const privateVersion = (Number.isSafeInteger(privateVersionValue) && Number(privateVersionValue) >= 0 ? Number(privateVersionValue) : 0) + 1;
 
     const [sharedWrite, privateWrite] = await Promise.all([
       withSupabaseRetry(() => activeClient.from(SUPABASE_TABLES.FAMILY_SHARED_STATE).upsert({
         family_id: familyId,
-        payload: sharedPayload,
+        payload: safeSharedPayload,
         version: sharedVersion,
         updated_by: authUserId,
         updated_at: now,
@@ -1566,19 +1711,19 @@ export async function persistFamilyWorkspaceStateToSupabase(
       withSupabaseRetry(() => activeClient.from(SUPABASE_TABLES.PARENT_PRIVATE_STATE).upsert({
         auth_user_id: authUserId,
         family_id: familyId,
-        payload: privatePayload,
+        payload: safePrivatePayload,
         version: privateVersion,
         updated_at: now,
       }, { onConflict: 'auth_user_id' })),
     ]);
 
     const writeError = sharedWrite.error || privateWrite.error;
-    if (writeError) throw new Error(writeError.message);
+    if (writeError) throw new Error('Unable to persist family workspace state.');
     return { synced: true, error: null };
   } catch (err) {
     return {
       synced: false,
-      error: err instanceof Error ? err.message : 'Unable to persist family workspace state.',
+      error: 'Unable to persist family workspace state.',
     };
   }
 }
@@ -1616,6 +1761,11 @@ export async function syncFamilySpaceToSupabase(
       return false;
     }
 
+    // واجهة على ملف الشريك ما تكتبش صف المستخدم بدور الشريك:
+    // الكتابة بدور الحساب الموثق بس.
+    if (state.activeParentAccount !== verifiedCtx.role) {
+      return false;
+    }
     const activeAccount =
       state.activeParentAccount === 'father'
         ? state.parentAccounts.father
@@ -1623,11 +1773,11 @@ export async function syncFamilySpaceToSupabase(
 
     const familyPayload = {
       id: verifiedFamilyUuid,
-      family_name: state.parentName?.trim()
-        ? `أسرة ${state.parentName.trim()} — نكبر`
+      family_name: cleanServiceText(state.parentName, 120)
+        ? `أسرة ${cleanServiceText(state.parentName, 120)} — نكبر`
         : 'أسرة نكبر',
       country: state.country,
-      city: state.city,
+      city: cleanServiceText(state.city, 120),
       currency: state.currency,
       active_parent: state.activeParentAccount,
       updated_at: new Date().toISOString(),
@@ -1651,10 +1801,10 @@ export async function syncFamilySpaceToSupabase(
     const userPayload = {
       auth_user_id: authUserId,
       family_id: verifiedFamilyUuid,
-      full_name: activeAccount.fullName || state.parentName,
+      full_name: cleanServiceText(activeAccount.fullName, 120) || cleanServiceText(state.parentName, 120),
       role: state.activeParentAccount,
-      email: verifiedCtx.email || activeAccount.email,
-      phone: activeAccount.phoneNumber,
+      email: verifiedCtx.email || cleanServiceText(activeAccount.email, 254),
+      phone: cleanServiceText(activeAccount.phoneNumber, 32),
       country: activeAccount.country,
       verified: verifiedCtx.emailVerified || verifiedCtx.phoneVerified,
     };
@@ -1841,14 +1991,9 @@ export function normalizeOnboardingAuthPayload(
 ): NormalizedOnboardingAuthPayload {
   const normalizedRole = normalizeOnboardingRoleToAccount(payload.role);
   const themeRole = normalizeOnboardingRoleToTheme(payload.role);
-  const resolvedParentName = (
-    payload.parentName ??
-    payload.fullName ??
-    ''
-  ).trim();
+  const resolvedParentName = cleanServiceText(payload.parentName ?? payload.fullName, 120);
   const country: CountryCode = resolveCountryCode(payload.country, 'EG');
-  const city =
-    (payload.city || '').trim() || getDefaultCityForCountry(country);
+  const city = cleanServiceText(payload.city, 120) || getDefaultCityForCountry(country);
   const currency: CurrencyCode = isSupportedCurrencyCode(payload.currency)
     ? resolveCurrencyCode(payload.currency, country)
     : getSuggestedCurrencyForCountry(country);
@@ -1859,14 +2004,14 @@ export function normalizeOnboardingAuthPayload(
       ? payload.familyId
       : SHARED_FAMILY_ID;
   const familyName =
-    (payload.familyName || '').trim() ||
+    cleanServiceText(payload.familyName, 160) ||
     (resolvedParentName ? `أسرة ${resolvedParentName} — نكبر` : 'أسرة نكبر');
 
   return {
     mode: payload.mode === 'signin' ? 'signin' : 'signup',
-    email: (payload.email || '').trim(),
+    email: cleanServiceText(payload.email, 254).toLowerCase(),
     password: (payload.password || '').trim(),
-    phone: (payload.phone || '').trim(),
+    phone: cleanServiceText(payload.phone, 32),
     parentName: resolvedParentName,
     role: normalizedRole,
     themeRole,
@@ -2030,6 +2175,7 @@ export async function authenticateParentWithSupabase(
             const sessionEmail = activeSession?.user?.email?.trim().toLowerCase();
             if (
               activeSession?.access_token &&
+              isLiveAuthSession(activeSession) &&
               activeSession?.user &&
               sessionEmail === normalized.email &&
               isValidUuid(activeSession.user.id)
@@ -2062,7 +2208,7 @@ export async function authenticateParentWithSupabase(
                 // Return the user to the exact app origin where signup started.
                 // Supabase Auth must also allow this origin in its Redirect URLs.
                 emailRedirectTo:
-                  typeof window !== 'undefined' ? window.location.origin : undefined,
+                  typeof window !== 'undefined' ? window.location?.origin : undefined,
                 data: {
                   full_name: normalized.parentName,
                   phone: normalized.phone,
@@ -2082,7 +2228,7 @@ export async function authenticateParentWithSupabase(
           emailVerified = evalSignUp.emailVerified;
           phoneVerified = evalSignUp.phoneVerified;
 
-          if (evalSignUp.status === 'ACTIVE_SESSION_READY' && evalSignUp.authUserId) {
+          if (evalSignUp.status === 'ACTIVE_SESSION_READY' && evalSignUp.authUserId && isLiveAuthSession(signUpData?.session)) {
             authUserId = evalSignUp.authUserId;
             activeSessionVerified = true;
             accountCreated = true;
@@ -2099,7 +2245,7 @@ export async function authenticateParentWithSupabase(
             authFailureReason =
               'هذا البريد الإلكتروني مسجل بالفعل. انتقل إلى تسجيل الدخول أو استخدم استعادة كلمة المرور.';
           } else if (signUpErr) {
-            authFailureReason = signUpErr.message;
+            authFailureReason = 'تعذر إنشاء الحساب حالياً. راجع البيانات وحاول تاني.';
           }
         }
       } else {
@@ -2116,7 +2262,7 @@ export async function authenticateParentWithSupabase(
         });
         emailVerified = evalSignIn.emailVerified;
         phoneVerified = evalSignIn.phoneVerified;
-        if (evalSignIn.status === 'ACTIVE_SESSION_READY' && evalSignIn.authUserId) {
+        if (evalSignIn.status === 'ACTIVE_SESSION_READY' && evalSignIn.authUserId && isLiveAuthSession(signInData?.session)) {
           authUserId = evalSignIn.authUserId;
           activeSessionVerified = true;
           accountCreated = true;
@@ -2128,7 +2274,7 @@ export async function authenticateParentWithSupabase(
           authFailureReason =
             'البريد الإلكتروني غير مؤكد بعد؛ يرجى إدخال رمز التحقق المرسل لبريدك الإلكتروني.';
         } else {
-          authFailureReason = signInErr?.message || evalSignIn.reason;
+          authFailureReason = 'تعذر تسجيل الدخول. راجع البريد وكلمة المرور وحاول تاني.';
         }
       }
     }
@@ -2206,12 +2352,8 @@ export async function authenticateParentWithSupabase(
 
     const resolvedFullName =
       normalized.mode === 'signin'
-        ? verifiedCtx.fullName ||
-          normalized.parentName ||
-          (normalized.role === 'father' ? 'أحمد' : 'مريم')
-        : normalized.parentName ||
-          verifiedCtx.fullName ||
-          (normalized.role === 'father' ? 'أحمد' : 'مريم');
+        ? verifiedCtx.fullName || normalized.parentName
+        : normalized.parentName || verifiedCtx.fullName || '';
     const resolvedRole = verifiedCtx.role || normalized.role;
     const resolvedPhone =
       normalized.mode === 'signin'
@@ -2375,9 +2517,9 @@ export async function authenticateParentWithSupabase(
     const syncedToDb = profileVerified;
     profileCreated = profileCreated || profileVerified;
     familyLinked = Boolean(isValidUuid(verifiedFamilyUuid) && profileVerified);
-    const dbErrorMsg =
-      upsertErr?.message || profileCheck.error?.message ||
-      (!syncedToDb ? 'تعذر التحقق من حفظ ملف المستخدم وربطه بالأسرة في قاعدة البيانات.' : null);
+    const dbErrorMsg = !syncedToDb
+      ? 'تعذر التحقق من حفظ ملف المستخدم وربطه بالأسرة في قاعدة البيانات.'
+      : null;
 
     // 5. Fetch family record and shared `children` linked to `verifiedFamilyUuid`
     const { data: famRows } = await withSupabaseTimeout(
@@ -2450,10 +2592,7 @@ export async function authenticateParentWithSupabase(
       error: dbErrorMsg,
     };
   } catch (err) {
-    const errorMessage =
-      err instanceof Error
-        ? err.message
-        : 'تعذر الاتصال بقاعدة البيانات أثناء حفظ الحساب.';
+    const errorMessage = 'تعذر الاتصال بقاعدة البيانات أثناء حفظ الحساب.';
     return {
       success: false,
       authenticated: activeSessionVerified,
@@ -2527,8 +2666,8 @@ export async function verifyAccountIdentityOtpInSupabase(
   }
 
   try {
-    const cleanEmail = (params.email || '').trim();
-    const cleanPhone = (params.phone || '').trim();
+    const cleanEmail = cleanServiceText(params.email, 254).toLowerCase();
+    const cleanPhone = cleanServiceText(params.phone, 32);
     const otpType = params.type || (cleanPhone && !cleanEmail ? 'sms' : 'signup');
 
     let verifyRes;
@@ -2571,22 +2710,26 @@ export async function verifyAccountIdentityOtpInSupabase(
       session: verifyRes.data?.session,
       error: verifyRes.error,
     });
+    // التأكيد بطابع القناة نفسها وبتاريخ صالح، مش confirmed_at العام.
+    const verifiedUser = verifyRes.data?.session?.user ?? verifyRes.data?.user;
+    const emailVerified = isValidPastTimestamp(verifiedUser?.email_confirmed_at);
+    const phoneVerified = isValidPastTimestamp(verifiedUser?.phone_confirmed_at);
 
-    if (evalState.status !== 'ACTIVE_SESSION_READY' || !evalState.authUserId) {
+    if (evalState.status !== 'ACTIVE_SESSION_READY' || !evalState.authUserId || !isLiveAuthSession(verifyRes.data?.session)) {
       return {
         verified: false,
         userId: evalState.authUserId,
-        emailVerified: evalState.emailVerified,
-        phoneVerified: evalState.phoneVerified,
-        error: verifyRes.error?.message || evalState.reason || 'رمز التحقق غير صالح أو منتهي الصلاحية.',
+        emailVerified,
+        phoneVerified,
+        error: 'رمز التحقق غير صالح أو منتهي الصلاحية.',
       };
     }
 
     return {
-      verified: evalState.emailVerified || evalState.phoneVerified,
+      verified: emailVerified || phoneVerified,
       userId: evalState.authUserId,
-      emailVerified: evalState.emailVerified,
-      phoneVerified: evalState.phoneVerified,
+      emailVerified,
+      phoneVerified,
       error: null,
     };
   } catch (err) {
@@ -2595,7 +2738,7 @@ export async function verifyAccountIdentityOtpInSupabase(
       userId: null,
       emailVerified: false,
       phoneVerified: false,
-      error: err instanceof Error ? err.message : 'تعذر التحقق من الرمز حالياً.',
+      error: 'تعذر التحقق من الرمز حالياً.',
     };
   }
 }
@@ -2608,7 +2751,7 @@ export async function resendAccountVerificationOtpInSupabase(
   customClient?: SupabaseClient | null
 ): Promise<{ sent: boolean; error: string | null }> {
   const activeClient = customClient !== undefined ? customClient : supabaseClient;
-  const cleanEmail = (params.email || '').trim();
+  const cleanEmail = cleanServiceText(params.email, 254).toLowerCase();
   if (!cleanEmail) {
     return { sent: false, error: 'البريد الإلكتروني مطلوب لإعادة إرسال الرمز.' };
   }
@@ -2625,13 +2768,13 @@ export async function resendAccountVerificationOtpInSupabase(
       4000
     );
     if (error) {
-      return { sent: false, error: error.message };
+      return { sent: false, error: 'تعذر إعادة إرسال رمز التحقق حالياً. حاول تاني بعد شوية.' };
     }
     return { sent: true, error: null };
   } catch (err) {
     return {
       sent: false,
-      error: err instanceof Error ? err.message : 'تعذر إعادة إرسال رمز التحقق.',
+      error: 'تعذر إعادة إرسال رمز التحقق.',
     };
   }
 }
@@ -2753,7 +2896,15 @@ export async function restoreAuthenticatedAccountFromSupabase(
         ? (famRes.data[0] as Record<string, unknown>)
         : null;
 
-    if (!rawUser || !rawFam) {
+    // صفوف راجعة لازم تكون لنفس الحساب والأسرة الموثقين، مش أي صف.
+    const rowsMatchSession = Boolean(
+      rawUser && rawFam &&
+      rawUser.auth_user_id === verifiedCtx.userId &&
+      rawUser.family_id === familyUuid &&
+      rawFam.id === familyUuid &&
+      isValidUuid(rawUser.id)
+    );
+    if (!rawUser || !rawFam || !rowsMatchSession) {
       return {
         restored: false,
         authenticated: true,
@@ -2779,39 +2930,24 @@ export async function restoreAuthenticatedAccountFromSupabase(
     );
     const role: 'father' | 'mother' =
       rawUser.role === 'father' || rawUser.role === 'dad' ? 'father' : 'mother';
-    const fullName =
-      typeof rawUser.full_name === 'string' && rawUser.full_name.trim()
-        ? rawUser.full_name.trim()
-        : verifiedCtx.fullName || (role === 'father' ? 'أحمد' : 'مريم');
+    const fullName = cleanServiceText(rawUser.full_name, 120) || verifiedCtx.fullName || '';
 
     const userProfile = {
-      id: String(rawUser.id || verifiedCtx.userRowId || verifiedCtx.userId),
+      id: String(rawUser.id),
       auth_user_id: verifiedCtx.userId,
       family_id: familyUuid,
       full_name: fullName,
       role,
-      email:
-        (typeof rawUser.email === 'string' && rawUser.email.trim()) ||
-        verifiedCtx.email ||
-        '',
-      phone:
-        (typeof rawUser.phone === 'string' && rawUser.phone.trim()) ||
-        verifiedCtx.phone ||
-        '',
+      email: cleanServiceText(rawUser.email, 254) || verifiedCtx.email || '',
+      phone: cleanServiceText(rawUser.phone, 32) || verifiedCtx.phone || '',
       country: userCountry,
     };
 
     const family: Family = {
       id: familyUuid,
-      family_name:
-        typeof rawFam.family_name === 'string' && rawFam.family_name.trim()
-          ? rawFam.family_name.trim()
-          : `أسرة ${fullName} — نكبر`,
+      family_name: cleanServiceText(rawFam.family_name, 160) || (fullName ? `أسرة ${fullName} — نكبر` : 'أسرة نكبر'),
       country: familyCountry,
-      city:
-        typeof rawFam.city === 'string' && rawFam.city.trim()
-          ? rawFam.city.trim()
-          : getDefaultCityForCountry(familyCountry),
+      city: cleanServiceText(rawFam.city, 120) || getDefaultCityForCountry(familyCountry),
       currency: isSupportedCurrencyCode(rawFam.currency)
         ? resolveCurrencyCode(rawFam.currency, familyCountry)
         : getSuggestedCurrencyForCountry(familyCountry),
@@ -2846,7 +2982,7 @@ export async function restoreAuthenticatedAccountFromSupabase(
       userProfile: null,
       family: null,
       children: [],
-      error: err instanceof Error ? err.message : 'Failed to restore account from Supabase.',
+      error: 'Failed to restore account from Supabase.',
     };
   }
 }
@@ -2863,11 +2999,11 @@ export async function signOutFromSupabase(
   }
   try {
     const { error } = await withSupabaseTimeout(activeClient.auth.signOut(), 3000);
-    return { signedOut: !error, error: error ? error.message : null };
+    return { signedOut: !error, error: error ? 'Sign-out failed.' : null };
   } catch (err) {
     return {
       signedOut: false,
-      error: err instanceof Error ? err.message : 'Sign-out failed.',
+      error: 'Sign-out failed.',
     };
   }
 }
@@ -2899,10 +3035,20 @@ export async function initiateGatewayEmailOrOAuthInSupabase(params: {
   role: 'mother' | 'father';
   country: CountryCode;
 }): Promise<GatewayStepAResult> {
-  const cleanEmail =
-    params.email.trim() ||
-    (params.role === 'father' ? 'ahmad.dad@nekbaar.app' : 'maryam.mom@nekbaar.app');
+  // بريد فاضي ما يتحولش لبريد تجريبي يتبعت له OTP.
+  const cleanEmail = cleanServiceText(params.email, 254).toLowerCase();
   const fallbackUserId = params.role === 'father' ? 'parent-ahmad' : 'parent-maryam';
+  if (!cleanEmail && params.provider === 'email') {
+    return {
+      success: false,
+      provider: params.provider,
+      email: '',
+      userId: fallbackUserId,
+      otpSent: false,
+      demoOtpCode: '',
+      error: 'البريد الإلكتروني مطلوب لإرسال رمز التحقق.',
+    };
+  }
 
   if (!supabaseClient) {
     return {
@@ -2930,7 +3076,7 @@ export async function initiateGatewayEmailOrOAuthInSupabase(params: {
         supabaseClient.auth.signInWithOAuth({
           provider: oauthProvider,
           options: {
-            redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+            redirectTo: typeof window !== 'undefined' ? window.location?.origin : undefined,
             skipBrowserRedirect: true,
           },
         }),
@@ -2946,9 +3092,9 @@ export async function initiateGatewayEmailOrOAuthInSupabase(params: {
               // Keep every email-signup path aligned with the deployed app origin.
               // This origin must also be allow-listed in Supabase Auth Redirect URLs.
               emailRedirectTo:
-                typeof window !== 'undefined' ? window.location.origin : undefined,
+                typeof window !== 'undefined' ? window.location?.origin : undefined,
               data: {
-                full_name: params.parentName.trim(),
+                full_name: cleanServiceText(params.parentName, 120),
                 role: params.role,
                 country: params.country,
               },
@@ -2977,9 +3123,9 @@ export async function initiateGatewayEmailOrOAuthInSupabase(params: {
       supabaseClient.auth.signInWithOtp({
         email: cleanEmail,
         options: {
-          shouldCreateUser: true,
+          shouldCreateUser: params.mode === 'signup',
           data: {
-            full_name: params.parentName.trim(),
+            full_name: cleanServiceText(params.parentName, 120),
             role: params.role,
             country: params.country,
           },
@@ -2995,7 +3141,7 @@ export async function initiateGatewayEmailOrOAuthInSupabase(params: {
       userId: resolvedUserId,
       otpSent: !otpErr,
       demoOtpCode: '',
-      error: otpErr ? otpErr.message : null,
+      error: otpErr ? 'تعذر إرسال رمز التحقق حالياً. حاول تاني بعد شوية.' : null,
     };
   } catch (err) {
     return {
@@ -3005,7 +3151,7 @@ export async function initiateGatewayEmailOrOAuthInSupabase(params: {
       userId: resolvedUserId,
       otpSent: false,
       demoOtpCode: '',
-      error: err instanceof Error ? err.message : null,
+      error: 'تعذر إرسال رمز التحقق حالياً. حاول تاني بعد شوية.',
     };
   }
 }
@@ -3080,12 +3226,12 @@ export async function saveOnboardingLocationToSupabase(
 ): Promise<{ synced: boolean; family: Family; error: string | null }> {
   const activeClient = customClient !== undefined ? customClient : supabaseClient;
   const country: CountryCode = resolveCountryCode(params.country, 'EG');
-  const city = (params.city || '').trim() || getDefaultCityForCountry(country);
+  const city = cleanServiceText(params.city, 120) || getDefaultCityForCountry(country);
   const currency: CurrencyCode = isSupportedCurrencyCode(params.currency)
     ? resolveCurrencyCode(params.currency, country)
     : getSuggestedCurrencyForCountry(country);
   const activeParent = normalizeOnboardingRoleToAccount(params.activeParent);
-  const familyName = (params.familyName || '').trim() || 'أسرة أحمد ومريم — نكبر';
+  const familyName = cleanServiceText(params.familyName, 160) || 'أسرة نكبر';
 
   const verifiedCtx = await resolveVerifiedFamilyContext(activeClient);
   const res = await ensureSharedFamilyRecordInSupabase(
@@ -3119,7 +3265,7 @@ export async function saveOnboardingLocationToSupabase(
       return {
         synced: res.synced,
         family: res.family,
-        error: res.error || locationError?.message || null,
+        error: res.error || (locationError ? 'تعذر حفظ الموقع حالياً.' : null),
       };
     }
   }
@@ -3181,12 +3327,12 @@ export async function saveOnboardingChildrenToSupabase(
 
   // Deduplicate by normalized (name + birth) so retries never create duplicate child records
   const seenKeys = new Set<string>();
-  const uniqueInput = params.childrenList.filter((item) => {
+  const uniqueInput = params.childrenList.slice(0, 24).filter((item) => {
     if (!item || typeof item !== 'object') return false;
-    const cleanName = (item.name || '').trim().toLowerCase();
+    const cleanName = cleanServiceText(item.name, 80).toLowerCase();
     if (!cleanName) return false;
-    const cleanBirth = (item.birth || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanBirth)) return false;
+    const cleanBirth = typeof item.birth === 'string' ? item.birth.trim() : '';
+    if (!isPlausibleChildBirthDate(cleanBirth)) return false;
     const key = `${cleanName}::${cleanBirth}`;
     if (seenKeys.has(key)) return false;
     seenKeys.add(key);
@@ -3213,30 +3359,22 @@ export async function saveOnboardingChildrenToSupabase(
     usedIds.add(resolvedId);
 
     const gender: 'boy' | 'girl' = item.gender === 'girl' ? 'girl' : 'boy';
-    const growthHeightCm =
-      typeof item.growthHeightCm === 'number' && Number.isFinite(item.growthHeightCm) && item.growthHeightCm > 0
-        ? item.growthHeightCm
-        : null;
-    const growthWeightKg =
-      typeof item.growthWeightKg === 'number' && Number.isFinite(item.growthWeightKg) && item.growthWeightKg > 0
-        ? item.growthWeightKg
-        : null;
+    const growthHeightCm = plausibleGrowthValue(item.growthHeightCm, 30, 220);
+    const growthWeightKg = plausibleGrowthValue(item.growthWeightKg, 1, 200);
     return {
       id: resolvedId,
       ...(isValidUuid(item.remoteId) ? { remote_id: item.remoteId.trim() } : {}),
       family_id: targetFamilyId,
-      name: (item.name || '').trim() || `طفل ${idx + 1}`,
+      name: cleanServiceText(item.name, 80) || `طفل ${idx + 1}`,
       birth: (item.birth || '').trim(),
       gender,
       emoji: gender === 'girl' ? '👧🏻' : '👦🏻',
-      avatar_theme: item.avatarTheme || (gender === 'girl' ? 'artist' : 'astronaut'),
-      interests: (item.interests || '').trim(),
-      vaccinations_note: typeof item.vaccinationsNote === 'string' ? item.vaccinationsNote.trim() : '',
+      avatar_theme: item.avatarTheme && CHILD_AVATAR_THEMES.has(item.avatarTheme) ? item.avatarTheme : gender === 'girl' ? 'artist' : 'astronaut',
+      interests: cleanServiceText(item.interests, 500),
+      vaccinations_note: cleanServiceText(item.vaccinationsNote, 1000),
       growth_height_cm: growthHeightCm,
       growth_weight_kg: growthWeightKg,
-      profile_details: item.profileDetails && typeof item.profileDetails === 'object' && !Array.isArray(item.profileDetails)
-        ? item.profileDetails
-        : {},
+      profile_details: sanitizeProfileDetails(item.profileDetails),
     };
   });
 
@@ -3380,7 +3518,7 @@ export async function saveOnboardingChildrenToSupabase(
 
     // Verify persistence by reading the family rows back; an upsert response alone is not enough.
     if (error) {
-      return { synced: false, savedChildren: mappedChildren, error: error.message };
+      return { synced: false, savedChildren: mappedChildren, error: 'Unable to save children to Supabase.' };
     }
     const verifyRes = await fetchChildrenFromSupabase(verifiedFamilyUuid, activeClient, verifiedCtx);
     if (verifyRes.error) {
@@ -3418,7 +3556,7 @@ export async function saveOnboardingChildrenToSupabase(
     return {
       synced: false,
       savedChildren: mappedChildren,
-      error: err instanceof Error ? err.message : 'Unable to save children to Supabase.',
+      error: 'Unable to save children to Supabase.',
     };
   }
 }
@@ -3476,7 +3614,11 @@ export async function linkCoParentAccountInSupabase(
 ): Promise<CoParentLinkResult> {
   const activeClient = customClient !== undefined ? customClient : supabaseClient;
   const targetFamilyId = payload.familyId || SHARED_FAMILY_ID;
-  const resolvedToken = payload.pairingToken?.trim().toUpperCase() || generateSecureFamilyPairingToken();
+  // رمز دعوة ضعيف من المستدعي ما يتخزنش هاشه كأنه رمز آمن.
+  const suppliedToken = payload.pairingToken?.trim().toUpperCase() || '';
+  const resolvedToken = /^NKB-[0-9A-F]{48}$/.test(suppliedToken)
+    ? suppliedToken
+    : generateSecureFamilyPairingToken();
   const pendingPartnerUserId = '';
 
   // Keep the one-time raw invitation code in component memory only; the database stores its hash.
@@ -3518,7 +3660,27 @@ export async function linkCoParentAccountInSupabase(
       };
     }
 
-    if (!payload.partnerEmail.trim() && !payload.partnerPhone.trim()) {
+    const partnerEmail = cleanServiceText(payload.partnerEmail, 254).toLowerCase();
+    const partnerPhone = cleanServiceText(payload.partnerPhone, 32);
+    const partnerName = cleanServiceText(payload.partnerName, 120);
+    const ownEmail = (verifiedCtx.email || '').trim().toLowerCase();
+    const digits = (value: string) => value.replace(/\D/g, '').slice(-10);
+    if (
+      (partnerEmail && ownEmail && partnerEmail === ownEmail) ||
+      (partnerPhone && verifiedCtx.phone && digits(partnerPhone) && digits(partnerPhone) === digits(verifiedCtx.phone))
+    ) {
+      return {
+        linked: false,
+        invitationCreated: false,
+        syncedToDb: false,
+        familyId: verifiedFamilyUuid,
+        partnerUserId: pendingPartnerUserId,
+        pairingToken: resolvedToken,
+        method: payload.method,
+        error: 'الدعوة لازم تكون لولي الأمر الآخر، مش لحسابك الحالي.',
+      };
+    }
+    if (!partnerEmail && !partnerPhone) {
       return {
         linked: false,
         invitationCreated: false,
@@ -3554,13 +3716,11 @@ export async function linkCoParentAccountInSupabase(
         family_id: verifiedFamilyUuid,
         invited_by_user_id: inviterProfileId,
         partner_user_id: null,
-        partner_name:
-          payload.partnerName.trim() ||
-          (payload.partnerRole === 'father' ? 'الأب' : 'الأم'),
-        partner_phone: payload.partnerPhone.trim(),
-        partner_email: payload.partnerEmail.trim().toLowerCase(),
+        partner_name: partnerName || (payload.partnerRole === 'father' ? 'الأب' : 'الأم'),
+        partner_phone: partnerPhone,
+        partner_email: partnerEmail,
         partner_role: payload.partnerRole,
-        pairing_method: payload.method,
+        pairing_method: payload.method === 'phone_otp' ? 'phone_otp' : 'qr_token',
         pairing_token_hash: pairingTokenHash,
         status: 'pending',
         verified: false,
@@ -3578,7 +3738,7 @@ export async function linkCoParentAccountInSupabase(
       partnerUserId: pendingPartnerUserId,
       pairingToken: resolvedToken,
       method: payload.method,
-      error: pairErr ? pairErr.message : null,
+      error: pairErr ? 'Failed to create the family invitation.' : null,
     };
   } catch (err) {
     return {
@@ -3589,7 +3749,7 @@ export async function linkCoParentAccountInSupabase(
       partnerUserId: pendingPartnerUserId,
       pairingToken: resolvedToken,
       method: payload.method,
-      error: err instanceof Error ? err.message : 'Failed to create the family invitation.',
+      error: 'Failed to create the family invitation.',
     };
   }
 }
@@ -3614,7 +3774,7 @@ export async function acceptFamilyInvitation(
       activeClient.rpc('accept_family_invitation', { p_token_hash: tokenHash }),
       6500
     );
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(safeInvitationErrorMessage(error.message, 'تعذر قبول دعوة الأسرة.'));
     const response = data && typeof data === 'object' ? data as Record<string, unknown> : {};
     const familyId = typeof response.family_id === 'string' && isValidUuid(response.family_id)
       ? response.family_id
@@ -3627,7 +3787,7 @@ export async function acceptFamilyInvitation(
     return {
       accepted: false,
       familyId: null,
-      error: err instanceof Error ? err.message : 'تعذر قبول دعوة الأسرة.',
+      error: safeInvitationErrorMessage(err, 'تعذر قبول دعوة الأسرة.'),
     };
   }
 }
@@ -3648,14 +3808,27 @@ export async function fetchPendingCoParentInvitations(customClient?: SupabaseCli
   const ctx=await resolveVerifiedFamilyContext(client);
   if(!ctx.authenticated||!ctx.userId) return {invitations:[],error:ctx.error||null};
   const {data,error}=await withSupabaseTimeout(client.rpc('get_pending_coparent_invitations_for_current_user'),6500);
-  if(error) throw new Error(error.message);
+  if(error) throw new Error(safeInvitationErrorMessage(error.message,'تعذر تحميل الدعوات الواردة.'));
   const rows=Array.isArray(data)?data as Array<Record<string,unknown>>:[];
-  return {invitations:rows.flatMap(row=>typeof row.invitation_id==='string'&&isValidUuid(row.invitation_id)?[{
-   invitationId:row.invitation_id,inviterName:typeof row.inviter_name==='string'?row.inviter_name:'ولي الأمر',
-   familyName:typeof row.family_name==='string'?row.family_name:'',partnerName:typeof row.partner_name==='string'?row.partner_name:'',
-   partnerRole:row.partner_role==='father'?'father':'mother',expiresAt:typeof row.expires_at==='string'?row.expires_at:'',
-   invitedAt:typeof row.invited_at==='string'?row.invited_at:''}]:[]),error:null};
- } catch(e) {return {invitations:[],error:e instanceof Error?e.message:'تعذر تحميل الدعوات الواردة.'};}
+  const seen=new Set<string>();
+  return {invitations:rows.slice(0,20).flatMap(row=>{
+   if(!row||typeof row!=='object'||!isValidUuid(row.invitation_id)) return [];
+   const invitationId=row.invitation_id.trim();
+   if(seen.has(invitationId)) return [];
+   seen.add(invitationId);
+   const expiresMs=typeof row.expires_at==='string'?new Date(row.expires_at).getTime():NaN;
+   if(!Number.isFinite(expiresMs)||expiresMs<=Date.now()) return [];
+   const invitedMs=typeof row.invited_at==='string'?new Date(row.invited_at).getTime():NaN;
+   return [{
+    invitationId,
+    inviterName:cleanServiceText(row.inviter_name,120)||'ولي الأمر',
+    familyName:cleanServiceText(row.family_name,160),
+    partnerName:cleanServiceText(row.partner_name,120),
+    partnerRole:row.partner_role==='father'?'father':'mother',
+    expiresAt:new Date(expiresMs).toISOString(),
+    invitedAt:Number.isFinite(invitedMs)&&invitedMs<=Date.now()+5*60*1000?new Date(invitedMs).toISOString():''}];
+  }),error:null};
+ } catch(e) {return {invitations:[],error:safeInvitationErrorMessage(e,'تعذر تحميل الدعوات الواردة.')};}
 }
 export async function respondToCoParentInvitation(invitationId:string,accept:boolean,customClient?:SupabaseClient|null):Promise<{accepted:boolean;declined:boolean;restoredAccount:RestoredAuthenticatedAccount|null;error:string|null}> {
  const client=customClient!==undefined?customClient:supabaseClient;
@@ -3665,7 +3838,7 @@ export async function respondToCoParentInvitation(invitationId:string,accept:boo
   const ctx=await resolveVerifiedFamilyContext(client);
   if(!ctx.authenticated||!ctx.userId) throw new Error(ctx.error||'يجب تسجيل الدخول وتأكيد البريد الإلكتروني أولاً.');
   const {data,error}=await withSupabaseTimeout(client.rpc('respond_to_coparent_invitation',{p_invitation_id:invitationId,p_accept:accept}),9000);
-  if(error) throw new Error(error.message);
+  if(error) throw new Error(safeInvitationErrorMessage(error.message,'تعذر الرد على دعوة الأسرة.'));
   const response=data&&typeof data==='object'?data as Record<string,unknown>:{};
   if(accept&&response.accepted===true) {
    const familyId=typeof response.family_id==='string'?response.family_id:null;
@@ -3676,7 +3849,7 @@ export async function respondToCoParentInvitation(invitationId:string,accept:boo
   }
   if(!accept&&response.declined===true) return {accepted:false,declined:true,restoredAccount:null,error:null};
   throw new Error('لم يتم تحديث حالة الدعوة.');
- } catch(e) {return {accepted:false,declined:false,restoredAccount:null,error:e instanceof Error?e.message:'تعذر الرد على دعوة الأسرة.'};}
+ } catch(e) {return {accepted:false,declined:false,restoredAccount:null,error:safeInvitationErrorMessage(e,'تعذر الرد على دعوة الأسرة.')};}
 }
 
 export async function acceptPendingFamilyInvitationForCurrentUser(
@@ -3707,7 +3880,7 @@ export async function acceptPendingFamilyInvitationForCurrentUser(
       activeClient.rpc('accept_pending_family_invitation_for_current_user'),
       6500
     );
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(safeInvitationErrorMessage(error.message, 'تعذر قبول دعوة الأسرة حالياً.'));
 
     const response = data && typeof data === 'object'
       ? data as Record<string, unknown>
@@ -3741,7 +3914,7 @@ export async function acceptPendingFamilyInvitationForCurrentUser(
       accepted: false,
       familyId: null,
       restoredAccount: null,
-      error: err instanceof Error ? err.message : 'تعذر قبول دعوة الأسرة حالياً.',
+      error: safeInvitationErrorMessage(err, 'تعذر قبول دعوة الأسرة حالياً.'),
     };
   }
 }
@@ -3778,7 +3951,7 @@ export async function signInWithOAuthProviderInSupabase(
       activeClient.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+          redirectTo: typeof window !== 'undefined' ? window.location?.origin : undefined,
           skipBrowserRedirect: true,
         },
       }),
@@ -3791,14 +3964,26 @@ export async function signInWithOAuthProviderInSupabase(
         provider,
         redirectUrl: null,
         errorAr: `مزود تسجيل الدخول (${provider}) غير مفعّل في إعدادات Supabase Auth حالياً. يرجى التسجيل أو الدخول بالبريد الإلكتروني وكلمة المرور.`,
-        errorEn: `OAuth provider (${provider}) is not enabled in Supabase Auth (${res.error.message}). Please use Email & Password.`,
+        errorEn: `OAuth provider (${provider}) is not enabled right now. Please use Email & Password.`,
       };
     }
 
-    const redirectUrl =
-      typeof res.data?.url === 'string' && res.data.url.trim().startsWith('http')
-        ? res.data.url.trim()
-        : null;
+    const redirectUrl = (() => {
+      // رابط OAuth لازم يكون من مشروع Supabase بتاعنا ومسار authorize
+      // نفسه، مش أي HTTPS يرجع من رد ملعوب فيه.
+      const safe = safeHttpsUrl(res.data?.url);
+      if (!safe) return null;
+      try {
+        const parsed = new URL(safe);
+        const project = new URL(SUPABASE_PROJECT_URL);
+        return parsed.origin === project.origin &&
+          parsed.pathname === '/auth/v1/authorize'
+          ? parsed.href
+          : null;
+      } catch {
+        return null;
+      }
+    })();
 
     if (!redirectUrl) {
       return {
@@ -3818,13 +4003,13 @@ export async function signInWithOAuthProviderInSupabase(
       errorEn: null,
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'OAuth request failed';
+    const msg = 'OAuth request failed';
     return {
       initiated: false,
       provider,
       redirectUrl: null,
       errorAr: `تعذر الاتصال بمزود تسجيل الدخول (${provider}). يرجى استخدام البريد الإلكتروني وكلمة المرور.`,
-      errorEn: `Unable to initiate OAuth with ${provider}: ${msg}`,
+      errorEn: `Unable to initiate OAuth with ${provider} right now. Please use Email & Password.`,
     };
   }
 }
@@ -3851,6 +4036,65 @@ export const VALID_CHILD_LIFE_RECORD_TYPES = [
 ] as const;
 
 export type ChildLifeRecordType = (typeof VALID_CHILD_LIFE_RECORD_TYPES)[number];
+
+/**
+ * سجل راجع من القاعدة مش مصدر ثقة كامل: عميل تاني/قديم ممكن يكون
+ * خزّن سر في details أو عنوان باتجاهية خادعة. قائمة سماح + تنقية
+ * قبل ما يوصل لأي واجهة، وبيانات الأسرة الشرعية بتفضل.
+ */
+function sanitizeDailyChildLifeRecord(
+  row: unknown,
+  allowedChildIds?: ReadonlySet<string>,
+  verifiedFamilyId?: string
+): DailyChildLifeRecord | null {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+  const r = row as Record<string, unknown>;
+  if (!isValidUuid(r.id) || !isValidUuid(r.child_id)) return null;
+  if (allowedChildIds && !allowedChildIds.has(r.child_id.trim())) return null;
+  // فصل الأسرة في النتيجة نفسها، مش اعتمادًا على فلتر الاستعلام/RLS
+  // بس: صف أسرة تانية رجع بأي طريق ما يوصلش للواجهة.
+  if (
+    verifiedFamilyId &&
+    (!isValidUuid(r.family_id) || r.family_id.trim().toLowerCase() !== verifiedFamilyId.toLowerCase())
+  ) return null;
+  const occurredMs = typeof r.occurred_at === 'string' ? new Date(r.occurred_at).getTime() : NaN;
+  if (
+    !Number.isFinite(occurredMs) ||
+    occurredMs > Date.now() + 24 * 60 * 60 * 1000 ||
+    occurredMs < Date.now() - 25 * 365.25 * 24 * 60 * 60 * 1000
+  ) return null;
+  if (!(VALID_CHILD_LIFE_RECORD_TYPES as readonly string[]).includes(String(r.record_type))) return null;
+  const cleanText = (value: unknown, max: number) =>
+    stripSecretsForLocalPersistence(
+      (typeof value === 'string' ? value : '')
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+        .slice(0, max)
+    );
+  const details =
+    r.details && typeof r.details === 'object' && !Array.isArray(r.details)
+      ? stripSecretsForLocalPersistence(r.details as Record<string, unknown>)
+      : {};
+  return {
+    id: String(r.id),
+    child_id: String(r.child_id),
+    record_type: r.record_type as ChildLifeRecordType,
+    title: cleanText(r.title, 160),
+    notes: cleanText(r.notes, 2000),
+    occurred_at: new Date(occurredMs).toISOString(),
+    details: JSON.stringify(details).length <= 32_000 ? details : {},
+  };
+}
+
+function sanitizeDailyChildLifeRecords(
+  rows: unknown,
+  allowedChildIds?: ReadonlySet<string>,
+  verifiedFamilyId?: string
+): DailyChildLifeRecord[] {
+  return (Array.isArray(rows) ? rows : [])
+    .slice(0, 500)
+    .map((row) => sanitizeDailyChildLifeRecord(row, allowedChildIds, verifiedFamilyId))
+    .filter((row): row is DailyChildLifeRecord => row !== null);
+}
 
 export interface DailyChildLifeRecord {
   id: string;
@@ -3906,7 +4150,9 @@ function zonedMidnightToUtc(year: number, month: number, day: number, timeZone: 
 }
 
 export function getLocalDayBoundsIso(date = new Date(), timeZone?: string): { start: string; end: string } {
-  if (!timeZone) {
+  const safeDate = date instanceof Date && Number.isFinite(date.getTime()) ? date : new Date();
+  date = safeDate;
+  if (!timeZone || !isValidTimeZone(timeZone)) {
     const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
     return { start: start.toISOString(), end: end.toISOString() };
@@ -3936,35 +4182,35 @@ export async function fetchDailyChildLifeRecords(
   timeZone?: string
 ): Promise<{ records: DailyChildLifeRecord[]; error: string | null }> {
   const activeClient = customClient !== undefined ? customClient : supabaseClient;
-  const ids = [...new Set(childRemoteIds.filter(isValidUuid))];
+  // حد واقعي لعدد أطفال الأسرة؛ قائمة أضخم من كده مدخل تالف/ملعوب فيه.
+  const ids = [...new Set(childRemoteIds.filter(isValidUuid))].slice(0, 24);
   if (!activeClient) return { records: [], error: 'Supabase client is not initialized.' };
   if (ids.length === 0) return { records: [], error: null };
 
   try {
     const verifiedCtx = await resolveVerifiedFamilyContext(activeClient);
     if (!verifiedCtx.authenticated || !isValidUuid(verifiedCtx.verifiedFamilyId)) {
-      return { records: [], error: verifiedCtx.error || 'A verified family account is required.' };
+      return { records: [], error: 'A verified family account is required.' };
     }
     const { start, end } = getLocalDayBoundsIso(date, timeZone);
     const { data, error } = await withSupabaseTimeout(
       activeClient
         .from('child_life_records')
-        .select('id,child_id,record_type,title,notes,occurred_at,details')
+        .select('id,family_id,child_id,record_type,title,notes,occurred_at,details')
         .eq('family_id', verifiedCtx.verifiedFamilyId)
         .in('child_id', ids)
         .gte('occurred_at', start)
         .lt('occurred_at', end)
         .order('occurred_at', { ascending: false })
+        .limit(500)
     );
     if (error) throw error;
-    return {
-      records: (Array.isArray(data) ? data : []) as DailyChildLifeRecord[],
-      error: null,
-    };
-  } catch (err) {
+    return { records: sanitizeDailyChildLifeRecords(data, new Set(ids), verifiedCtx.verifiedFamilyId), error: null };
+  } catch {
     return {
       records: [],
-      error: err instanceof Error ? err.message : 'Unable to load today’s child records.',
+      // رسالة قاعدة خام ما توصلش للواجهة.
+      error: 'Unable to load today’s child records.',
     };
   }
 }
@@ -3980,21 +4226,21 @@ export async function fetchRecentChildLifeRecords(
   customClient?: SupabaseClient | null
 ): Promise<{ records: DailyChildLifeRecord[]; error: string | null }> {
   const activeClient = customClient !== undefined ? customClient : supabaseClient;
-  const ids = [...new Set(childRemoteIds.filter(isValidUuid))];
+  const ids = [...new Set(childRemoteIds.filter(isValidUuid))].slice(0, 24);
   if (!activeClient) return { records: [], error: 'Supabase client is not initialized.' };
   if (ids.length === 0) return { records: [], error: null };
 
   try {
     const verifiedCtx = await resolveVerifiedFamilyContext(activeClient);
     if (!verifiedCtx.authenticated || !isValidUuid(verifiedCtx.verifiedFamilyId)) {
-      return { records: [], error: verifiedCtx.error || 'A verified family account is required.' };
+      return { records: [], error: 'A verified family account is required.' };
     }
     const safeDays = Math.max(1, Math.min(30, Math.floor(days) || 14));
     const since = new Date(Date.now() - safeDays * 24 * 60 * 60 * 1000).toISOString();
     const { data, error } = await withSupabaseTimeout(
       activeClient
         .from('child_life_records')
-        .select('id,child_id,record_type,title,notes,occurred_at,details')
+        .select('id,family_id,child_id,record_type,title,notes,occurred_at,details')
         .eq('family_id', verifiedCtx.verifiedFamilyId)
         .in('child_id', ids)
         .gte('occurred_at', since)
@@ -4002,11 +4248,11 @@ export async function fetchRecentChildLifeRecords(
         .limit(200)
     );
     if (error) throw error;
-    return { records: (Array.isArray(data) ? data : []) as DailyChildLifeRecord[], error: null };
-  } catch (err) {
+    return { records: sanitizeDailyChildLifeRecords(data, new Set(ids), verifiedCtx.verifiedFamilyId), error: null };
+  } catch {
     return {
       records: [],
-      error: err instanceof Error ? err.message : 'Unable to load recent child records.',
+      error: 'Unable to load recent child records.',
     };
   }
 }
@@ -4027,18 +4273,45 @@ export async function createChildLifeRecord(params: {
   if (!(VALID_CHILD_LIFE_RECORD_TYPES as readonly string[]).includes(params.recordType)) {
     return { record: null, error: 'نوع السجل غير مدعوم.' };
   }
-  const cleanTitle = (params.title || '').trim().slice(0, 160);
+  const cleanRecordText = (value: string | undefined, maxLength: number) =>
+    stripSecretsForLocalPersistence(
+      (typeof value === 'string' ? value : '')
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+        .trim()
+        .slice(0, maxLength)
+        .trim()
+    );
+  const cleanTitle = cleanRecordText(params.title, 160);
   if (!cleanTitle) {
     return { record: null, error: 'عنوان السجل مطلوب قبل الحفظ.' };
   }
-  const cleanDetails =
+  const rawDetails =
     params.details && typeof params.details === 'object' && !Array.isArray(params.details)
       ? params.details
       : {};
+  const cleanDetails = stripSecretsForLocalPersistence(rawDetails);
+  if (JSON.stringify(cleanDetails).length > 32_000) {
+    return { record: null, error: 'تفاصيل السجل كبيرة جدًا للحفظ الآمن.' };
+  }
+  // نفس بوابة خدمة سجل الحياة: يوم حقيقي (2026-02-31 ما يتدحرجش
+  // لمارس) وفي عمر طفل معقول، مش مستقبلي ولا من قرن فات.
+  const occurredDatePart = params.occurredAt?.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
+  const occurredDayReal = !occurredDatePart || (() => {
+    const [y, m, d] = [Number(occurredDatePart[1]), Number(occurredDatePart[2]), Number(occurredDatePart[3])];
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    const dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+    return m >= 1 && m <= 12 && d >= 1 && d <= dim;
+  })();
   const parsedOccurredAt = params.occurredAt ? new Date(params.occurredAt) : new Date();
-  const safeOccurredAt = Number.isNaN(parsedOccurredAt.getTime())
-    ? new Date().toISOString()
-    : parsedOccurredAt.toISOString();
+  if (
+    !occurredDayReal ||
+    Number.isNaN(parsedOccurredAt.getTime()) ||
+    parsedOccurredAt.getTime() > Date.now() + 24 * 60 * 60 * 1000 ||
+    parsedOccurredAt.getTime() < Date.now() - 25 * 365.25 * 24 * 60 * 60 * 1000
+  ) {
+    return { record: null, error: 'تاريخ السجل غير صالح.' };
+  }
+  const safeOccurredAt = parsedOccurredAt.toISOString();
 
   try {
     const verifiedCtx = await resolveVerifiedFamilyContext(activeClient);
@@ -4047,14 +4320,23 @@ export async function createChildLifeRecord(params: {
       !isValidUuid(verifiedCtx.verifiedFamilyId) ||
       !isValidUuid(verifiedCtx.userId)
     ) {
-      return { record: null, error: verifiedCtx.error || 'A verified family account is required.' };
+      return { record: null, error: 'A verified family account is required.' };
+    }
+    const childUuid = String(params.childRemoteId).trim();
+    const { data: childRow, error: childError } = await withSupabaseTimeout(
+      activeClient.from(SUPABASE_TABLES.CHILDREN)
+        .select('id').eq('id', childUuid)
+        .eq('family_id', verifiedCtx.verifiedFamilyId).maybeSingle()
+    );
+    if (childError || !childRow) {
+      return { record: null, error: 'Unable to save this child record.' };
     }
     const payload = {
       family_id: verifiedCtx.verifiedFamilyId,
-      child_id: String(params.childRemoteId).trim(),
+      child_id: childUuid,
       record_type: params.recordType,
       title: cleanTitle,
-      notes: (params.notes || '').trim().slice(0, 2000),
+      notes: cleanRecordText(params.notes, 2000),
       occurred_at: safeOccurredAt,
       details: cleanDetails,
       created_by: verifiedCtx.userId,
@@ -4063,15 +4345,15 @@ export async function createChildLifeRecord(params: {
       activeClient
         .from('child_life_records')
         .insert(payload)
-        .select('id,child_id,record_type,title,notes,occurred_at,details')
+        .select('id,family_id,child_id,record_type,title,notes,occurred_at,details')
         .single()
     );
     if (error) throw error;
-    return { record: data as DailyChildLifeRecord, error: null };
-  } catch (err) {
+    return { record: sanitizeDailyChildLifeRecord(data, new Set([childUuid]), verifiedCtx.verifiedFamilyId), error: null };
+  } catch {
     return {
       record: null,
-      error: err instanceof Error ? err.message : 'Unable to save this child record.',
+      error: 'Unable to save this child record.',
     };
   }
 }
@@ -4104,7 +4386,6 @@ export async function deleteChildFromSupabase(
       return {
         deleted: false,
         error:
-          verifiedCtx.error ||
           'Delete blocked: Authenticated session and verified UUID family_id are required.',
       };
     }
@@ -4118,14 +4399,14 @@ export async function deleteChildFromSupabase(
     );
 
     if (error) {
-      return { deleted: false, error: error.message };
+      return { deleted: false, error: 'Failed to delete child from Supabase.' };
     }
 
     return { deleted: true, error: null };
-  } catch (err) {
+  } catch {
     return {
       deleted: false,
-      error: err instanceof Error ? err.message : 'Failed to delete child from Supabase.',
+      error: 'Failed to delete child from Supabase.',
     };
   }
 }
@@ -4188,6 +4469,16 @@ async function getVerifiedFamilyHomesContext() {
   };
 }
 
+/** موعد إقامة واقعي: ISO حقيقي وفي حدود ١٠ سنين حوالين النهاردة. */
+function realisticScheduleIso(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const time = new Date(value).getTime();
+  const tenYears = 10 * 365.25 * 24 * 60 * 60 * 1000;
+  return Number.isFinite(time) && Math.abs(time - Date.now()) <= tenYears
+    ? new Date(time).toISOString()
+    : null;
+}
+
 export async function fetchFamilyHomesWorkspace(): Promise<{
   homes: FamilyHomeRecord[];
   children: FamilyHomeChildRecord[];
@@ -4200,22 +4491,103 @@ export async function fetchFamilyHomesWorkspace(): Promise<{
     const [homesRes, childrenRes, schedulesRes, parentLocationRes] = await Promise.all([
       withSupabaseRetry(() => client.from('family_homes')
         .select('id,family_id,label,country,city,currency,timezone,is_primary')
-        .eq('family_id', familyId).order('is_primary', { ascending: false }).order('created_at')),
+        .eq('family_id', familyId).order('is_primary', { ascending: false }).order('created_at').limit(20)),
       withSupabaseRetry(() => client.from('children')
-        .select('id,name,current_home_id').eq('family_id', familyId).order('created_at')),
+        .select('id,name,current_home_id').eq('family_id', familyId).order('created_at').limit(24)),
       withSupabaseRetry(() => client.from('child_home_schedules')
         .select('id,child_id,home_id,schedule_kind,weekday,start_time,end_time,starts_at,ends_at,timezone,is_active')
-        .eq('family_id', familyId).eq('is_active', true).order('created_at')),
+        .eq('family_id', familyId).eq('is_active', true).order('created_at').limit(200)),
       withSupabaseRetry(() => client.from('parent_locations')
         .select('country,city,currency,timezone').eq('user_id', profileUserId).maybeSingle()),
     ]);
     const error = homesRes.error || childrenRes.error || schedulesRes.error || parentLocationRes.error;
-    if (error) throw new Error(error.message);
+    if (error) throw new Error('تعذر إتمام العملية حالياً.');
+    const rows = (value: unknown) =>
+      (Array.isArray(value) ? value : []).filter(
+        (row): row is Record<string, unknown> => Boolean(row && typeof row === 'object')
+      );
+    const homes: FamilyHomeRecord[] = rows(homesRes.data)
+      .filter((row) => isValidUuid(row.id) && row.family_id === familyId)
+      .slice(0, 20)
+      .map((row) => {
+        const country = resolveCountryCode(row.country, 'EG');
+        return {
+          id: String(row.id),
+          family_id: familyId,
+          label: cleanServiceText(row.label, 80) || 'منزل',
+          country,
+          city: cleanServiceText(row.city, 120),
+          currency: resolveCurrencyCode(row.currency, country),
+          timezone: isValidTimeZone(row.timezone) ? row.timezone.trim() : getCountryTimezone(country),
+          is_primary: row.is_primary === true,
+        };
+      });
+    const homeIds = new Set(homes.map((home) => home.id));
+    const children: FamilyHomeChildRecord[] = rows(childrenRes.data)
+      .filter((row) => isValidUuid(row.id))
+      .slice(0, 24)
+      .map((row) => ({
+        id: String(row.id),
+        name: cleanServiceText(row.name, 80) || 'طفل',
+        current_home_id:
+          isValidUuid(row.current_home_id) && homeIds.has(row.current_home_id.trim())
+            ? row.current_home_id.trim()
+            : null,
+      }));
+    const childIds = new Set(children.map((child) => child.id));
+    const schedules: ChildHomeScheduleRecord[] = rows(schedulesRes.data)
+      .filter((row) =>
+        isValidUuid(row.id) &&
+        isValidUuid(row.child_id) && childIds.has(row.child_id.trim()) &&
+        isValidUuid(row.home_id) && homeIds.has(row.home_id.trim()) &&
+        row.is_active === true &&
+        (row.schedule_kind === 'weekly' || row.schedule_kind === 'one_time'))
+      .slice(0, 200)
+      .map((row) => ({
+        id: String(row.id),
+        child_id: String(row.child_id).trim(),
+        home_id: String(row.home_id).trim(),
+        schedule_kind: row.schedule_kind as 'weekly' | 'one_time',
+        weekday:
+          Number.isInteger(row.weekday) && Number(row.weekday) >= 0 && Number(row.weekday) <= 6
+            ? Number(row.weekday)
+            : null,
+        start_time:
+          typeof row.start_time === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(row.start_time)
+            ? row.start_time.slice(0, 5)
+            : null,
+        end_time:
+          typeof row.end_time === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(row.end_time)
+            ? row.end_time.slice(0, 5)
+            : null,
+        starts_at: realisticScheduleIso(row.starts_at),
+        ends_at:
+          realisticScheduleIso(row.ends_at) &&
+          (!realisticScheduleIso(row.starts_at) ||
+            realisticScheduleIso(row.ends_at)! >= realisticScheduleIso(row.starts_at)!)
+            ? realisticScheduleIso(row.ends_at)
+            : null,
+        timezone: isValidTimeZone(row.timezone) ? row.timezone.trim() : 'UTC',
+        is_active: row.is_active === true,
+      }));
+    const rawLocation = parentLocationRes.data && typeof parentLocationRes.data === 'object'
+      ? parentLocationRes.data as Record<string, unknown>
+      : null;
+    const locationCountry = resolveCountryCode(rawLocation?.country, 'EG');
     return {
-      homes: (homesRes.data || []) as FamilyHomeRecord[],
-      children: (childrenRes.data || []) as FamilyHomeChildRecord[],
-      schedules: (schedulesRes.data || []) as ChildHomeScheduleRecord[],
-      parentLocation: (parentLocationRes.data || null) as ParentLocationRecord | null,
+      homes,
+      children,
+      schedules,
+      parentLocation: rawLocation
+        ? {
+            country: locationCountry,
+            city: cleanServiceText(rawLocation.city, 120),
+            currency: resolveCurrencyCode(rawLocation.currency, locationCountry),
+            timezone: isValidTimeZone(rawLocation.timezone)
+              ? rawLocation.timezone.trim()
+              : getCountryTimezone(locationCountry),
+          }
+        : null,
       error: null,
     };
   } catch (err) {
@@ -4224,7 +4596,7 @@ export async function fetchFamilyHomesWorkspace(): Promise<{
       children: [],
       schedules: [],
       parentLocation: null,
-      error: err instanceof Error ? err.message : 'تعذر تحميل أماكن الأسرة.',
+      error: 'تعذر تحميل أماكن الأسرة.',
     };
   }
 }
@@ -4242,14 +4614,14 @@ export async function saveMyParentLocation(params: {
       user_id: profileUserId,
       family_id: familyId,
       country: safeCountry,
-      city: params.city.trim() || getDefaultCityForCountry(safeCountry),
+      city: cleanServiceText(params.city, 120) || getDefaultCityForCountry(safeCountry),
       currency: resolveCurrencyCode(params.currency, safeCountry),
-      timezone: params.timezone || getCountryTimezone(safeCountry),
+      timezone: isValidTimeZone(params.timezone) ? params.timezone.trim() : getCountryTimezone(safeCountry),
       updated_at: new Date().toISOString(),
     }, { onConflict: 'user_id' }));
-    return { error: error?.message || null };
+    return { error: error ? 'تعذر حفظ التغيير حالياً.' : null };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : 'تعذر حفظ موقع حسابك.' };
+    return { error: 'تعذر حفظ موقع حسابك.' };
   }
 }
 
@@ -4263,8 +4635,8 @@ export async function createFamilyHome(params: {
   try {
     const { client, familyId, authUserId } = await getVerifiedFamilyHomesContext();
     const safeCountry = resolveCountryCode(params.country, 'EG');
-    const label = params.label.trim().slice(0, 80) || 'منزل إضافي';
-    const city = params.city.trim().slice(0, 120);
+    const label = cleanServiceText(params.label, 80) || 'منزل إضافي';
+    const city = cleanServiceText(params.city, 120);
     if (!city) throw new Error('اختَر المدينة أولاً.');
     const { data, error } = await withSupabaseRetry(() => client.from('family_homes').insert({
       family_id: familyId,
@@ -4272,14 +4644,27 @@ export async function createFamilyHome(params: {
       country: safeCountry,
       city,
       currency: resolveCurrencyCode(params.currency, safeCountry),
-      timezone: params.timezone || getCountryTimezone(safeCountry),
+      timezone: isValidTimeZone(params.timezone) ? params.timezone.trim() : getCountryTimezone(safeCountry),
       is_primary: false,
       created_by: authUserId,
     }).select('id,family_id,label,country,city,currency,timezone,is_primary').single());
-    if (error) throw new Error(error.message);
-    return { home: data as FamilyHomeRecord, error: null };
+    if (error) throw new Error('تعذر إتمام العملية حالياً.');
+    const homeRow = data as Record<string, unknown> | null;
+    if (!homeRow || !isValidUuid(homeRow.id) || homeRow.family_id !== familyId) {
+      return { home: null, error: 'تعذر إضافة المكان.' };
+    }
+    return {
+      home: {
+        id: String(homeRow.id), family_id: familyId, label,
+        country: safeCountry, city,
+        currency: resolveCurrencyCode(params.currency, safeCountry),
+        timezone: isValidTimeZone(params.timezone) ? params.timezone.trim() : getCountryTimezone(safeCountry),
+        is_primary: false,
+      },
+      error: null,
+    };
   } catch (err) {
-    return { home: null, error: err instanceof Error ? err.message : 'تعذر إضافة المكان.' };
+    return { home: null, error: 'تعذر إضافة المكان.' };
   }
 }
 
@@ -4295,11 +4680,11 @@ export async function setChildCurrentHome(params: {
     const { data, error } = await withSupabaseRetry(() => client.from('children')
       .update({ current_home_id: params.homeId, updated_at: new Date().toISOString() })
       .eq('id', params.childId).eq('family_id', familyId).select('id').maybeSingle());
-    if (error) throw new Error(error.message);
+    if (error) throw new Error('تعذر إتمام العملية حالياً.');
     if (!data) throw new Error('لم يتم تحديث مكان الطفل. تحقق من صلاحيات الحساب.');
     return { error: null };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : 'تعذر تحديث مكان الطفل.' };
+    return { error: 'تعذر تحديث مكان الطفل.' };
   }
 }
 
@@ -4318,6 +4703,7 @@ export async function createChildHomeWeeklySchedule(params: {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(params.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(params.endTime) || params.startTime === params.endTime) {
       throw new Error('حدد وقت بداية ونهاية صحيحين.');
     }
+    if (!isValidTimeZone(params.timezone)) throw new Error('المنطقة الزمنية غير صالحة.');
     const { data, error } = await withSupabaseRetry(() => client.from('child_home_schedules').insert({
       family_id: familyId,
       child_id: params.childId,
@@ -4326,14 +4712,28 @@ export async function createChildHomeWeeklySchedule(params: {
       weekday: params.weekday,
       start_time: params.startTime,
       end_time: params.endTime,
-      timezone: params.timezone,
+      timezone: params.timezone.trim(),
       is_active: true,
       created_by: authUserId,
     }).select('id,child_id,home_id,schedule_kind,weekday,start_time,end_time,timezone,is_active').single());
-    if (error) throw new Error(error.message);
-    return { schedule: data as ChildHomeScheduleRecord, error: null };
+    if (error) throw new Error('تعذر إتمام العملية حالياً.');
+    const scheduleRow = data as Record<string, unknown> | null;
+    if (!scheduleRow || !isValidUuid(scheduleRow.id)) {
+      return { schedule: null, error: 'تعذر حفظ جدول الإقامة.' };
+    }
+    return {
+      schedule: {
+        id: String(scheduleRow.id),
+        child_id: params.childId, home_id: params.homeId,
+        schedule_kind: 'weekly', weekday: params.weekday,
+        start_time: params.startTime, end_time: params.endTime,
+        starts_at: null, ends_at: null,
+        timezone: params.timezone.trim(), is_active: true,
+      },
+      error: null,
+    };
   } catch (err) {
-    return { schedule: null, error: err instanceof Error ? err.message : 'تعذر حفظ جدول الإقامة.' };
+    return { schedule: null, error: 'تعذر حفظ جدول الإقامة.' };
   }
 }
 
@@ -4343,9 +4743,9 @@ export async function deleteChildHomeSchedule(scheduleId: string): Promise<{ err
     if (!isValidUuid(scheduleId)) throw new Error('معرّف الجدول غير صالح.');
     const { error } = await withSupabaseRetry(() => client.from('child_home_schedules')
       .delete().eq('id', scheduleId).eq('family_id', familyId));
-    return { error: error?.message || null };
+    return { error: error ? 'تعذر حفظ التغيير حالياً.' : null };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : 'تعذر حذف الموعد.' };
+    return { error: 'تعذر حذف الموعد.' };
   }
 }
 
@@ -4390,10 +4790,12 @@ export function validateFamilyStorageObjectPath(
   }
 
   if (
+    trimmedPath.length > 1024 ||
     trimmedPath.startsWith('/') ||
     trimmedPath.includes('..') ||
     trimmedPath.includes('//') ||
-    trimmedPath.includes('\\')
+    trimmedPath.includes('\\') ||
+    /[%?#\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(trimmedPath)
   ) {
     return {
       valid: false,
@@ -4403,7 +4805,7 @@ export function validateFamilyStorageObjectPath(
   }
 
   const segments = trimmedPath.split('/');
-  if (segments.length < 2 || segments.some((seg) => !seg.trim())) {
+  if (segments.length < 2 || segments.length > 8 || segments.some((seg) => !seg || seg === '.' || seg !== seg.trim())) {
     return {
       valid: false,
       normalizedPath: null,
@@ -4480,14 +4882,13 @@ export async function uploadFamilyPrivateMediaToStorage(
     return {
       uploaded: false,
       path: null,
-      error: `Storage upload blocked: Unsupported MIME type "${cleanMime}".`,
+      error: 'Storage upload blocked: Unsupported media type.',
     };
   }
 
+  // الحجم الفعلي من الجسم نفسه؛ byteLength من المستدعي ما يصغّرش ملف كبير.
   const detectedSize =
-    typeof params.byteLength === 'number'
-      ? params.byteLength
-      : params.fileBody instanceof Blob
+    params.fileBody instanceof Blob
       ? params.fileBody.size
       : params.fileBody instanceof Uint8Array
       ? params.fileBody.byteLength
@@ -4495,7 +4896,12 @@ export async function uploadFamilyPrivateMediaToStorage(
       ? params.fileBody.byteLength
       : 0;
 
-  if (detectedSize <= 0 || detectedSize > MAX_FAMILY_MEDIA_BYTES) {
+  if (
+    !Number.isSafeInteger(detectedSize) ||
+    detectedSize <= 0 ||
+    detectedSize > MAX_FAMILY_MEDIA_BYTES ||
+    (params.byteLength !== undefined && params.byteLength !== detectedSize)
+  ) {
     return {
       uploaded: false,
       path: null,
@@ -4512,19 +4918,19 @@ export async function uploadFamilyPrivateMediaToStorage(
       });
 
     if (error) {
-      return { uploaded: false, path: null, error: error.message };
+      return { uploaded: false, path: null, error: 'Failed to upload private family media.' };
     }
 
     return {
       uploaded: true,
-      path: data?.path || pathCheck.normalizedPath,
+      path: pathCheck.normalizedPath,
       error: null,
     };
   } catch (err) {
     return {
       uploaded: false,
       path: null,
-      error: err instanceof Error ? err.message : 'Failed to upload private family media.',
+      error: 'Failed to upload private family media.',
     };
   }
 }
@@ -4565,31 +4971,43 @@ export async function createFamilyPrivateMediaSignedUrl(
     };
   }
 
-  const boundedExpiry = Math.min(
-    Math.max(Math.trunc(params.expiresInSeconds ?? 3600), 60),
-    86400
-  );
+  const requestedExpiry =
+    typeof params.expiresInSeconds === 'number' && Number.isFinite(params.expiresInSeconds)
+      ? Math.trunc(params.expiresInSeconds)
+      : 3600;
+  // رابط وسيط طفل خاص عمره ساعة بالكتير، مش يوم كامل.
+  const boundedExpiry = Math.min(Math.max(requestedExpiry, 60), 3600);
 
   try {
     const { data, error } = await activeClient.storage
       .from(FAMILY_MEDIA_BUCKET)
       .createSignedUrl(pathCheck.normalizedPath, boundedExpiry);
 
-    if (error || !data?.signedUrl) {
+    const safeSignedUrl = !error ? safeHttpsUrl(data?.signedUrl) : undefined;
+    let signedOriginOk = false;
+    try {
+      signedOriginOk = Boolean(
+        safeSignedUrl &&
+        new URL(safeSignedUrl).origin === new URL(SUPABASE_PROJECT_URL).origin
+      );
+    } catch {
+      signedOriginOk = false;
+    }
+    if (!safeSignedUrl || !signedOriginOk) {
       return {
         signedUrl: null,
-        error: error?.message || 'Failed to generate signed URL for private family media.',
+        error: 'Failed to generate signed URL for private family media.',
       };
     }
 
     return {
-      signedUrl: data.signedUrl,
+      signedUrl: safeSignedUrl,
       error: null,
     };
   } catch (err) {
     return {
       signedUrl: null,
-      error: err instanceof Error ? err.message : 'Failed to generate signed URL.',
+      error: 'Failed to generate signed URL.',
     };
   }
 }
@@ -4633,14 +5051,14 @@ export async function deleteFamilyPrivateMediaFromStorage(
       .remove([pathCheck.normalizedPath]);
 
     if (error) {
-      return { deleted: false, error: error.message };
+      return { deleted: false, error: 'Failed to delete private family media.' };
     }
 
     return { deleted: true, error: null };
   } catch (err) {
     return {
       deleted: false,
-      error: err instanceof Error ? err.message : 'Failed to delete private family media.',
+      error: 'Failed to delete private family media.',
     };
   }
 }

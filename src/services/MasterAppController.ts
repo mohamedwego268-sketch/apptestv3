@@ -27,6 +27,8 @@ import {
   syncFamilySpaceToSupabase,
   withSupabaseTimeout,
 } from './supabaseService';
+import { stripSecretsForLocalPersistence } from './familyStorageService';
+import { safeHttpsUrl } from './safeHttpsUrl';
 
 /**
  * ============================================================================
@@ -187,12 +189,6 @@ export interface MasterControllerAPI {
   forceSyncNow: (appState?: FamilySpaceState) => Promise<boolean>;
 }
 
-declare global {
-  interface Window {
-    nekbaarMaster?: MasterControllerAPI;
-  }
-}
-
 const MASTER_CACHE_STORAGE_KEY = 'nekbaar_master_autonomous_cache_v1';
 
 interface PersistedMasterCache {
@@ -208,6 +204,361 @@ interface PersistedMasterCache {
     createdAt: string;
   }>;
   lastSyncedAt: string | null;
+  /** وقت آخر كتابة للكاش — أساس TTL الجزئي تحت. */
+  savedAt?: string;
+}
+
+/**
+ * كاش الـMaster فيه أسماء أطفال وقصص وتشخيصات: نفس دفاع التخزين
+ * الأسري — أسرار ما تتحفظش ولا ترجع من الجهاز، ونص أضخم من الحد
+ * ما يتفكش أصلًا (تالف/ملعوب فيه) ويفضل مكانه من غير مسح.
+ */
+export const MAX_MASTER_CACHE_CHARS = 2_000_000;
+/**
+ * TTL جزئي (٣٠ يوم): الكتالوج المحفوظ قابل للتجديد من القاعدة/البذرة
+ * وأسعاره بتقدم، فهو اللي بينتهي. القصص والتشخيصات وoutbox غير
+ * المتزامن بيانات أسرة ممكن تكون النسخة الوحيدة، فما بتتمسحش
+ * بالعمر — مسحها قرار خروج/حذف صريح، مش انتهاء صامت.
+ */
+export const MASTER_CACHE_CATALOG_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function sanitizeMasterCacheForPersistence(
+  payload: PersistedMasterCache,
+  now: Date = new Date()
+): PersistedMasterCache {
+  return stripSecretsForLocalPersistence({ ...payload, savedAt: now.toISOString() });
+}
+
+export function parseMasterCache(
+  raw: string | null,
+  nowMs: number = Date.now()
+): PersistedMasterCache | null {
+  if (!raw || raw.length > MAX_MASTER_CACHE_CHARS) return null;
+  try {
+    const parsed = JSON.parse(raw) as PersistedMasterCache;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const clean = stripSecretsForLocalPersistence(parsed);
+    // كاش قديم من غير savedAt عمره مجهول: ما نخسرش حاجة، وأول كتابة
+    // جاية بتختمه فيبدأ العمر منها. تاريخ مستقبلي ملعوب فيه أو منتهي
+    // بيوقع الكتالوج بس، وبيانات الأسرة بتفضل.
+    const savedMs = typeof clean.savedAt === 'string' ? new Date(clean.savedAt).getTime() : NaN;
+    const catalogExpired =
+      Number.isFinite(savedMs) &&
+      (savedMs > nowMs + 5 * 60 * 1000 || nowMs - savedMs > MASTER_CACHE_CATALOG_TTL_MS);
+    const battery = clean.batterySummary;
+    // كاش ملعوب فيه ما يرجعش درجات خيالية أو آلاف التشخيصات/القصص
+    // الضخمة للواجهة: حدود واقعية لطفل وأسرة، والشرعي بيعدي زي ما هو.
+    const clampScore = (value: unknown) =>
+      typeof value === 'number' && Number.isFinite(value)
+        ? Math.max(0, Math.min(100, Math.round(value)))
+        : 0;
+    // قائمة سماح للكاش كله زي الكتالوج: حقل زايد في تشخيص/قصة/
+    // outbox (رابط/تواصل/ملاحظة داخلية) ما يرجعش للواجهة لمجرد
+    // إنه كان محفوظ على الجهاز.
+    const validChildId = (value: unknown): number | null =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000
+        ? value
+        : null;
+    const cleanRemoteId = (value: unknown): string | number | undefined =>
+      isValidUuid(value)
+        ? value.trim()
+        : typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+          ? value
+          : undefined;
+    const cleanAgeStage = (value: unknown): string =>
+      ['0-2', '2-5', '5-8', 'unknown'].includes(String(value)) ? String(value) : 'unknown';
+    const cleanIso = (value: unknown): string => {
+      const time = typeof value === 'string' ? new Date(value).getTime() : NaN;
+      return Number.isFinite(time) &&
+        time <= nowMs + 24 * 60 * 60 * 1000 &&
+        time >= nowMs - 25 * 365.25 * 24 * 60 * 60 * 1000
+        ? new Date(time).toISOString()
+        : '';
+    };
+    const boundedBattery: FamilyBatterySummary | null =
+      battery && typeof battery === 'object' && !Array.isArray(battery)
+        ? {
+            familyId: SHARED_FAMILY_ID,
+            familyAverageScore: clampScore(battery.familyAverageScore),
+            parentAhmadBattery: clampScore(battery.parentAhmadBattery),
+            parentMaryamBattery: clampScore(battery.parentMaryamBattery),
+            childrenDiagnostics: Object.fromEntries(
+              Object.entries(
+                battery.childrenDiagnostics &&
+                  typeof battery.childrenDiagnostics === 'object' &&
+                  !Array.isArray(battery.childrenDiagnostics)
+                  ? battery.childrenDiagnostics
+                  : {}
+              )
+                .slice(0, 24)
+                .filter(([key, diag]) =>
+                  Boolean(diag && typeof diag === 'object') &&
+                  validChildId(Number(key)) !== null &&
+                  String(validChildId(Number(key))) === key
+                )
+                .map(([key, diag]) => {
+                  const childId = Number(key);
+                  return [
+                    key,
+                    {
+                      id: cleanMasterText(diag.id, 128) || `diag-${SHARED_FAMILY_ID}-${childId}`,
+                      familyId: SHARED_FAMILY_ID,
+                      childId,
+                      childRemoteId: cleanRemoteId(diag.childRemoteId),
+                      childName: cleanMasterText(diag.childName, 80),
+                      ageStage: cleanAgeStage(diag.ageStage),
+                      overallScore: clampScore(diag.overallScore),
+                      sleepScore: clampScore(diag.sleepScore),
+                      nutritionScore: clampScore(diag.nutritionScore),
+                      moodScore: clampScore(diag.moodScore),
+                      routineCompletionScore: clampScore(diag.routineCompletionScore),
+                      statusLevel: ['optimal', 'balanced', 'needs-recharge'].includes(diag.statusLevel)
+                        ? diag.statusLevel
+                        : 'balanced',
+                      recommendationAr: cleanMasterText(diag.recommendationAr, 500),
+                      recommendationEn: cleanMasterText(diag.recommendationEn, 500),
+                      updatedAt: cleanIso(diag.updatedAt),
+                    },
+                  ];
+                })
+            ),
+            historySnapshots: Array.isArray(battery.historySnapshots)
+              ? battery.historySnapshots
+                  .filter((snapshot) => Boolean(snapshot && typeof snapshot === 'object'))
+                  .slice(-12)
+                  .map((snapshot) => ({
+                    timestamp: cleanIso(snapshot?.timestamp),
+                    familyAverageScore: clampScore(snapshot?.familyAverageScore),
+                    childScores: Object.fromEntries(
+                      Object.entries(
+                        snapshot?.childScores && typeof snapshot.childScores === 'object' &&
+                        !Array.isArray(snapshot.childScores)
+                          ? snapshot.childScores
+                          : {}
+                      )
+                        .slice(0, 24)
+                        .filter(([key]) => validChildId(Number(key)) !== null && String(validChildId(Number(key))) === key)
+                        .map(([key, score]) => [key, clampScore(score)])
+                    ),
+                  }))
+              : [],
+            updatedAt: cleanIso(battery.updatedAt),
+          }
+        : null;
+    const boundedStories: BedtimeStoryRecord[] = Array.isArray(clean.allStories)
+      ? clean.allStories
+          .filter((story) => Boolean(story && typeof story === 'object'))
+          .slice(0, 200)
+          // قصة قديمة من غير childId نسخة وحيدة ممكنة: تفضل بـ0
+          // (غير مرتبطة) بدل ما تضيع، والخيالي ما يرتبطش بطفل.
+          .map((story, idx) => ({
+            id: cleanMasterText(story.id, 128) || `story-cache-${idx + 1}`,
+            sequenceCode:
+              typeof story.sequenceCode === 'string' && /^STR-\d{1,10}$/.test(story.sequenceCode)
+                ? story.sequenceCode
+                : `STR-${1000 + idx + 1}`,
+            familyId: SHARED_FAMILY_ID,
+            childId: validChildId(story.childId) ?? 0,
+            childRemoteId: cleanRemoteId(story.childRemoteId),
+            childName: cleanMasterText(story.childName, 80),
+            ageStage: cleanAgeStage(story.ageStage),
+            titleAr: cleanMasterText(story.titleAr, 200),
+            titleEn: cleanMasterText(story.titleEn, 200),
+            storyBodyAr: cleanMasterText(story.storyBodyAr, 5000),
+            storyBodyEn: cleanMasterText(story.storyBodyEn, 5000),
+            moralTagAr: cleanMasterText(story.moralTagAr, 120),
+            moralTagEn: cleanMasterText(story.moralTagEn, 120),
+            calmingTempoBpm:
+              typeof story.calmingTempoBpm === 'number' &&
+              Number.isFinite(story.calmingTempoBpm) &&
+              story.calmingTempoBpm >= 30 &&
+              story.calmingTempoBpm <= 180
+                ? Math.round(story.calmingTempoBpm)
+                : 60,
+            durationMinutes:
+              typeof story.durationMinutes === 'number' &&
+              Number.isFinite(story.durationMinutes) &&
+              story.durationMinutes >= 1 &&
+              story.durationMinutes <= 60
+                ? Math.round(story.durationMinutes)
+                : 5,
+            tags: Array.isArray(story.tags)
+              ? story.tags.map((tag) => cleanMasterText(tag, 80)).filter(Boolean).slice(0, 12)
+              : [],
+            createdAt: cleanIso(story.createdAt),
+          }))
+          .filter((story, index, stories) => stories.findIndex((other) => other.id === story.id) === index)
+      : [];
+    // كتالوج الكاش ما يبقاش باب خلفي حوالين حدود الجلب الحي: نفس
+    // قائمة السماح والأسعار والصور الآمنة، وعرض منتهي ما يرجعش
+    // للواجهة لمجرد إنه كان محفوظ قبل ما ينتهي.
+    const boundedCatalog: SequencedCatalogItem[] =
+      !catalogExpired && Array.isArray(clean.sequencedCatalog)
+        ? clean.sequencedCatalog
+            .filter((item) => Boolean(item && typeof item === 'object'))
+            .slice(0, 200)
+            .filter((item) => {
+              if (item.listingValidUntil === undefined || item.listingValidUntil === null) return true;
+              const untilMs = typeof item.listingValidUntil === 'string'
+                ? new Date(item.listingValidUntil).getTime()
+                : NaN;
+              return Number.isFinite(untilMs) && untilMs > nowMs;
+            })
+            .map((item, idx) => {
+              const price = (value: unknown, fallback: number) =>
+                typeof value === 'number' && Number.isFinite(value)
+                  ? Math.min(1_000_000, Math.max(0, value))
+                  : fallback;
+              const optionalPrice = (value: unknown) =>
+                typeof value === 'number' && Number.isFinite(value)
+                  ? Math.min(1_000_000, Math.max(0, value))
+                  : undefined;
+              const textList = (value: unknown, maxLength: number) =>
+                Array.isArray(value)
+                  ? value.map((entry) => cleanMasterText(entry, maxLength)).filter(Boolean).slice(0, 30)
+                  : undefined;
+              const id = typeof item.id === 'number' && Number.isSafeInteger(item.id) && item.id > 0
+                ? item.id
+                : 9000 + idx + 1;
+              const ratingNumber = Number(item.rating);
+              return {
+                id,
+                sequenceCode:
+                  typeof item.sequenceCode === 'string' && /^PRD-\d{4,}$/.test(item.sequenceCode)
+                    ? item.sequenceCode
+                    : formatProductSequenceCode(id),
+                familyId: SHARED_FAMILY_ID,
+                name: cleanMasterText(item.name, 200) || 'منتج عائلي مميز',
+                nameEn: cleanMasterText(item.nameEn, 200) || 'Featured Family Item',
+                kind: item.kind === 'service' || item.kind === 'offer' ? item.kind : 'product',
+                category: ['toys','nursery','doctor','clothing','essentials','courses','sports','events_parks','books','nutrition','furniture','consultation','delivery','school','safety','travel','family_home','parent_care'].includes(String(item.category))
+                  ? item.category
+                  : 'toys',
+                categoryLabel: cleanMasterText(item.categoryLabel, 120) || 'ألعاب وتنمية',
+                country: item.country === 'EG' || item.country === 'SA' ? item.country : 'ALL',
+                city: cleanMasterText(item.city, 120) || 'الدمام',
+                priceEGP: price(item.priceEGP, 450),
+                priceSAR: price(item.priceSAR, 95),
+                originalPriceEGP: optionalPrice(item.originalPriceEGP),
+                originalPriceSAR: optionalPrice(item.originalPriceSAR),
+                rating: Number.isFinite(ratingNumber)
+                  ? String(Math.min(5, Math.max(0, ratingNumber)))
+                  : '0',
+                reviewCount:
+                  typeof item.reviewCount === 'number' &&
+                  Number.isSafeInteger(item.reviewCount) &&
+                  item.reviewCount >= 0 &&
+                  item.reviewCount <= 1_000_000
+                    ? item.reviewCount
+                    : undefined,
+                isSponsored: item.isSponsored === true,
+                partnerBrand: cleanMasterText(item.partnerBrand, 120) || undefined,
+                description: cleanMasterText(item.description, 2000) || 'منتج مختار بعناية لأطفال الأسرة.',
+                descriptionEn: cleanMasterText(item.descriptionEn, 2000) || undefined,
+                emoji: cleanMasterText(item.emoji, 16) || '🧸',
+                imageUrl: safeHttpsUrl(item.imageUrl),
+                ageStage: ['0-2', '2-5', '5-8', 'all'].includes(String(item.ageStage))
+                  ? item.ageStage
+                  : undefined,
+                collectionTag: ['bestseller', 'new', 'deal', 'recommended'].includes(String(item.collectionTag))
+                  ? item.collectionTag
+                  : undefined,
+                variants: textList(item.variants, 120),
+                galleryImages: Array.isArray(item.galleryImages)
+                  ? item.galleryImages
+                      .map((url) => (typeof url === 'string' ? safeHttpsUrl(url) : undefined))
+                      .filter((url): url is string => Boolean(url))
+                      .slice(0, 8)
+                  : undefined,
+                ageRange: cleanMasterText(item.ageRange, 80) || undefined,
+                specificationsAr: textList(item.specificationsAr, 500),
+                specificationsEn: textList(item.specificationsEn, 500),
+                sellerName: cleanMasterText(item.sellerName, 160) || undefined,
+                deliveryEstimateAr: cleanMasterText(item.deliveryEstimateAr, 120) || undefined,
+                deliveryEstimateEn: cleanMasterText(item.deliveryEstimateEn, 120) || undefined,
+                serviceDurationMinutes:
+                  typeof item.serviceDurationMinutes === 'number' &&
+                  Number.isFinite(item.serviceDurationMinutes) &&
+                  item.serviceDurationMinutes > 0 &&
+                  item.serviceDurationMinutes <= 24 * 60
+                    ? Math.round(item.serviceDurationMinutes)
+                    : undefined,
+                bookingRequired: item.bookingRequired === true,
+                fulfillmentMode: ['shipping','pickup','online','onsite','at_home','digital'].includes(String(item.fulfillmentMode))
+                  ? item.fulfillmentMode
+                  : 'shipping',
+                providerName: cleanMasterText(item.providerName, 160) || undefined,
+                listingValidUntil: typeof item.listingValidUntil === 'string'
+                  ? new Date(item.listingValidUntil).toISOString()
+                  : undefined,
+                isDemoData: item.isDemoData === true,
+              } as SequencedCatalogItem;
+            })
+            .filter((item, index, items) => items.findIndex((other) => other.id === item.id) === index)
+        : [];
+    return {
+      batterySummary: boundedBattery as FamilyBatterySummary,
+      allStories: boundedStories,
+      sequencedCatalog: boundedCatalog,
+      catalogSource: catalogExpired
+        ? 'demo'
+        : ['demo', 'remote', 'empty', 'offline'].includes(String(clean.catalogSource))
+          ? clean.catalogSource
+          : 'demo',
+      sequenceCounter:
+        typeof clean.sequenceCounter === 'number' &&
+        Number.isFinite(clean.sequenceCounter) &&
+        clean.sequenceCounter > 0 &&
+        clean.sequenceCounter <= 10_000_000
+          ? Math.trunc(clean.sequenceCounter)
+          : 1050,
+      pendingOutbox: Array.isArray(clean.pendingOutbox)
+        ? clean.pendingOutbox
+            .filter(
+              (item) =>
+                Boolean(item && typeof item === 'object') &&
+                ['battery', 'story', 'state'].includes(item.type) &&
+                Boolean(cleanMasterText(item.id, 128)) &&
+                // حمولة outbox ضخمة من كاش ملعوب فيه ما تفضلش
+                // تتكتب وتتزامن للأبد؛ الشرعي صغير ({updatedAt}).
+                (() => {
+                  try {
+                    return JSON.stringify(item.payload ?? null).length <= 32_000;
+                  } catch {
+                    return false;
+                  }
+                })()
+            )
+            .slice(0, 100)
+            .map((item) => ({
+              id: cleanMasterText(item.id, 128),
+              type: item.type,
+              payload: item.payload ?? null,
+              createdAt: cleanIso(item.createdAt),
+            }))
+            .filter((item, index, items) => items.findIndex((other) => other.id === item.id) === index)
+        : [],
+      lastSyncedAt: cleanIso(clean.lastSyncedAt) || null,
+      savedAt: cleanIso(clean.savedAt) || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * نص حر رايح لقصة/تشخيص طفل وبيتحفظ وبيتزامن: حد طول، لا أحرف
+ * تحكم/اتجاهية، وقيمة سرية عالية الثقة ما تعديش. سطر جديد في جسم
+ * القصة يفضل زي ما هو.
+ */
+function cleanMasterText(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string') return '';
+  const capped = value
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
+    .trim()
+    .slice(0, maxLength)
+    .trim();
+  return stripSecretsForLocalPersistence(capped);
 }
 
 /**
@@ -233,7 +584,7 @@ function buildBatteryDiagnosticsFromState(
   existingOverrides?: Record<number, Partial<ChildBatteryDiagnostic>>
 ): FamilyBatterySummary {
   const nowIso = new Date().toISOString();
-  const sourceKids = kids.length > 0 ? kids : DEFAULT_SEED.kids;
+  const sourceKids = kids.slice(0, 24);
   const diagnosticsMap: Record<number, ChildBatteryDiagnostic> = {};
 
   sourceKids.forEach((kid, idx) => {
@@ -301,13 +652,13 @@ function buildBatteryDiagnosticsFromState(
       ? Math.round(
           childValues.reduce((acc, item) => acc + item.overallScore, 0) / childValues.length
         )
-      : 89;
+      : 0;
 
   return {
     familyId: SHARED_FAMILY_ID,
     familyAverageScore,
-    parentAhmadBattery: Math.min(100, Math.max(72, familyAverageScore - 2)),
-    parentMaryamBattery: Math.min(100, Math.max(74, familyAverageScore)),
+    parentAhmadBattery: childValues.length ? Math.min(100, Math.max(72, familyAverageScore - 2)) : 0,
+    parentMaryamBattery: childValues.length ? Math.min(100, Math.max(74, familyAverageScore)) : 0,
     childrenDiagnostics: diagnosticsMap,
     historySnapshots: [
       {
@@ -360,6 +711,10 @@ export class MasterBackendService implements MasterControllerAPI {
   private sequenceCounter: number = 1050;
   private pendingOutbox: PersistedMasterCache['pendingOutbox'] = [];
   private listeners: Set<(snapshot: MasterControllerSnapshot) => void> = new Set();
+  // جيل الجلسة: الخروج/تبديل الحساب يزوّده، فأي عملية غير متزامنة
+  // بدأت قبل الخروج ما ترجعش تكتب بيانات الأسرة القديمة في الكاش
+  // أو اللقطة بعد ما اتمسحت.
+  private sessionGeneration = 0;
   private initializedListeners = false;
 
   constructor() {
@@ -382,9 +737,7 @@ export class MasterBackendService implements MasterControllerAPI {
   private loadLocalCache(): PersistedMasterCache | null {
     if (typeof window === 'undefined') return null;
     try {
-      const raw = window.localStorage.getItem(MASTER_CACHE_STORAGE_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw) as PersistedMasterCache;
+      return parseMasterCache(window.localStorage.getItem(MASTER_CACHE_STORAGE_KEY));
     } catch {
       return null;
     }
@@ -402,13 +755,23 @@ export class MasterBackendService implements MasterControllerAPI {
         pendingOutbox: this.pendingOutbox,
         lastSyncedAt: this.retryTelemetry.lastSyncedAt,
       };
-      window.localStorage.setItem(MASTER_CACHE_STORAGE_KEY, JSON.stringify(payload));
+      let serialized = JSON.stringify(sanitizeMasterCacheForPersistence(payload));
+      if (serialized.length > MAX_MASTER_CACHE_CHARS) {
+        // الكتالوج قابل للتجديد؛ نضحي بيه قبل ما نكتب كاش أضخم من حد
+        // القراءة فيضيع الكل عند الرجوع، أو ندهس نسخة سليمة بأضخم.
+        serialized = JSON.stringify(
+          sanitizeMasterCacheForPersistence({ ...payload, sequencedCatalog: [] })
+        );
+      }
+      if (serialized.length > MAX_MASTER_CACHE_CHARS) return;
+      window.localStorage.setItem(MASTER_CACHE_STORAGE_KEY, serialized);
     } catch {
       // Ignore storage quota restrictions safely
     }
   }
 
   public resetSessionState(): void {
+    this.sessionGeneration += 1;
     this.latestChildren = [];
     this.batterySummary = buildBatteryDiagnosticsFromState([]);
     this.allStories = [];
@@ -446,8 +809,8 @@ export class MasterBackendService implements MasterControllerAPI {
       this.transitionState('Offline-Fallback');
     });
 
-    // Expose singleton on window for zero-micromanagement inspection/access
-    window.nekbaarMaster = this;
+    // لا تعريض على window: أي سكربت/امتداد يقدر يوصل لبيانات الأطفال
+    // أو يكتب تشخيص/قصة من غير واجهة الأسرة.
   }
 
   private transitionState(next: MasterLifecycleState): void {
@@ -475,6 +838,8 @@ export class MasterBackendService implements MasterControllerAPI {
     fallbackValue: T,
     maxAttempts: number = 3
   ): Promise<{ value: T; synced: boolean }> {
+    const generation = this.sessionGeneration;
+    const stale = () => generation !== this.sessionGeneration;
     if (!this.isOnline || !supabaseClient) {
       this.transitionState('Offline-Fallback');
       return { value: fallbackValue, synced: false };
@@ -483,6 +848,7 @@ export class MasterBackendService implements MasterControllerAPI {
     const baseDelays = [450, 1100, 2200];
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (stale()) return { value: fallbackValue, synced: false };
       try {
         this.retryTelemetry.attempt = attempt;
         this.retryTelemetry.maxAttempts = maxAttempts;
@@ -491,6 +857,7 @@ export class MasterBackendService implements MasterControllerAPI {
         }
 
         const result = await withSupabaseTimeout(taskFn());
+        if (stale()) return { value: fallbackValue, synced: false };
         this.retryTelemetry.attempt = 0;
         this.retryTelemetry.lastError = null;
         this.retryTelemetry.nextRetryDelayMs = null;
@@ -501,8 +868,10 @@ export class MasterBackendService implements MasterControllerAPI {
         this.transitionState('Synced');
         return { value: result, synced: true };
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Network operation failed';
-        this.retryTelemetry.lastError = message;
+        void err;
+        if (stale()) return { value: fallbackValue, synced: false };
+        // تفاصيل خطأ القاعدة/الشبكة ما توصلش للقطة الواجهة.
+        this.retryTelemetry.lastError = 'Network operation failed';
 
         if (attempt < maxAttempts) {
           const delayMs = baseDelays[attempt - 1] || 1500;
@@ -664,9 +1033,10 @@ export class MasterBackendService implements MasterControllerAPI {
     pillar: 'sleep' | 'nutrition' | 'mood' | 'routine',
     delta: number = 4
   ): Promise<ChildBatteryDiagnostic> {
-    const currentDiag =
-      this.batterySummary.childrenDiagnostics[childId] ||
-      Object.values(this.batterySummary.childrenDiagnostics)[0];
+    const currentDiag = this.batterySummary.childrenDiagnostics[childId];
+    if (!currentDiag) {
+      throw new Error('A valid saved child profile is required to update wellness.');
+    }
 
     const clamp = (val: number) => Math.min(100, Math.max(55, Math.round(val)));
     const nextSleep =
@@ -741,10 +1111,8 @@ export class MasterBackendService implements MasterControllerAPI {
         : null;
 
     if (targetChildId !== null) {
-      const existing =
-        nextMap[targetChildId] ||
-        Object.values(nextMap)[0] ||
-        buildBatteryDiagnosticsFromState(DEFAULT_SEED.kids).childrenDiagnostics[1];
+      const existing = nextMap[targetChildId];
+      if (!existing) return this.batterySummary;
 
       const sleepScore = clamp(payload.sleepScore ?? existing.sleepScore);
       const nutritionScore = clamp(payload.nutritionScore ?? existing.nutritionScore);
@@ -763,7 +1131,7 @@ export class MasterBackendService implements MasterControllerAPI {
         overallScore >= 85 ? 'optimal' : overallScore >= 70 ? 'balanced' : 'needs-recharge';
 
       const recommendationAr =
-        payload.notes?.trim() ||
+        cleanMasterText(payload.notes, 500) ||
         (overallScore >= 85
           ? `طاقة ${existing.childName} ممتازة ومتوازنة اليوم (${overallScore}٪). استمروا على هذا الإيقاع الدافئ.`
           : overallScore >= 70
@@ -771,7 +1139,7 @@ export class MasterBackendService implements MasterControllerAPI {
           : `يوصى بجلسة شحن هادئة لـ ${existing.childName} (نوم مبكر ١٥ دقيقة وتقليل المحفزات).`);
 
       const recommendationEn =
-        payload.notes?.trim() ||
+        cleanMasterText(payload.notes, 500) ||
         (overallScore >= 85
           ? `${existing.childName}'s wellness battery is optimal today (${overallScore}%). Keep up the warm rhythm.`
           : overallScore >= 70
@@ -923,25 +1291,32 @@ export class MasterBackendService implements MasterControllerAPI {
   public async generateBedtimeStoryForChild(
     req: GenerateBedtimeStoryRequest
   ): Promise<BedtimeStoryRecord> {
-    const childName = req.childName.trim();
-    const childNameEn = req.childNameEn?.trim() || childName;
+    const childName = cleanMasterText(req.childName, 80);
+    const childNameEn = cleanMasterText(req.childNameEn, 80) || childName;
     const childBirth = req.childBirth?.trim() || '';
     if (!childName || !Number.isFinite(req.childId) || req.childId < 0) {
       throw new Error('A valid saved child profile is required to create a personalized story.');
     }
-    const parsedBirth = childBirth ? new Date(`${childBirth}T12:00:00`) : null;
-    const ageInfo = parsedBirth && !Number.isNaN(parsedBirth.getTime()) && parsedBirth <= new Date()
-      ? calculateChildAge(childBirth, 'ar')
+    const parsedBirth = /^\d{4}-\d{2}-\d{2}$/.test(childBirth)
+      ? new Date(`${childBirth}T12:00:00Z`)
       : null;
+    const birthPlausible = Boolean(
+      parsedBirth &&
+      Number.isFinite(parsedBirth.getTime()) &&
+      parsedBirth.toISOString().slice(0, 10) === childBirth &&
+      parsedBirth.getTime() <= Date.now() &&
+      parsedBirth.getTime() >= Date.now() - 25 * 365.25 * 24 * 60 * 60 * 1000
+    );
+    const ageInfo = birthPlausible ? calculateChildAge(childBirth, 'ar') : null;
     const matchingKid = this.latestChildren.find((kid) => kid.id === req.childId && (!childBirth || kid.birth === childBirth));
     const storySeqNumber = 1000 + this.allStories.length + 1;
     const sequenceCode = `STR-${storySeqNumber}`;
     const nowIso = new Date().toISOString();
 
-    const themeAr = req.themePrompt?.trim() || 'النجوم الهادئة والامتنان المسائي';
-    const themeEn = req.themePrompt?.trim() || 'Calm Stars & Evening Gratitude';
-    const moralAr = req.moralFocusAr?.trim() || req.moralFocus?.trim() || 'اللطف والتعاون والطمأنينة';
-    const moralEn = req.moralFocusEn?.trim() || req.moralFocus?.trim() || 'Kindness, cooperation and reassurance';
+    const themeAr = cleanMasterText(req.themePrompt, 120) || 'النجوم الهادئة والامتنان المسائي';
+    const themeEn = cleanMasterText(req.themePrompt, 120) || 'Calm Stars & Evening Gratitude';
+    const moralAr = cleanMasterText(req.moralFocusAr, 120) || cleanMasterText(req.moralFocus, 120) || 'اللطف والتعاون والطمأنينة';
+    const moralEn = cleanMasterText(req.moralFocusEn, 120) || cleanMasterText(req.moralFocus, 120) || 'Kindness, cooperation and reassurance';
 
     const newStory: BedtimeStoryRecord = {
       id: `story-${req.childId}-${Date.now()}`,
@@ -953,8 +1328,8 @@ export class MasterBackendService implements MasterControllerAPI {
       ageStage: ageInfo?.stageCode || 'unknown',
       titleAr: `حدوتة ${childName}: رحلة ${themeAr}`,
       titleEn: `${childNameEn}’s Bedtime Tale: Journey of ${themeEn}`,
-      storyBodyAr: req.storyBodyAr?.trim() || `في مساء هادئ مع أسرته، بدأ ${childName} مغامرة لطيفة حول «${themeAr}». وخلال الرحلة اكتشف معنى «${moralAr}»، ثم اختار طريقة بسيطة يشارك بها ما تعلمه مع أسرته قبل نهاية اليوم.`,
-      storyBodyEn: req.storyBodyEn?.trim() || `On a calm evening with their family, ${childNameEn} began a gentle adventure about "${themeEn}". Along the way, ${childNameEn} discovered "${moralEn}" and found a simple way to share that lesson with the family before the day ended.`,
+      storyBodyAr: cleanMasterText(req.storyBodyAr, 5000) || `في مساء هادئ مع أسرته، بدأ ${childName} مغامرة لطيفة حول «${themeAr}». وخلال الرحلة اكتشف معنى «${moralAr}»، ثم اختار طريقة بسيطة يشارك بها ما تعلمه مع أسرته قبل نهاية اليوم.`,
+      storyBodyEn: cleanMasterText(req.storyBodyEn, 5000) || `On a calm evening with their family, ${childNameEn} began a gentle adventure about "${themeEn}". Along the way, ${childNameEn} discovered "${moralEn}" and found a simple way to share that lesson with the family before the day ended.`,
       moralTagAr: moralAr,
       moralTagEn: moralEn,
       calmingTempoBpm: ageInfo && ageInfo.months < 24 ? 58 : 60,
@@ -1024,6 +1399,7 @@ export class MasterBackendService implements MasterControllerAPI {
   }
 
   public async refreshCatalogWithSequences(): Promise<SequencedCatalogItem[]> {
+    const generation = this.sessionGeneration;
     const fallbackSequenced = buildSequencedCatalog(COMMERCIAL_CATALOG);
 
     const { value, synced } = await this.executeWithExponentialBackoff(
@@ -1050,9 +1426,10 @@ export class MasterBackendService implements MasterControllerAPI {
 
         const now = Date.now();
         const visibleData = data.filter((row: Record<string, unknown>) => {
-          const startsAt = typeof row.listing_starts_at === 'string' ? Date.parse(row.listing_starts_at) : Number.NaN;
-          const endsAt = typeof row.listing_ends_at === 'string' ? Date.parse(row.listing_ends_at) : Number.NaN;
-          return (!Number.isFinite(startsAt) || startsAt <= now) && (!Number.isFinite(endsAt) || endsAt > now);
+          const startsAt = row.listing_starts_at == null ? null : typeof row.listing_starts_at === 'string' ? Date.parse(row.listing_starts_at) : Number.NaN;
+          const endsAt = row.listing_ends_at == null ? null : typeof row.listing_ends_at === 'string' ? Date.parse(row.listing_ends_at) : Number.NaN;
+          return (startsAt === null || (Number.isFinite(startsAt) && startsAt <= now)) &&
+            (endsAt === null || (Number.isFinite(endsAt) && endsAt > now));
         });
         const remoteSequenced: SequencedCatalogItem[] = visibleData.map(
           (row: Record<string, unknown>, idx: number) => {
@@ -1066,44 +1443,57 @@ export class MasterBackendService implements MasterControllerAPI {
               sequenceCode: rawSeq,
               familyId: this.familyId,
               name:
-                (typeof row.title === 'string' && row.title.trim()) ||
-                (typeof row.name === 'string' && row.name.trim()) ||
+                cleanMasterText(row.title, 200) ||
+                cleanMasterText(row.name, 200) ||
                 'منتج عائلي مميز',
-              nameEn: typeof row.name_en === 'string' ? row.name_en : 'Featured Family Item',
+              nameEn: cleanMasterText(row.name_en, 200) || 'Featured Family Item',
               kind:
                 row.item_type === 'service' || row.kind === 'service'
                   ? 'service'
                   : row.kind === 'offer' ? 'offer' : 'product',
-              category:
-                (typeof row.category === 'string'
-                  ? (row.category as CommercialCatalogItem['category'])
-                  : 'toys') || 'toys',
-              categoryLabel:
-                typeof row.category_label === 'string' ? row.category_label : 'ألعاب وتنمية',
+              category: ['toys','nursery','doctor','clothing','essentials','courses','sports','events_parks','books','nutrition','furniture','consultation','delivery','school','safety','travel','family_home','parent_care'].includes(String(row.category))
+                ? (row.category as CommercialCatalogItem['category'])
+                : 'toys',
+              categoryLabel: cleanMasterText(row.category_label, 120) || 'ألعاب وتنمية',
               country: row.country === 'EG' || row.country === 'SA' ? row.country : 'ALL',
-              city: typeof row.city === 'string' ? row.city : 'الدمام',
-              priceEGP: typeof row.price_egp === 'number' ? row.price_egp : 450,
-              priceSAR: typeof row.price_sar === 'number' ? row.price_sar : 95,
-              rating: typeof row.rating === 'string' || typeof row.rating === 'number' ? String(row.rating) : '0',
+              city: cleanMasterText(row.city, 120) || 'الدمام',
+              priceEGP:
+                typeof row.price_egp === 'number' && Number.isFinite(row.price_egp)
+                  ? Math.min(1_000_000, Math.max(0, row.price_egp))
+                  : 450,
+              priceSAR:
+                typeof row.price_sar === 'number' && Number.isFinite(row.price_sar)
+                  ? Math.min(1_000_000, Math.max(0, row.price_sar))
+                  : 95,
+              rating: (() => {
+                const parsed = Number(row.rating);
+                return Number.isFinite(parsed)
+                  ? String(Math.min(5, Math.max(0, parsed)))
+                  : '0';
+              })(),
               isSponsored: Boolean(row.is_sponsored),
               description:
-                typeof row.description === 'string'
-                  ? row.description
-                  : 'منتج مختار بعناية لأطفال الأسرة.',
-              emoji: typeof row.emoji === 'string' ? row.emoji : '🧸',
-              partnerBrand: typeof row.brand === 'string' && row.brand.trim() ? row.brand.trim() : undefined,
-              ageRange: typeof row.age_range === 'string' && row.age_range.trim() ? row.age_range.trim() : undefined,
+                cleanMasterText(row.description, 2000) ||
+                'منتج مختار بعناية لأطفال الأسرة.',
+              emoji: cleanMasterText(row.emoji, 16) || '🧸',
+              partnerBrand: cleanMasterText(row.brand, 120) || undefined,
+              ageRange: cleanMasterText(row.age_range, 80) || undefined,
+              // صور معرض من القاعدة: نفس بوابة الروابط (لا مضيف داخلي/
+              // بيانات دخول/منفذ غريب)، مش مجرد بادئة https.
               galleryImages: Array.isArray(row.gallery_images)
-                ? row.gallery_images.filter((url): url is string => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 8)
+                ? row.gallery_images
+                    .map((url) => (typeof url === 'string' ? safeHttpsUrl(url) : undefined))
+                    .filter((url): url is string => Boolean(url))
+                    .slice(0, 8)
                 : [],
-              variants: Array.isArray(row.variants) ? row.variants.filter((value): value is string => typeof value === 'string').slice(0, 30) : [],
-              specificationsAr: Array.isArray(row.specifications_ar) ? row.specifications_ar.filter((value): value is string => typeof value === 'string').slice(0, 30) : [],
-              specificationsEn: Array.isArray(row.specifications_en) ? row.specifications_en.filter((value): value is string => typeof value === 'string').slice(0, 30) : [],
-              serviceDurationMinutes: typeof row.service_duration_minutes === 'number' ? row.service_duration_minutes : undefined,
+              variants: Array.isArray(row.variants) ? row.variants.map((value) => cleanMasterText(value, 120)).filter(Boolean).slice(0, 30) : [],
+              specificationsAr: Array.isArray(row.specifications_ar) ? row.specifications_ar.map((value) => cleanMasterText(value, 500)).filter(Boolean).slice(0, 30) : [],
+              specificationsEn: Array.isArray(row.specifications_en) ? row.specifications_en.map((value) => cleanMasterText(value, 500)).filter(Boolean).slice(0, 30) : [],
+              serviceDurationMinutes: typeof row.service_duration_minutes === 'number' && Number.isFinite(row.service_duration_minutes) && row.service_duration_minutes > 0 && row.service_duration_minutes <= 24 * 60 ? Math.round(row.service_duration_minutes) : undefined,
               bookingRequired: Boolean(row.booking_required),
               fulfillmentMode: row.fulfillment_mode === 'pickup' || row.fulfillment_mode === 'online' || row.fulfillment_mode === 'onsite' || row.fulfillment_mode === 'at_home' || row.fulfillment_mode === 'digital' ? row.fulfillment_mode : 'shipping',
-              providerName: typeof row.provider_name === 'string' ? row.provider_name : undefined,
-              listingValidUntil: typeof row.listing_ends_at === 'string' ? row.listing_ends_at : undefined,
+              providerName: cleanMasterText(row.provider_name, 160) || undefined,
+              listingValidUntil: typeof row.listing_ends_at === 'string' && Number.isFinite(Date.parse(row.listing_ends_at)) ? new Date(row.listing_ends_at).toISOString() : undefined,
             };
           }
         );
@@ -1114,6 +1504,7 @@ export class MasterBackendService implements MasterControllerAPI {
       3
     );
 
+    if (generation !== this.sessionGeneration) return this.sequencedCatalog;
     this.catalogSource = synced ? (value.length > 0 ? 'remote' : 'empty') : 'offline';
     this.sequencedCatalog = value;
     this.persistLocalCache();
@@ -1125,6 +1516,7 @@ export class MasterBackendService implements MasterControllerAPI {
    * Autonomous Full Sync Orchestrator with Exponential Backoff
    */
   public async forceSyncNow(appState?: FamilySpaceState): Promise<boolean> {
+    const generation = this.sessionGeneration;
     if (appState) {
       await this.recomputeBatteryDiagnostics(appState);
     }
@@ -1147,7 +1539,7 @@ export class MasterBackendService implements MasterControllerAPI {
       3
     );
 
-    if (!synced && appState) {
+    if (!synced && appState && generation === this.sessionGeneration) {
       this.pendingOutbox.push({
         id: `outbox-${Date.now()}`,
         type: 'state',
@@ -1167,6 +1559,7 @@ export class MasterBackendService implements MasterControllerAPI {
   public async bootstrapWithAppState(
     currentState: FamilySpaceState
   ): Promise<{ hydratedState: FamilySpaceState; snapshot: MasterControllerSnapshot }> {
+    const generation = this.sessionGeneration;
     this.transitionState('Initializing');
 
     const { value: hydrationResult } = await this.executeWithExponentialBackoff(
@@ -1198,11 +1591,18 @@ export class MasterBackendService implements MasterControllerAPI {
       3
     );
 
+    if (generation !== this.sessionGeneration) {
+      // خرج/اتبدّل الحساب أثناء الترطيب: حالة الأسرة القديمة ما
+      // تدخلش كاش ولا لقطة الجلسة الجديدة.
+      return { hydratedState: currentState, snapshot: this.getSnapshot() };
+    }
     await this.recomputeBatteryDiagnostics(hydrationResult.nextState);
     await this.refreshCatalogWithSequences();
 
     return {
-      hydratedState: hydrationResult.nextState,
+      hydratedState: generation === this.sessionGeneration
+        ? hydrationResult.nextState
+        : currentState,
       snapshot: this.getSnapshot(),
     };
   }

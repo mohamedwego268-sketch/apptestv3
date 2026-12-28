@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChildProfile,
   LanguageCode,
@@ -7,6 +7,7 @@ import {
 } from '../domain/familySpaceCore';
 import { ThreeDChildAvatar, ThreeDIcon } from './ThreeDVisuals';
 import { PrimaryCtaButton } from './DesignSystem';
+import { NekbaarAgentMoment, useNekbaarAgentProfile } from './NekbaarAgentAvatar';
 
 interface InteractiveGamesSectionProps {
   kids: ChildProfile[];
@@ -36,11 +37,18 @@ const INITIAL_MEMORY_PAIRS = [
   { pairId: 'ball', emoji: '⚽', labelAr: 'كرة الرياضة', labelEn: 'Sports Ball', colorHex: '#ffedd5' },
 ];
 
+function shuffled<T>(items: T[]): T[] {
+  const next = [...items];
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  return next;
+}
+
 function createDeck(): MemoryCard[] {
-  const doubled = [...INITIAL_MEMORY_PAIRS, ...INITIAL_MEMORY_PAIRS];
-  const order = [0, 3, 1, 5, 2, 4, 5, 0, 4, 2, 3, 1];
-  return order.map((pairIdx, idx) => {
-    const item = doubled[pairIdx];
+  // خلط حقيقي كل جولة، مش نفس الترتيب المحفوظ.
+  return shuffled([...INITIAL_MEMORY_PAIRS, ...INITIAL_MEMORY_PAIRS]).map((item, idx) => {
     return {
       uid: idx + 1,
       pairId: item.pairId,
@@ -114,7 +122,7 @@ interface MathChallengeItem {
 const MATH_CHALLENGES: MathChallengeItem[] = [
   {
     id: 1,
-    questionAr: 'كم عدد التفاحات الإجمالي في السلة؟',
+    questionAr: 'فيه كام تفاحة في السلة كلها؟',
     questionEn: 'How many apples in total?',
     leftCount: 3,
     rightCount: 2,
@@ -125,7 +133,7 @@ const MATH_CHALLENGES: MathChallengeItem[] = [
   },
   {
     id: 2,
-    questionAr: 'اجمع النجوم المضيئة في السماء:',
+    questionAr: 'عدّوا النجوم المضيئة في السما:',
     questionEn: 'Add the shining stars together:',
     leftCount: 4,
     rightCount: 3,
@@ -136,7 +144,7 @@ const MATH_CHALLENGES: MathChallengeItem[] = [
   },
   {
     id: 3,
-    questionAr: 'لدينا ٥ بالونات طارت منها ٢، كم بقي؟',
+    questionAr: 'عندنا ٥ بالونات، طار منها ٢. فاضل كام؟',
     questionEn: 'We had 5 balloons and 2 flew away. How many left?',
     leftCount: 5,
     rightCount: 2,
@@ -147,7 +155,7 @@ const MATH_CHALLENGES: MathChallengeItem[] = [
   },
   {
     id: 4,
-    questionAr: 'كم عدد الفراشات الملونة في الحديقة؟',
+    questionAr: 'فيه كام فراشة ملونة في الحديقة؟',
     questionEn: 'Count all the colorful butterflies:',
     leftCount: 4,
     rightCount: 4,
@@ -159,12 +167,18 @@ const MATH_CHALLENGES: MathChallengeItem[] = [
 ];
 
 export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = ({
-  kids,
+  kids: rawKids,
   language,
   onExitGamesToDashboard,
 }) => {
   const isEn = language === 'en';
-  const [selectedKidId, setSelectedKidId] = useState<number>(kids[0]?.id || 1);
+  // الألعاب للطفل: الاحتفال بشخصيته التيل، وملف الأم ما يتفرضش عليه —
+  // بيظهر بس في لحظة إيقاف اللعب بإشراف الأهل. إيقاف الحركة من السياق يسري هنا.
+  const { profile: agentProfile, motionEnabled } = useNekbaarAgentProfile();
+  const parentProfile =
+    agentProfile === 'mother' || agentProfile === 'father' ? agentProfile : 'neutral';
+  const kids = rawKids.slice(0, 50).filter((kid, index, list) => list.findIndex((item) => item.id === kid.id) === index);
+  const [selectedKidId, setSelectedKidId] = useState<number>(kids[0]?.id ?? 0);
   const [parentApprovedSession, setParentApprovedSession] = useState<boolean>(true);
   const [activeGame, setActiveGame] = useState<KidsGameId>('memory');
 
@@ -172,6 +186,11 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
   const [deck, setDeck] = useState<MemoryCard[]>(() => createDeck());
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [moves, setMoves] = useState<number>(0);
+  const memoryFlipTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (memoryFlipTimerRef.current !== null) window.clearTimeout(memoryFlipTimerRef.current);
+  }, []);
 
   // Game 2: Coloring Studio State
   const [selectedBrushColor, setSelectedBrushColor] = useState<string>(COLORING_PALETTE[0].hex);
@@ -193,10 +212,54 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
   // Game 4: Math Challenge State
   const [mathIdx, setMathIdx] = useState<number>(0);
   const [mathScore, setMathScore] = useState<number>(0);
-  const [mathFeedback, setMathFeedback] = useState<{ type: 'correct' | 'retry'; text: string } | null>(null);
+  const [mathScoredIds, setMathScoredIds] = useState<number[]>([]);
+  const [mathFeedback, setMathFeedback] = useState<{ type: 'correct' | 'retry' } | null>(null);
 
-  const activeKid = kids.find((k) => Number(k.id) === Number(selectedKidId)) || kids[0];
+  useEffect(() => {
+    if (kids.length > 0 && !kids.some((k) => Number(k.id) === Number(selectedKidId))) {
+      setSelectedKidId(kids[0].id);
+    }
+  }, [kids, selectedKidId]);
+
+  // تقدم طفل ما يتنسبش لطفل تاني: الهوية بالمعرف البعيد/الميلاد مش
+  // الرقم بس، فأسرة تانية بنفس الرقم تبدأ من الأول وموافقة اللعب ما تورّثش.
+  const selectedKidIdentity = (() => {
+    const kid = kids.find((k) => Number(k.id) === Number(selectedKidId));
+    return kid ? `${kid.id}:${kid.remoteId || kid.birth || ''}` : `none:${selectedKidId}`;
+  })();
+  const [previousKidIdentity, setPreviousKidIdentity] = useState(selectedKidIdentity);
+  // تصفير قبل الرسم نفسه: تقدم طفل ما يبانش لحظة تحت اسم طفل تاني.
+  // إيقاف اللعب من الشاشة ما بيتلغيش بتبديل الطفل — ده قرار الأهل.
+  if (previousKidIdentity !== selectedKidIdentity) {
+    setPreviousKidIdentity(selectedKidIdentity);
+    setActiveGame('memory');
+    setSelectedBrushColor(COLORING_PALETTE[0].hex);
+    setDeck(createDeck());
+    setSelectedIndices([]);
+    setMoves(0);
+    setColoringTapsCount(0);
+    setRegionColors({ nose: '#f97316', body: '#e0f2fe', window: '#eab308', leftFin: '#8b5cf6', rightFin: '#8b5cf6', flame: '#ec4899' });
+    setSelectedTileSlot(null);
+    setPuzzleMoves(0);
+    setPuzzleOrder([2, 0, 3, 1]);
+    setMathIdx(0);
+    setMathScore(0);
+    setMathScoredIds([]);
+    setMathFeedback(null);
+  }
+  const flipTimerIdentityRef = useRef(selectedKidIdentity);
+  useEffect(() => {
+    if (flipTimerIdentityRef.current === selectedKidIdentity) return;
+    flipTimerIdentityRef.current = selectedKidIdentity;
+    if (memoryFlipTimerRef.current !== null) {
+      window.clearTimeout(memoryFlipTimerRef.current);
+      memoryFlipTimerRef.current = null;
+    }
+  }, [selectedKidIdentity]);
+
+  const activeKid = kids.find((k) => Number(k.id) === Number(selectedKidId)) || null;
   const kidAge = activeKid ? calculateChildAge(activeKid.birth, language) : null;
+  const activeKidName = activeKid ? locText(activeKid.name, language).slice(0, 60) : '';
   const matchedPairsCount = deck.filter((c) => c.matched).length / 2;
   const isPuzzleSolved = puzzleOrder.every((tileIdx, slotIdx) => tileIdx === slotIdx);
   const currentMath = MATH_CHALLENGES[mathIdx % MATH_CHALLENGES.length];
@@ -226,7 +289,10 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
         );
         setSelectedIndices([]);
       } else {
-        window.setTimeout(() => {
+        // المؤقت مربوط بالجولة دي بس: إعادة اللعب تلغيه عشان ما يقلبش
+        // بطاقات من جولة جديدة.
+        memoryFlipTimerRef.current = window.setTimeout(() => {
+          memoryFlipTimerRef.current = null;
           setDeck((prev) =>
             prev.map((c, idx) =>
               idx === firstIdx || idx === secondIdx ? { ...c, flipped: false } : c
@@ -239,6 +305,10 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
   };
 
   const handleResetMemoryGame = () => {
+    if (memoryFlipTimerRef.current !== null) {
+      window.clearTimeout(memoryFlipTimerRef.current);
+      memoryFlipTimerRef.current = null;
+    }
     setDeck(createDeck());
     setSelectedIndices([]);
     setMoves(0);
@@ -247,6 +317,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
   // Coloring Game Handlers
   const handlePaintRegion = (regionId: ColoringRegion['id']) => {
     if (!parentApprovedSession) return;
+    if (regionColors[regionId] === selectedBrushColor) return;
     setRegionColors((prev) => ({ ...prev, [regionId]: selectedBrushColor }));
     setColoringTapsCount((c) => c + 1);
   };
@@ -286,7 +357,9 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
   };
 
   const handleShufflePuzzle = () => {
-    setPuzzleOrder([2, 0, 3, 1]);
+    let next = shuffled([0, 1, 2, 3]);
+    if (next.every((tile, slot) => tile === slot)) next = [1, 0, 3, 2];
+    setPuzzleOrder(next);
     setSelectedTileSlot(null);
     setPuzzleMoves(0);
   };
@@ -294,21 +367,18 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
   // Math Game Handlers
   const handleAnswerMath = (choice: number) => {
     if (!parentApprovedSession) return;
+    // الإجابة الصح بتتقفل لحد السؤال اللي بعده: النقطة ما تتكررش
+    // بالضغط على نفس الاختيار.
+    if (mathFeedback?.type === 'correct') return;
     if (choice === currentMath.correctAnswer) {
-      setMathScore((s) => s + 1);
-      setMathFeedback({
-        type: 'correct',
-        text: isEn
-          ? `🌟 Awesome! ${currentMath.leftCount} ${currentMath.operator} ${currentMath.rightCount} = ${currentMath.correctAnswer}`
-          : `🌟 ممتاز يا بطل! ${currentMath.leftCount} ${currentMath.operator} ${currentMath.rightCount} = ${currentMath.correctAnswer}`,
-      });
+      // نقطة واحدة لكل سؤال، حتى لو رجعوا له في لفة تانية.
+      if (!mathScoredIds.includes(currentMath.id)) {
+        setMathScoredIds((prev) => [...prev, currentMath.id]);
+        setMathScore((s) => s + 1);
+      }
+      setMathFeedback({ type: 'correct' });
     } else {
-      setMathFeedback({
-        type: 'retry',
-        text: isEn
-          ? '💡 Count the shapes carefully and try again!'
-          : '💡 عُدّ الأشكال بهدوء وجرّب مرة أخرى!',
-      });
+      setMathFeedback({ type: 'retry' });
     }
   };
 
@@ -318,13 +388,16 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
   };
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${motionEnabled ? '' : 'nk-section-still'}`}>
+      {!motionEnabled && (
+        <style>{`.nk-section-still, .nk-section-still * { animation: none !important; transition: none !important; }`}</style>
+      )}
       {/* Compact Parent Approval & Child Stage Selector Toolbar */}
       <div className="rounded-xl border border-emerald-200/80 dark:border-[#1E3646] bg-emerald-50/75 dark:bg-[#101D26] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
         <div className="flex items-center gap-2 min-w-0">
           {activeKid && (
             <ThreeDChildAvatar
-              name={activeKid.name}
+              name={activeKidName}
               gender={activeKid.gender}
               stageCode={kidAge?.stageCode || '2-5'}
               accessoryTheme={activeKid.avatarTheme || 'astronaut'}
@@ -339,37 +412,62 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
             </label>
             <select
               id="gameChildSelector"
-              value={selectedKidId}
+              disabled={kids.length === 0}
+              value={kids.length === 0 ? '' : selectedKidId}
               onChange={(e) => setSelectedKidId(Number(e.target.value))}
-              className="min-h-[30px] h-[30px] rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-text)] shadow-2xs"
+              className="min-h-11 h-11 min-w-0 max-w-[46vw] rounded-lg border border-[var(--color-border)] dark:border-[#1E3646] bg-white dark:bg-[#142430] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-text)] shadow-2xs"
             >
+              {kids.length === 0 && (
+                <option value="">{isEn ? 'Add a child profile first' : 'ضيفوا ملف طفل الأول'}</option>
+              )}
               {kids.map((k) => (
                 <option key={k.id} value={k.id}>
-                  {locText(k.name, language)} ({calculateChildAge(k.birth, language).label})
+                  {locText(k.name, language).slice(0, 60)} ({calculateChildAge(k.birth, language).label})
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        <label className="inline-flex items-center gap-1.5 min-h-[30px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#142430] border border-emerald-200 dark:border-[#1E3646] text-[11px] font-extrabold text-[var(--color-text)] cursor-pointer shadow-2xs">
+        <label className="inline-flex items-center gap-1.5 min-h-11 px-2.5 py-1 rounded-lg bg-white dark:bg-[#142430] border border-emerald-200 dark:border-[#1E3646] text-[11px] font-extrabold text-[var(--color-text)] cursor-pointer shadow-2xs">
           <input
             type="checkbox"
             checked={parentApprovedSession}
-            onChange={(e) => setParentApprovedSession(e.target.checked)}
-            className="accent-[var(--color-accent)]"
+            onChange={(e) => {
+              const next = e.target.checked;
+              if (!next) {
+                // الإيقاف يقفل مؤقت القلب ويرجع البطاقتين، فالاستئناف ما يبقاش محبوس.
+                if (memoryFlipTimerRef.current !== null) {
+                  window.clearTimeout(memoryFlipTimerRef.current);
+                  memoryFlipTimerRef.current = null;
+                }
+                setDeck((prev) => prev.map((card, index) => (
+                  selectedIndices.includes(index) && !card.matched ? { ...card, flipped: false } : card
+                )));
+                setSelectedIndices([]);
+              }
+              setParentApprovedSession(next);
+            }}
+            className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
           />
           <span>
-            🛡️ {isEn ? 'Supervised play' : 'بإشراف ولي الأمر'}
+            {isEn ? 'Parent approved: play on this screen' : 'موافقة ولي الأمر: اللعب شغال هنا'}
           </span>
         </label>
+        <button
+          type="button"
+          onClick={onExitGamesToDashboard}
+          className="min-h-11 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-extrabold text-[var(--color-text)] shadow-2xs cursor-pointer dark:border-[#1E3646] dark:bg-[#142430]"
+        >
+          {isEn ? 'Back home' : 'رجوع للرئيسية'}
+        </button>
       </div>
 
       {/* Compact 4-Game Segmented Switcher Toolbar (Memory, Coloring, Puzzle, Math) */}
       <div
         className="grid grid-cols-2 lg:grid-cols-4 gap-2"
-        role="tablist"
-        aria-label={isEn ? 'Choose a Kids Game' : 'اختر اللعبة التعليمية'}
+        role="group"
+        aria-label={isEn ? 'Choose a Kids Game' : 'اختاروا لعبة'}
       >
         {[
           {
@@ -380,8 +478,8 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
             subAr: 'مطابقة البطاقات',
             subEn: 'Flip & Match Pairs',
             badge: `${matchedPairsCount}/${INITIAL_MEMORY_PAIRS.length}`,
-            activeClass: 'border-purple-500 bg-purple-50/90 dark:bg-purple-950/30',
-            badgeClass: 'bg-purple-100 text-purple-900',
+            activeClass: 'border-orange-700 bg-orange-50/90 dark:bg-orange-950/30',
+            badgeClass: 'bg-orange-100 text-orange-900',
           },
           {
             id: 'coloring' as KidsGameId,
@@ -422,10 +520,9 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
             <button
               key={g.id}
               type="button"
-              role="tab"
-              aria-selected={isCurrent}
+              aria-pressed={isCurrent}
               onClick={() => setActiveGame(g.id)}
-              className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 text-start transition-all cursor-pointer ${
+              className={`min-h-11 rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 text-start transition-all cursor-pointer ${
                 isCurrent
                   ? `${g.activeClass} shadow-2xs ring-1 ring-black/5`
                   : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-accent)]'
@@ -435,15 +532,15 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                 <span className="w-7 h-7 rounded-lg bg-white dark:bg-[#142430] shadow-2xs flex items-center justify-center text-sm shrink-0">
                   {g.emoji}
                 </span>
-                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${g.badgeClass}`}>
+                <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums ${g.badgeClass}`}>
                   {g.badge}
                 </span>
               </div>
               <div>
-                <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] truncate">
+                <div className="text-xs sm:text-sm font-extrabold leading-snug break-words text-[var(--color-text)]">
                   {isEn ? g.titleEn : g.titleAr}
                 </div>
-                <div className="text-[11px] font-bold text-[var(--color-muted)] truncate">
+                <div className="text-[11px] font-bold leading-snug break-words text-[var(--color-muted)]">
                   {isEn ? g.subEn : g.subAr}
                 </div>
               </div>
@@ -452,12 +549,23 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
         })}
       </div>
 
+      {kids.length === 0 && parentApprovedSession && (
+        <p role="status" className="rounded-2xl border border-[#0d9488]/30 bg-[#eaf5f3] dark:border-[#0d9488]/35 dark:bg-[#10222b] px-3.5 py-2.5 text-xs font-extrabold leading-relaxed text-[#134e4a] dark:text-[#99f6e4]">
+          {isEn
+            ? 'No child profile yet — play here is just for trying, and nothing is credited to a child. Add a profile from the children section when you are ready.'
+            : 'لسه مفيش ملف طفل — اللعب هنا للتجربة بس، ومفيش إنجاز هيتنسب لطفل. زوّدوا ملف من قسم الأطفال وقت ما تحبوا.'}
+        </p>
+      )}
+
       {!parentApprovedSession ? (
-        <div className="rounded-[20px] border border-amber-200 bg-amber-50 p-5 text-center space-y-2">
-          <div className="text-sm font-extrabold text-amber-900">
-            🔒 {isEn ? 'Parent Session Paused' : 'جلسة اللعب متوقفة مؤقتًا بأمر الوالدين'}
-          </div>
-        </div>
+        <NekbaarAgentMoment
+          kind="welcome"
+          profile={parentProfile}
+          language={isEn ? 'en' : 'ar'}
+          className="justify-center"
+          message={isEn ? '🔒 Play is paused on this screen' : '🔒 اللعب واقف من الشاشة دي'}
+          detail={isEn ? 'Turn it back on above. This is a pause on this screen, not a parent lock.' : 'شغّلوه تاني من فوق. ده إيقاف من نفس الشاشة، مش قفل أهل برقم سري.'}
+        />
       ) : activeGame === 'memory' ? (
         /* =================================================================
            GAME 1: 3D MEMORY MATCHING
@@ -465,21 +573,16 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
         <div className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-3.5 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-              🃏 {isEn ? 'Tap Two Tiles to Match Pairs' : 'اضغط على بطاقتين متماثلتين للمطابقة'}
+              🃏 {isEn ? 'Tap Two Tiles to Match Pairs' : 'دوسوا على بطاقتين زي بعض'}
             </div>
             <div className="flex items-center gap-1.5 text-xs font-extrabold tabular-nums">
-              <span className="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-900">
-                {isEn
-                  ? `Matched: ${matchedPairsCount}/${INITIAL_MEMORY_PAIRS.length}`
-                  : `الأزواج: ${matchedPairsCount}/${INITIAL_MEMORY_PAIRS.length}`}
-              </span>
               <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900">
                 {isEn ? `Moves: ${moves}` : `المحاولات: ${moves}`}
               </span>
               <button
                 type="button"
                 onClick={handleResetMemoryGame}
-                className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-[var(--color-text)] font-extrabold"
+                className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-[var(--color-text)] font-extrabold"
               >
                 ↻ {isEn ? 'Restart' : 'إعادة'}
               </button>
@@ -487,15 +590,19 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
           </div>
 
           {matchedPairsCount === INITIAL_MEMORY_PAIRS.length && (
-            <div
-              className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-center text-xs font-extrabold text-emerald-900"
-              role="status"
-            >
-              🎉{' '}
-              {isEn
-                ? `Bravo ${activeKid?.name || ''}! Matched all 6 pairs in ${moves} moves!`
-                : `أحسنت يا ${activeKid?.name || 'بطل'}! أتممت مطابقة جميع البطاقات في ${moves} محاولة!`}
-            </div>
+            <NekbaarAgentMoment
+              kind="success"
+              profile="child"
+              language={isEn ? 'en' : 'ar'}
+              message={
+                isEn
+                  ? `Bravo ${activeKidName || 'champ'}! Matched all 6 pairs in ${moves} moves!`
+                  : `أحسنت يا ${activeKidName || 'بطل'}! أتممت مطابقة جميع البطاقات في ${moves} محاولة!`
+              }
+              detail={isEn ? 'Next: play again, or pick another game above.' : 'الخطوة الجاية: العبوا تاني، أو اختاروا لعبة تانية من فوق.'}
+              actionLabel={isEn ? 'Play again' : 'العبوا تاني'}
+              onAction={handleResetMemoryGame}
+            />
           )}
 
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
@@ -506,6 +613,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   key={card.uid}
                   type="button"
                   onClick={() => handleCardClick(idx)}
+                  aria-pressed={isRevealed}
                   aria-label={
                     isRevealed
                       ? isEn
@@ -545,7 +653,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   ) : (
                     <>
                       <ThreeDIcon id="star" size={26} />
-                      <span className="text-[10px] font-extrabold text-[var(--color-muted)] mt-1">
+                      <span className="text-[11px] font-extrabold text-[var(--color-muted)] mt-1">
                         {isEn ? 'Flip' : 'اكشف'}
                       </span>
                     </>
@@ -562,19 +670,16 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
         <div className="rounded-[22px] border border-pink-200/90 bg-[var(--color-surface)] p-4 sm:p-5 space-y-4 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                🎨 {isEn ? 'Space Rocket Coloring' : 'لوّن صاروخ الفضاء خطوة بخطوة'}
-              </h3>
               <p className="text-[11px] font-semibold text-[var(--color-muted)]">
                 {isEn
                   ? 'Pick a brush color below, then tap any part of the rocket or buttons to paint it!'
-                  : 'اختر لون الفرشاة بالأسفل ثم اضغط على أي جزء من الصاروخ لتلوينه فورًا!'}
+                  : 'اختاروا لون الفرشاة من تحت، وبعدها دوسوا على أي جزء في الصاروخ عشان يتلون.'}
               </p>
             </div>
             <button
               type="button"
               onClick={handleResetColoring}
-              className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold text-[var(--color-text)]"
+              className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold text-[var(--color-text)]"
             >
               🧼 {isEn ? 'Clear Canvas' : 'مسح الألوان'}
             </button>
@@ -592,9 +697,10 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   key={col.hex}
                   type="button"
                   onClick={() => setSelectedBrushColor(col.hex)}
+                  aria-pressed={isSelected}
                   aria-label={isEn ? col.nameEn : col.nameAr}
-                  className={`w-8 h-8 rounded-full transition-transform cursor-pointer ${
-                    isSelected ? 'scale-115 ring-3 ring-slate-900 shadow-sm' : 'hover:scale-105'
+                  className={`h-11 w-11 min-h-11 min-w-11 rounded-full transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ${
+                    isSelected ? 'motion-safe:scale-115 ring-3 ring-slate-900 shadow-sm' : 'motion-safe:hover:scale-105'
                   }`}
                   style={{ backgroundColor: col.hex }}
                 />
@@ -604,12 +710,14 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
 
           <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-4 items-center">
             {/* Interactive SVG Rocket Canvas */}
-            <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 p-4 flex flex-col items-center justify-center">
+            <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-900 via-sky-950 to-slate-900 p-4 flex flex-col items-center justify-center">
+              {/* الصاروخ لمس بس؛ البديل المسموع هو أزرار أسماء الأجزاء جنبه،
+                  فما نعلنش أجزاء SVG مش قابلة للوصول بلوحة المفاتيح. */}
               <svg
                 viewBox="0 0 260 240"
                 className="w-full max-w-[260px] h-52 select-none"
-                role="img"
-                aria-label={isEn ? 'Colorable Space Rocket' : 'لوحة تلوين صاروخ الفضاء'}
+                aria-hidden="true"
+                focusable="false"
               >
                 {/* Stars in background */}
                 <circle cx="35" cy="40" r="3" fill="#fde047" />
@@ -678,15 +786,15 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   onClick={() => handlePaintRegion('flame')}
                 />
               </svg>
-              <span className="text-[11px] font-bold text-indigo-200 mt-1">
-                ✨ {isEn ? 'Tap a rocket part to choose its colour.' : 'اختر جزءاً من الصاروخ ثم لوّنه باللون الذي تفضله.'}
+              <span className="text-[11px] font-bold text-sky-200 mt-1">
+                ✨ {isEn ? 'Tap a rocket part to choose its colour.' : 'دوسوا على جزء في الصاروخ عشان تلوّنوه.'}
               </span>
             </div>
 
             {/* Quick Region Paint Buttons */}
             <div className="space-y-2">
               <div className="text-xs font-extrabold text-[var(--color-text)]">
-                🎯 {isEn ? 'Or tap a part button to paint:' : 'أو اضغط على اسم الجزء لتلوينه باللون المختار:'}
+                🎯 {isEn ? 'Or tap a part button to paint:' : 'أو دوسوا على اسم الجزء عشان تلوّنوه:'}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {COLORING_REGIONS.map((reg) => (
@@ -694,9 +802,11 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                     key={reg.id}
                     type="button"
                     onClick={() => handlePaintRegion(reg.id)}
-                    className="rounded-xl border border-[var(--color-border)] bg-white p-2.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--color-text)] hover:border-pink-400 transition-all"
+                    aria-disabled={regionColors[reg.id] === selectedBrushColor}
+                    aria-label={isEn ? `Paint ${reg.labelEn}` : `تلوين ${reg.labelAr}`}
+                    className="min-h-11 rounded-xl border border-[var(--color-border)] bg-white p-2.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--color-text)] hover:border-pink-400 transition-all"
                   >
-                    <span className="truncate">{isEn ? reg.labelEn : reg.labelAr}</span>
+                    <span className="leading-snug break-words">{isEn ? reg.labelEn : reg.labelAr}</span>
                     <span
                       className="w-5 h-5 rounded-full border border-slate-300 shrink-0"
                       style={{ backgroundColor: regionColors[reg.id] }}
@@ -720,17 +830,14 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               <p className="text-[11px] font-semibold text-[var(--color-muted)]">
                 {isEn
                   ? 'Tap any two tiles to swap their places until they match 1, 2, 3, 4.'
-                  : 'اضغط على أي قطعتين لتبديل مكانهما حتى تكتمل اللوحة بالترتيب.'}
+                  : 'دوسوا على قطعتين عشان يبدّلوا مكانهم لحد ما اللوحة تكمل بالترتيب.'}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-xl bg-sky-50 text-sky-900 text-xs font-extrabold tabular-nums">
-                {isEn ? `Swaps: ${puzzleMoves}` : `الحركات: ${puzzleMoves}`}
-              </span>
               <button
                 type="button"
                 onClick={handleShufflePuzzle}
-                className="min-h-[34px] px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold"
+                className="min-h-11 px-3 py-1 rounded-xl border border-[var(--color-border)] bg-white text-xs font-extrabold"
               >
                 🔀 {isEn ? 'Shuffle' : 'بعثرة'}
               </button>
@@ -738,15 +845,19 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
           </div>
 
           {isPuzzleSolved && (
-            <div
-              role="status"
-              className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-center text-xs font-extrabold text-emerald-950"
-            >
-              🎉{' '}
-              {isEn
-                ? `Wonderful job ${activeKid?.name || ''}! You solved the picture puzzle!`
-                : `رائع جدًا يا ${activeKid?.name || 'بطل'}! ركّبت لوحة الطبيعة بالترتيب الصحيح!`}
-            </div>
+            <NekbaarAgentMoment
+              kind="success"
+              profile="child"
+              language={isEn ? 'en' : 'ar'}
+              message={
+                isEn
+                  ? `Wonderful job ${activeKidName || 'champ'}! You solved the picture puzzle!`
+                  : `رائع جدًا يا ${activeKidName || 'بطل'}! ركّبت لوحة الطبيعة بالترتيب الصحيح!`
+              }
+              detail={isEn ? 'Next: shuffle for a new round, or pick another game above.' : 'الخطوة الجاية: بعثروا لجولة جديدة، أو اختاروا لعبة تانية من فوق.'}
+              actionLabel={isEn ? 'Shuffle again' : 'بعثروا تاني'}
+              onAction={handleShufflePuzzle}
+            />
           )}
 
           <div className="grid grid-cols-2 gap-3 max-w-md mx-auto">
@@ -758,6 +869,8 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                 <button
                   key={slotIdx}
                   type="button"
+                  aria-pressed={isSelected}
+                  aria-label={`${isEn ? tile.titleEn : tile.titleAr} — ${isEn ? `place ${slotIdx + 1}` : `مكان ${slotIdx + 1}`}${isInRightPlace ? (isEn ? ', in place' : '، في مكانه الصحيح') : ''}`}
                   onClick={() => handleTileTap(slotIdx)}
                   className={`h-28 rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     isSelected
@@ -777,7 +890,7 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   </span>
                   <span
                     data-keep-dark-text="true"
-                    className="text-[10px] font-bold text-slate-600"
+                    className="text-[11px] font-bold text-slate-600"
                   >
                     {isInRightPlace
                       ? isEn
@@ -786,10 +899,10 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                       : isSelected
                       ? isEn
                         ? 'Tap another tile to swap'
-                        : 'اضغط قطعة أخرى للتبديل'
+                        : 'دوسوا على قطعة تانية للتبديل'
                       : isEn
                       ? 'Tap to move'
-                      : 'اضغط للنقل'}
+                      : 'دوسوا للنقل'}
                   </span>
                 </button>
               );
@@ -806,9 +919,6 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               🔢 {isEn ? currentMath.questionEn : currentMath.questionAr}
             </div>
             <div className="flex items-center gap-2 text-xs font-extrabold tabular-nums">
-              <span className="px-3 py-1 rounded-xl bg-amber-50 text-amber-900">
-                ⭐ {isEn ? `Score: ${mathScore}` : `النقاط: ${mathScore}`}
-              </span>
               <PrimaryCtaButton variant="orange" size="sm" onClick={handleNextMath}>
                 {isEn ? 'Next Question →' : 'السؤال التالي ←'}
               </PrimaryCtaButton>
@@ -851,7 +961,11 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
                   : 'bg-amber-50 text-amber-900 border border-amber-300'
               }`}
             >
-              {mathFeedback.text}
+              {mathFeedback.type === 'correct'
+                ? (isEn
+                  ? `🌟 Awesome! ${currentMath.leftCount} ${currentMath.operator} ${currentMath.rightCount} = ${currentMath.correctAnswer}`
+                  : `🌟 ممتاز يا بطل! ${currentMath.leftCount} ${currentMath.operator} ${currentMath.rightCount} = ${currentMath.correctAnswer}`)
+                : (isEn ? '💡 Count the shapes carefully and try again!' : '💡 عدّوا الأشكال بهدوء وجرّبوا مرة تانية!')}
             </div>
           )}
 
@@ -861,8 +975,10 @@ export const InteractiveGamesSection: React.FC<InteractiveGamesSectionProps> = (
               <button
                 key={num}
                 type="button"
+                aria-disabled={mathFeedback?.type === 'correct'}
+                aria-label={isEn ? `Answer ${num}` : `الإجابة ${num}`}
                 onClick={() => handleAnswerMath(num)}
-                className="min-h-[64px] rounded-2xl border-2 border-amber-200 bg-white hover:border-orange-500 hover:bg-orange-50 text-xl sm:text-2xl font-extrabold text-[var(--color-text)] tabular-nums shadow-2xs active:scale-95 transition-all cursor-pointer"
+                className="min-h-[64px] rounded-2xl border-2 border-amber-200 bg-white hover:border-orange-500 hover:bg-orange-50 aria-disabled:opacity-70 aria-disabled:cursor-default text-xl sm:text-2xl font-extrabold text-[var(--color-text)] tabular-nums shadow-2xs motion-safe:active:scale-95 transition-all cursor-pointer"
               >
                 {num}
               </button>
