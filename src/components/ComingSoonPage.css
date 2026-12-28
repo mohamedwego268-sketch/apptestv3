@@ -1013,3 +1013,17 @@
   .nk-topic-banner { transition:none; }
   .nk-actor--action-dance img,.nk-actor--action-wave img,.nk-actor--action-pull img,.nk-actor--action-chase,.nk-actor--action-bow img { animation:none !important; }
 }
+
+/* Make play actions unmistakable even in short glances. */
+.nk-actor--action-dance { animation: nk-dance-stage .62s ease-in-out 5 alternate !important; }
+.nk-actor--teal.nk-actor--action-dance { animation-delay: .18s !important; }
+.nk-actor--action-wave { animation: nk-wave-stage .68s ease-in-out 5 alternate !important; }
+.nk-actor--teal.nk-actor--action-wave { animation-delay: .2s !important; }
+@keyframes nk-dance-stage {
+  from { translate: 0 0; rotate: -7deg; scale: 1.03 .94; }
+  to { translate: 0 -42px; rotate: 8deg; scale: .96 1.07; }
+}
+@keyframes nk-wave-stage {
+  from { translate: 0 0; rotate: -12deg; }
+  to { translate: 0 -24px; rotate: 13deg; }
+}
